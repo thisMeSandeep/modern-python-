@@ -1,0 +1,268 @@
+---
+title: Hashing, Encoding and Identifiers
+summary: Check file contents, authenticate messages, encode bytes for transport and choose between a public identifier and a secret token.
+runtime: browser
+outcomes:
+  - Calculate and verify a SHA-256 checksum.
+  - Distinguish encoding, encryption, hashing and message authentication.
+  - Choose a UUID for identity and a random token for access.
+  - Explain why passwords need a dedicated password hashing library.
+prerequisites:
+  - data-types/strings
+  - stdlib/math-random-statistics
+concepts:
+  - { id: start-with-bytes, title: "Text and binary data" }
+  - { id: a-checksum-for-a-file, title: "hashlib and SHA-256" }
+  - { id: was-the-message-changed, title: "HMAC" }
+  - { id: transporting-binary-data-as-text, title: "Base64" }
+  - { id: can-we-recover-the-original, title: "Encoding, hashing and encryption" }
+  - { id: an-identifier-for-a-record, title: "UUID" }
+  - { id: a-private-link, title: "secrets.token_urlsafe" }
+  - { id: passwords-need-a-different-tool, title: "Password storage" }
+---
+
+An expense system needs a number for each receipt, a way to check that a downloaded file is complete and a private link for a customer. All three values might look like long strings. Using one of them in place of another can cause serious mistakes.
+
+## Start with bytes
+
+A file is a sequence of bytes. A string is a sequence of Unicode characters. A **character encoding** such as UTF-8 tells Python how to represent the characters as bytes.
+
+<Example title="A rupee sign takes several bytes">
+
+```python
+text = "₹50"
+data = text.encode("utf-8")
+print(len(text), len(data))
+print(data.decode("utf-8"))
+```
+
+```text
+3 5
+₹50
+```
+
+</Example>
+
+When checking a file, read it in binary mode. Reading it as text and writing it back can change line endings or the encoding. The displayed words might look identical even though the bytes differ.
+
+## A checksum for a file
+
+A **hash function** such as SHA-256 takes a sequence of bytes and produces a fixed-size result called a **digest**. SHA-256 produces 256 bits, or 32 bytes. A **checksum** is a value you use to check whether data has changed.
+
+<Example title="The same data in two pieces">
+
+```python
+import hashlib
+
+data = b"June expenses\n"
+whole = hashlib.sha256(data)
+parts = hashlib.sha256()
+parts.update(b"June ")
+parts.update(b"expenses\n")
+
+print(whole.hexdigest())
+print(len(whole.digest()))
+print(parts.digest() == whole.digest())
+print(hashlib.sha256(data.strip()).digest() == whole.digest())
+```
+
+```text
+fddb9aea05b4e051590e85b669cc42f22f19b5530f7140f5a5ea282045b79744
+32
+True
+False
+```
+
+</Example>
+
+`digest()` gives the bytes. `hexdigest()` represents each byte with two hexadecimal digits. The last check fails because `strip` removed a newline. The order of the bytes matters. The sizes of the pieces do not.
+
+For a large file, `hashlib.file_digest` reads the data for you. It is available from Python 3.11.
+
+<Example title="Check a downloaded file">
+
+```python
+import hashlib
+from pathlib import Path
+
+path = Path("receipt.txt")
+path.write_bytes(b"Travel 120\n")
+expected = hashlib.sha256(b"Travel 120\n").hexdigest()
+
+with path.open("rb") as file:
+    actual = hashlib.file_digest(file, "sha256").hexdigest()
+
+print(actual == expected)
+```
+
+```text
+True
+```
+
+</Example>
+
+Here we know the expected contents in advance. For a download, get the expected digest from a trusted source. If someone can replace the file and the published digest together, a match proves very little.
+
+<Callout type="mistake" title="saving the result of hash">
+Python's built-in `hash` helps dictionaries and sets look up objects. For strings and bytes its result can change between processes. Use [hashlib](https://docs.python.org/3/library/hashlib.html) for a file checksum that another program must reproduce.
+</Callout>
+
+## Was the message changed
+
+Suppose two services share a secret key. The sender wants the receiver to check that a message came from someone with that key and that the bytes arrived unchanged.
+
+**HMAC** stands for hash-based message authentication code. It combines a secret key with the message to produce a short value called a **tag**. The receiver uses the same key to calculate the expected tag.
+
+<Example title="Verify a message and a changed copy">
+
+```python
+import hmac
+import secrets
+
+key = secrets.token_bytes(32)
+message = b"receipt=42&amount=120"
+tag = hmac.digest(key, message, "sha256")
+
+
+def verify(body, received):
+    expected = hmac.digest(key, body, "sha256")
+    return hmac.compare_digest(expected, received)
+
+
+print(verify(message, tag))
+print(verify(b"receipt=42&amount=125", tag))
+```
+
+```text
+True
+False
+```
+
+</Example>
+
+The example creates a fresh key for the two operations in one program. Real services need a secure way to share and store the same key. Keep it out of source code and out of the message. Verify the original bytes before parsing or reformatting them.
+
+Use [hmac.compare_digest](https://docs.python.org/3/library/hmac.html#hmac.compare_digest) for checking an externally supplied tag. It reduces the chance of leaking information through the time taken by the comparison. Pass both values in the same form, for example two byte strings.
+
+HMAC leaves the message readable. It also accepts the same valid message a second time. If repeats matter, follow the service's rules for checking timestamps and previously used message identifiers.
+
+## Transporting binary data as text
+
+Suppose a JSON message must carry a small binary attachment. **Base64** represents bytes using printable characters. Anyone who receives the string can decode it.
+
+<Example title="A round trip through text">
+
+```python
+import base64
+
+data = bytes([0, 255, 10, 42])
+encoded = base64.b64encode(data).decode("ascii")
+print(encoded)
+print(base64.b64decode(encoded, validate=True) == data)
+```
+
+```text
+AP8KKg==
+True
+```
+
+</Example>
+
+`b64encode` returns bytes. Decoding them as ASCII gives a string suitable for a JSON field. `validate=True` asks the decoder to reject characters outside the expected alphabet. The `=` signs you sometimes see at the end are padding.
+
+For URLs there is a variant with different characters for two positions in the alphabet.
+
+<Example title="Two alphabets for the same bytes">
+
+```python
+import base64
+
+data = bytes([251, 255, 255])
+print(base64.b64encode(data))
+print(base64.urlsafe_b64encode(data))
+```
+
+```text
+b'+///'
+b'-___'
+```
+
+</Example>
+
+Base64 usually makes data about a third larger. It provides no secrecy. Use it when a format needs text and your data is binary.
+
+## Can we recover the original
+
+<Compare label="Choose by the question you need to answer">
+
+| Operation | Purpose | Can the recipient recover the input from the result? |
+| --------- | ------- | --------------------------------------------------- |
+| Base64 encoding | Carry bytes as text | Yes, with a decoder |
+| SHA-256 hashing | Check data against a trusted digest | There is no decoding operation. A guess can be checked. |
+| HMAC | Authenticate a message with a shared key | The message travels separately from the tag. |
+| Encryption | Keep data confidential | Yes, with the right decryption key |
+
+</Compare>
+
+If the recipient needs to read confidential information, use an established authenticated encryption library or protocol. A hash cannot be decrypted. A short list of possible inputs can still be tried one by one against a known digest.
+
+## An identifier for a record
+
+A **UUID** is a 128-bit identifier. A version 4 UUID uses random bits, with some bits reserved for the format. Different computers can generate identifiers independently with a very small chance of a collision.
+
+<Example title="Generate an identifier and read it back">
+
+```python
+import uuid
+
+receipt = uuid.uuid4()
+text = str(receipt)
+print(receipt.version)
+print(len(text))
+print(uuid.UUID(text) == receipt)
+```
+
+```text
+4
+36
+True
+```
+
+</Example>
+
+The usual text form contains hexadecimal digits and four hyphens. Keep a uniqueness constraint in the database if duplicates would be a problem. For a table in a single [SQLite database](/learn/stdlib/sqlite/), an integer primary key may be simpler.
+
+An identifier tells you which receipt the customer wants. You still need to check whether that customer is allowed to see it.
+
+## A private link
+
+A **token** can serve as proof that the caller holds a particular secret. For an invitation or a reset link, use the [secrets module](https://docs.python.org/3/library/secrets.html) to generate an unpredictable value.
+
+<Example title="Check a token without printing it">
+
+```python
+import secrets
+import string
+
+token = secrets.token_urlsafe(32)
+allowed = string.ascii_letters + string.digits + "-_"
+print(all(char in allowed for char in token))
+print(len(token) >= 32)
+```
+
+```text
+True
+True
+```
+
+</Example>
+
+The argument 32 specifies random **bytes** before conversion to text. The resulting text can be longer. Avoid printing real tokens or including them in diagnostic messages. For a one-time link, associate it with a particular user and purpose, give it an expiry time and invalidate it after use.
+
+## Passwords need a different tool
+
+A checksum algorithm is deliberately fast. That is a disadvantage for a human password because somebody with a copy of the stored digests could try many guesses quickly.
+
+Use the password facilities of your framework or a maintained password hashing library that supports a scheme such as Argon2id. A **salt** is a separate random value for each password. The library can generate the salt, store the required parameters with the result and verify later attempts. A good password hashing scheme makes each guess expensive.
+
+Do not store plain passwords, Base64 copies or ordinary SHA-256 digests of passwords. The [OWASP password storage guide](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) explains the choices for real applications.

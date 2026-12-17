@@ -1,0 +1,326 @@
+---
+title: System, Environment and Command-Line Programs
+summary: Build a command-line program with arguments, help, environment settings, separate output streams and useful exit codes.
+runtime: local
+outcomes:
+  - Read arguments and define options and subcommands with argparse.
+  - Send results and errors to separate streams and return an exit code.
+  - Read environment settings and run another program safely.
+prerequisites:
+  - files/paths-and-filesystem
+  - exceptions/exception-practices
+concepts:
+  - { id: what-the-program-receives, title: "sys.argv" }
+  - { id: let-python-read-the-options, title: "argparse" }
+  - { id: several-commands-in-one-tool, title: "Subcommands" }
+  - { id: settings-outside-the-program, title: "Environment variables" }
+  - { id: input-and-output, title: "Standard streams" }
+  - { id: reporting-success-or-failure, title: "sys.exit and exit codes" }
+  - { id: running-another-program, title: "subprocess.run" }
+  - { id: the-machine-running-the-command, title: "platform" }
+---
+
+A colleague wants to total the expenses in a file every evening. Editing a Python file to change yesterday's file name is inconvenient. A **command-line interface**, or **CLI**, lets the caller supply it when starting the program.
+
+Run these examples from a terminal on your computer. Save each example separately as `main.py` and use `python main.py` unless a different command is shown. The browser exercises let you practise the argument handling with lists of strings.
+
+## What the program receives
+
+The shell is the program that reads a command in the terminal. It separates the command into arguments before Python receives them.
+
+<Example title="The arguments after the script name" runtime="local">
+
+```python
+import sys
+
+print(sys.argv[1:])
+```
+
+```text
+[]
+```
+
+</Example>
+
+That is the result without extra arguments. Now try this command.
+
+```bash
+python main.py "June sales.txt" 3
+```
+
+The list now contains `"June sales.txt"` and `"3"`. The quotes keep the space inside the file name. Every argument starts as text, including the 3. `sys.argv[0]` normally holds the script name. Reading `sys.argv[1]` directly will raise `IndexError` if the caller omits the file.
+
+## Let Python read the options
+
+A **parser** reads the arguments, checks them and produces values for your program. A positional argument is identified by its place. An option has a name such as `--limit`.
+
+<Example title="A small report command" runtime="local">
+
+```python
+import argparse
+
+
+def arguments(argv=None):
+    parser = argparse.ArgumentParser(description="List recent expenses.")
+    parser.add_argument("file", nargs="?", default="expenses.txt")
+    parser.add_argument("-n", "--limit", type=int, default=5)
+    parser.add_argument("--verbose", action="store_true")
+    return parser.parse_args(argv)
+
+
+args = arguments()
+print(args.file, args.limit, args.verbose)
+```
+
+```text
+expenses.txt 5 False
+```
+
+</Example>
+
+`nargs="?"` allows the caller to omit the file. Without it a positional argument normally has to be supplied. `type=int` converts the text and reports a bad integer. `store_true` turns an absent flag into `False` and a present one into `True`.
+
+Try these calls separately.
+
+```bash
+python main.py "June sales.txt" -n 3 --verbose
+python main.py --help
+python main.py --limit many
+```
+
+The first call replaces all three defaults. The second prints the usage, description and available arguments. The third reports an invalid value before the report starts. A negative integer still passes `type=int`. Add your own check when a value must be positive.
+
+When `parse_args` receives `None` it uses the arguments after the script name. Giving it an explicit list makes examples and checks independent of a terminal.
+
+## Several commands in one tool
+
+An expense tool may need `add` and `list`. Each **subcommand** has its own arguments. An amount is required for `add` and has no meaning for `list`.
+
+<Example title="Parse two different requests" runtime="local">
+
+```python
+import argparse
+
+
+def arguments(argv):
+    parser = argparse.ArgumentParser(prog="expenses")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    add = commands.add_parser("add", help="Record an expense")
+    add.add_argument("amount", type=int, help="Whole rupees")
+    add.add_argument("--category", default="other")
+
+    show = commands.add_parser("list", help="Show recent entries")
+    show.add_argument("--limit", type=int, default=5)
+    return parser.parse_args(argv)
+
+
+entry = arguments(["add", "90", "--category", "travel"])
+print(entry.command, entry.amount, entry.category)
+report = arguments(["list"])
+print(report.command, report.limit)
+```
+
+```text
+add 90 travel
+list 5
+```
+
+</Example>
+
+`dest="command"` stores the chosen name. `required=True` prevents a call with no command. In a real program pass `None` to `arguments` and check `args.command` before reading the fields specific to that command. Use `add --help` to read help for just that operation.
+
+## Settings outside the program
+
+An **environment variable** is a named string supplied to a process by its surroundings. A machine may have its own default expense folder. `os.environ` gives you the settings visible to the current process.
+
+<Example title="An option takes priority over a setting" runtime="local">
+
+```python
+import os
+
+
+def folder(option, env):
+    if option is not None:
+        return option
+    return env.get("EXPENSE_DIR", "reports")
+
+
+print(folder(None, {}))
+print(folder(None, {"EXPENSE_DIR": "june"}))
+print(folder("today", os.environ))
+```
+
+```text
+reports
+june
+today
+```
+
+</Example>
+
+The first two calls use small dictionaries so you can see both cases on any machine. In the actual command use `folder(args.folder, os.environ)`. Reading `os.environ["EXPENSE_DIR"]` raises `KeyError` when the name is missing. Use that form when the program cannot work without the setting and report the missing name to the caller.
+
+An environment value such as `"0"` is a non-empty string. `bool("0")` is true. Parse numbers and yes-or-no settings explicitly. Avoid printing the whole environment in an error message. It may contain private values.
+
+## Input and output
+
+Every ordinary command starts with three **streams**, which carry text into or out of the program.
+
+<Compare label="The three standard streams">
+
+| Stream | Purpose | Python operation |
+| ------ | ------- | ---------------- |
+| `sys.stdin` | Input from a keyboard, file or another command | `for line in sys.stdin` |
+| `sys.stdout` | The result another program may read | `print(total)` |
+| `sys.stderr` | Errors and other messages for the user | `print(message, file=sys.stderr)` |
+
+</Compare>
+
+Give a function the streams it needs. Then you can use ordinary [file-like objects](/learn/patterns/pythonic-idioms/) to check it.
+
+<Example title="Keep a warning out of the result" runtime="local">
+
+```python
+from io import StringIO
+
+
+def total(lines, out, errors):
+    amount = 0
+    for number, line in enumerate(lines, 1):
+        try:
+            amount += int(line)
+        except ValueError:
+            print(f"Skipped line {number}", file=errors)
+    print(amount, file=out)
+
+
+out = StringIO()
+errors = StringIO()
+total(StringIO("50\nbad\n30\n"), out, errors)
+print("Result", out.getvalue().strip())
+print("Warning", errors.getvalue().strip())
+```
+
+```text
+Result 80
+Warning Skipped line 2
+```
+
+</Example>
+
+This example deliberately accepts a partial total. For a report that must balance exactly, stop on the first bad line. The caller should be able to tell that the result is incomplete.
+
+## Reporting success or failure
+
+An **exit code** is a number returned to the operating system. Zero means success. A non-zero value reports a problem. A script running your command can check this number without interpreting the wording of a message.
+
+<Example title="A complete total command" runtime="local">
+
+```python
+import argparse
+import sys
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Add whole rupee amounts.")
+    parser.add_argument("amounts", nargs="*", type=int)
+    args = parser.parse_args(argv)
+    if any(amount < 0 for amount in args.amounts):
+        print("Amounts must be non-negative", file=sys.stderr)
+        return 1
+    print(sum(args.amounts))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+```text
+0
+```
+
+</Example>
+
+With no amounts, the command prints zero and succeeds. Try `python main.py 50 30` and `python main.py 50 -3`. The first prints 80. The second writes a message to the error stream and exits with code 1. By default `argparse` uses 2 for a command syntax error and 0 after showing help.
+
+`sys.exit` raises `SystemExit`. Normal `finally` blocks and context managers get a chance to clean up. Keep the exit at the outermost level. A helper that returns a value or raises a specific error is easier to reuse.
+
+## Running another program
+
+`subprocess.run` starts another program, waits for it and returns a `CompletedProcess`. Use a list with one element per argument. The example starts the same Python interpreter using `sys.executable`.
+
+<Example title="A file name with spaces stays together" runtime="local">
+
+```python
+import subprocess
+import sys
+
+command = [sys.executable, "-c", "import sys; print(sys.argv[1:])", "June sales.txt"]
+result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+print(result.returncode)
+print(result.stdout.strip())
+print(result.stderr == "")
+```
+
+```text
+0
+['June sales.txt']
+True
+```
+
+</Example>
+
+The fixed code after `-c` is the child program. The file name is a separate argument. `capture_output=True` keeps both output streams for you. `text=True` decodes them into strings. Without capture, the child normally writes to the same terminal.
+
+<Callout type="warning" title="building a command from text">
+Keep the executable and operation under your control. Leave the shell disabled and pass data as separate arguments. Never insert user input into program code. A program can still interpret a value beginning with a dash as an option. Validate arguments and use the program's end-of-options marker `--` where supported.
+</Callout>
+
+<Example title="Treat a failed command as an exception" runtime="local">
+
+```python
+import subprocess
+import sys
+
+try:
+    subprocess.run([sys.executable, "-c", "raise SystemExit(3)"],
+                   check=True, timeout=5)
+except subprocess.CalledProcessError as error:
+    print("Child exit code", error.returncode)
+```
+
+```text
+Child exit code 3
+```
+
+</Example>
+
+Use `check=True` when any non-zero result is a failure. Otherwise inspect `returncode` yourself. A missing executable can raise `FileNotFoundError`. A time limit can raise `subprocess.TimeoutExpired`. These are different problems from a child that started and reported an error.
+
+## The machine running the command
+
+When a colleague reports that your script works on one computer and fails on another, start by comparing the operating system, interpreter and version.
+
+<Example title="A short description of this installation" runtime="local">
+
+```python
+import platform
+
+print(platform.system())
+print(platform.python_implementation())
+print(platform.python_version())
+```
+
+```text
+Darwin
+CPython
+3.14.7
+```
+
+</Example>
+
+These readings describe the computer used for this example. macOS reports `Darwin`. For routine path handling use [pathlib](/learn/files/paths-and-filesystem/) instead of selecting slashes by system name. For a feature that may be missing, check the feature itself.
+
+The section practice combines a parser with a database. Keep the steps separate so that the same operation can be called from a terminal or from another Python function.

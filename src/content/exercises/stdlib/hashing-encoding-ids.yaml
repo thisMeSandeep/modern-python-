@@ -1,0 +1,151 @@
+items:
+  - id: same-bytes
+    title: Two updates
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Does the boundary between updates affect the digest?
+    code: |
+      import hashlib
+
+      h = hashlib.sha256()
+      h.update(b"ab")
+      h.update(b"c")
+      print(h.digest() == hashlib.sha256(b"abc").digest())
+      print(len(h.hexdigest()))
+    output: |
+      True
+      64
+    explanation: |
+      The hash sees the concatenated bytes. A SHA-256 digest has 32 bytes. Each byte takes two hexadecimal digits.
+
+  - id: chunk-checksum
+    title: A large download
+    type: implement
+    difficulty: medium
+    prompt: |
+      Return the SHA-256 checksum as lowercase hexadecimal for an iterable of byte strings. Read the iterable once and keep only one chunk at a time.
+    starter: |
+      import hashlib
+
+      def checksum(chunks):
+          pass
+    solution: |
+      import hashlib
+
+      def checksum(chunks):
+          digest = hashlib.sha256()
+          for chunk in chunks:
+              digest.update(chunk)
+          return digest.hexdigest()
+    hints:
+      - "Call update for each chunk."
+    explanation: |
+      Create one hash object before the loop. Even an empty download has a well-defined digest.
+    tests:
+      - name: one pass
+        code: |
+          import hashlib
+          assert checksum(iter([b"one", b"", b"two"])) == hashlib.sha256(b"onetwo").hexdigest()
+          assert checksum([]) == hashlib.sha256(b"").hexdigest()
+
+  - id: binary-field
+    title: Binary data in a text field
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `encode_field` must return standard Base64 as an ASCII string. `decode_field` must return the original bytes, including bytes that are invalid UTF-8.
+    starter: |
+      import base64
+
+      def encode_field(data):
+          return base64.b64encode(data)
+
+      def decode_field(text):
+          return base64.b64decode(text).decode()
+    solution: |
+      import base64
+
+      def encode_field(data):
+          return base64.b64encode(data).decode("ascii")
+
+      def decode_field(text):
+          return base64.b64decode(text)
+    hints:
+      - "Only the encoded side is guaranteed to contain ASCII."
+    explanation: |
+      Base64 converts arbitrary bytes to an ASCII alphabet. Decode the encoded result to text for transport. Keep the recovered payload as bytes.
+    tests:
+      - name: binary payload
+        code: |
+          import base64
+          for data in [b"", bytes(range(256)), "नमस्ते".encode()]:
+              text = encode_field(data)
+              assert text == base64.b64encode(data).decode("ascii")
+              assert decode_field(text) == data
+
+  - id: normal-id
+    title: One spelling for an identifier
+    type: implement
+    difficulty: medium
+    prompt: |
+      Accept a UUID string with or without hyphens. Return the lowercase hyphenated spelling. Let `ValueError` reach the caller for invalid input.
+    starter: |
+      import uuid
+
+      def normal_id(text):
+          pass
+    solution: |
+      import uuid
+
+      def normal_id(text):
+          return str(uuid.UUID(text))
+    hints:
+      - "Use the UUID constructor."
+    explanation: |
+      Parsing a UUID validates the text. Converting the resulting object back to a string supplies the standard spelling.
+    tests:
+      - { name: uppercase, call: "normal_id('A0B1C2D3000040008000000000000001')", expected: "'a0b1c2d3-0000-4000-8000-000000000001'" }
+      - { name: hyphens, call: "normal_id('a0b1c2d3-0000-4000-8000-000000000001')", expected: "'a0b1c2d3-0000-4000-8000-000000000001'" }
+      - { name: bad input, call: "normal_id('oops')", raises: ValueError }
+
+  - id: verify-message
+    title: Check a signed delivery update
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Given a shared key, the original message and a supplied HMAC tag, all as bytes, return whether the tag matches. Use HMAC-SHA256 and `hmac.compare_digest`.
+    starter: |
+      import hmac
+
+      def valid(key, message, tag):
+          pass
+    solution: |
+      import hmac
+
+      def valid(key, message, tag):
+          expected = hmac.digest(key, message, "sha256")
+          return hmac.compare_digest(expected, tag)
+    hints:
+      - "The tag is raw bytes, so use digest."
+    explanation: |
+      Both sides must use exactly the same bytes. Parsing and rebuilding a message before verification can change spaces or line endings.
+    tests:
+      - name: exact bytes only
+        code: |
+          import hmac
+          key = b"test key"
+          tag = hmac.digest(key, b"sent", "sha256")
+          assert valid(key, b"sent", tag) is True
+          assert valid(key, b"sent ", tag) is False
+          assert valid(b"other", b"sent", tag) is False
+          assert valid(key, b"sent", tag[:-1]) is False
+
+  - id: reset-link
+    title: A password reset link
+    type: concept
+    difficulty: medium
+    prompt: |
+      A team proposes Base64 of a user ID as a reset token and SHA-256 of each password for storage. What would you change?
+    explanation: |
+      Anyone can encode a known ID. Generate a fresh `secrets.token_urlsafe(32)` token, associate it with the account, set a short expiry and invalidate it after use. A fast checksum makes password guesses cheap. Use a maintained password hashing library such as `argon2-cffi` and its verification function.

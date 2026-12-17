@@ -1,0 +1,285 @@
+---
+title: Dates and Times
+summary: Choose a date, a clock reading or an instant, convert between time zones and handle calendar boundaries and daylight saving.
+runtime: browser
+outcomes:
+  - Represent dates, times and durations with the right types.
+  - Read and write dates in a known format.
+  - Store an instant in UTC and display it in a local time zone.
+  - Recognise missing and repeated local times.
+prerequisites:
+  - data-types/strings
+  - oop/classes-and-objects
+concepts:
+  - { id: dates-and-clock-readings, title: "date, time and datetime" }
+  - { id: adding-a-duration, title: "timedelta" }
+  - { id: calendar-months, title: "Month arithmetic" }
+  - { id: from-text-to-dates-and-back, title: "strptime, strftime and ISO 8601" }
+  - { id: which-instant-does-it-mean, title: "Naive and aware datetimes" }
+  - { id: named-time-zones, title: "zoneinfo" }
+  - { id: when-the-clock-changes, title: "Gaps and repeated times" }
+  - { id: seconds-on-a-timeline, title: "Timestamps and the time module" }
+---
+
+A train leaves Pune at 11.40 pm on 31 December and reaches its destination 90 minutes later. Adding the hours is only part of the calculation. The date, month and year change too.
+
+## Dates and clock readings
+
+The `datetime` module has three types for different questions. A `date` gives a calendar day. A `time` gives a clock reading. A `datetime` combines the two.
+
+<Example title="Put the date and time together">
+
+```python
+from datetime import date, time, datetime
+
+day = date(2025, 12, 31)
+departure = time(23, 40)
+start = datetime.combine(day, departure)
+
+print(start)
+print(start.date(), start.time())
+print(day.year, day.month, day.day)
+```
+
+```text
+2025-12-31 23:40:00
+2025-12-31 23:40:00
+2025 12 31
+```
+
+</Example>
+
+Write the year first in a constructor. An impossible date such as `date(2025, 2, 29)` raises `ValueError`. For a birthday or the date on an expense slip, a `date` is often all you need. A shop's opening hour can be a `time`.
+
+## Adding a duration
+
+A **duration** is an amount of time. A `timedelta` can represent days, hours, minutes, seconds and smaller units.
+
+<Example title="A journey into the next year">
+
+```python
+from datetime import datetime, timedelta
+
+start = datetime(2025, 12, 31, 23, 40)
+end = start + timedelta(minutes=90)
+print(end)
+print(end - start)
+print((end - start).total_seconds())
+```
+
+```text
+2026-01-01 01:10:00
+1:30:00
+5400.0
+```
+
+</Example>
+
+Subtracting two dates or two compatible datetimes gives a `timedelta`. A clock reading alone has no date to carry into the next day.
+
+<Example title="The seconds left after whole days">
+
+```python
+from datetime import timedelta
+
+wait = timedelta(hours=26)
+print(wait.days, wait.seconds)
+print(wait.total_seconds())
+```
+
+```text
+1 7200
+93600.0
+```
+
+</Example>
+
+`seconds` is the part left after accounting for whole days. For the whole interval, including negative intervals, use `total_seconds()`.
+
+## Calendar months
+
+A month can have 28, 29, 30 or 31 days. A subscription that renews on the first of each month needs a calendar rule. Adding 30 days to 1 February can take you into March after the intended date.
+
+<Example title="The last day of a month">
+
+```python
+from calendar import monthrange
+from datetime import date
+
+
+def last_day(year, month):
+    weekday, days = monthrange(year, month)
+    return date(year, month, days)
+
+
+print(last_day(2024, 2))
+print(last_day(2025, 2))
+```
+
+```text
+2024-02-29
+2025-02-28
+```
+
+</Example>
+
+`monthrange` returns the weekday of the first day and the number of days. For a renewal on the 31st, decide what should happen in a shorter month. One common rule is to use its last day. Keep the original preferred day if you want to return to the 31st in March.
+
+## From text to dates and back
+
+**Parsing** reads a date from text. **Formatting** produces text from a date. In `strptime` the letter p can remind you of parsing. In `strftime` the f can remind you of formatting.
+
+<Example title="Read an Indian date and write a standard one">
+
+```python
+from datetime import datetime, date
+
+day = datetime.strptime("05/08/2026", "%d/%m/%Y").date()
+print(day.isoformat())
+print(day.strftime("%d-%m-%Y"))
+print(date.fromisoformat("2026-08-05") == day)
+```
+
+```text
+2026-08-05
+05-08-2026
+True
+```
+
+</Example>
+
+`%d` is the day, `%m` the month and `%Y` the four-digit year. For a 24-hour clock use `%H:%M:%S`. Capital `M` means minutes. The text `05/08/2026` alone cannot tell you whether the writer meant August or May.
+
+For data exchanged between programs, **ISO 8601** gives a useful year-month-day order. `datetime.isoformat()` also includes the time and, when available, the offset from UTC. Store the zone name separately if you need its rules later.
+
+## Which instant does it mean
+
+A **naive** datetime has no usable time zone offset. `datetime.now()` without an argument gives the computer's local clock reading in this form. Two computers may give different readings at the same instant.
+
+An **aware** datetime has time zone information that supplies an offset. **UTC**, Coordinated Universal Time, is the common reference. India is five hours and thirty minutes ahead of UTC.
+
+<Example title="Two different readings for one instant">
+
+```python
+from datetime import datetime, UTC
+
+local = datetime.fromisoformat("2026-08-05T09:30:00+05:30")
+utc = local.astimezone(UTC)
+print(utc.isoformat())
+print(local == utc)
+print(datetime(2026, 8, 5, 9, 30).tzinfo)
+```
+
+```text
+2026-08-05T04:00:00+00:00
+True
+None
+```
+
+</Example>
+
+For an event that has just happened, use `datetime.now(UTC)`. Keep the instant in UTC and convert it when displaying it. Subtracting a naive datetime from an aware one raises `TypeError`. Guessing a zone for old records can shift every event.
+
+## Named time zones
+
+A fixed offset tells you the difference from UTC at one instant. A named time zone carries rules about how that difference changes. `ZoneInfo` uses names from the international time zone database.
+
+<Example title="A meeting seen in two cities">
+
+```python
+from datetime import datetime, UTC
+from zoneinfo import ZoneInfo
+
+india = ZoneInfo("Asia/Kolkata")
+london = ZoneInfo("Europe/London")
+
+for month in [1, 7]:
+    meeting = datetime(2026, month, 10, 15, 30, tzinfo=india)
+    print(meeting.astimezone(UTC).isoformat())
+    print(meeting.astimezone(london).isoformat())
+```
+
+```text
+2026-01-10T10:00:00+00:00
+2026-01-10T10:00:00+00:00
+2026-07-10T10:00:00+00:00
+2026-07-10T11:00:00+01:00
+```
+
+</Example>
+
+The meeting is at the same Indian hour both times. London observes daylight saving in July, so the London hour changes. For a recurring meeting at 9 am London time, keep the local schedule and the zone name. A fixed UTC hour will not follow the change.
+
+<Callout type="mistake" title="changing the label">
+`value.replace(tzinfo=UTC)` keeps the clock fields and attaches a different interpretation. Use it only when you know the fields already describe UTC. To preserve the instant while changing the clock reading, use `value.astimezone(UTC)`.
+</Callout>
+
+The browser supplies the time zone data. If your computer raises `ZoneInfoNotFoundError` for a correct name, check the system's zone database. The [zoneinfo documentation](https://docs.python.org/3/library/zoneinfo.html) also describes the `tzdata` package for systems without that database.
+
+## When the clock changes
+
+In some places the clock moves forward in spring. A range of local times never occurs. In autumn an hour can occur twice. Converting from UTC makes both cases visible.
+
+<Example title="The missing hour and the repeated hour">
+
+```python
+from datetime import datetime, UTC
+from zoneinfo import ZoneInfo
+
+zone = ZoneInfo("America/New_York")
+for month, day, hour in [(3, 9, 6), (3, 9, 7), (11, 2, 5), (11, 2, 6)]:
+    instant = datetime(2025, month, day, hour, 30, tzinfo=UTC)
+    local = instant.astimezone(zone)
+    print(local.isoformat(), "fold", local.fold)
+```
+
+```text
+2025-03-09T01:30:00-05:00 fold 0
+2025-03-09T03:30:00-04:00 fold 0
+2025-11-02T01:30:00-04:00 fold 0
+2025-11-02T01:30:00-05:00 fold 1
+```
+
+</Example>
+
+On 9 March the local clock skips 02:30. On 2 November both readings say 01:30 but the offsets differ. `fold=0` selects the earlier occurrence and `fold=1` the later one.
+
+Attaching a zone to a local time does not by itself reject a time in a gap. For an appointment, check that converting to UTC and back restores the requested local fields. If two offsets give valid answers, ask which occurrence the customer wants.
+
+To measure elapsed time across a clock change, convert both endpoints to UTC before subtracting. Subtraction with the same `tzinfo` object uses the local clock fields.
+
+## Seconds on a timeline
+
+A **POSIX timestamp** counts seconds from 1 January 1970 at 00:00 UTC. Many services use this number to exchange instants.
+
+<Example title="A timestamp with an explicit zone">
+
+```python
+from datetime import datetime, UTC
+
+instant = datetime.fromtimestamp(86_400, tz=UTC)
+print(instant.isoformat())
+print(instant.timestamp())
+```
+
+```text
+1970-01-02T00:00:00+00:00
+86400.0
+```
+
+</Example>
+
+Check the unit. A service may give milliseconds, which you must divide by 1,000 before calling `fromtimestamp`. Leaving out the zone uses the computer's local time.
+
+<Compare label="Which clock to use">
+
+| Question | Tool |
+| -------- | ---- |
+| What instant is it? | `datetime.now(UTC)` |
+| What is the current timestamp in seconds? | `time.time()` from the `time` module |
+| Has a local timeout expired? | Compare two readings of `time.monotonic()` |
+| How long did this calculation take? | [time.perf_counter()](/learn/performance/measuring-performance/) |
+
+</Compare>
+
+The system clock can be corrected while a program runs. A monotonic clock cannot go backwards. Its starting point is arbitrary, so save the difference between readings for a duration, and a UTC timestamp for an event.

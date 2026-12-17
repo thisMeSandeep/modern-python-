@@ -1,0 +1,163 @@
+items:
+  - id: next-row
+    title: Where has the first row gone?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      What does each fetch return?
+    code: |
+      import sqlite3
+
+      db = sqlite3.connect(":memory:")
+      rows = db.execute("SELECT 3 UNION ALL SELECT 7 ORDER BY 1")
+      print(rows.fetchone())
+      print(rows.fetchall())
+      print(rows.fetchone())
+      db.close()
+    output: |
+      (3,)
+      [(7,)]
+      None
+    explanation: |
+      Each fetch continues from the current position. A single column still gives a tuple. Once the cursor is exhausted, `fetchone()` returns `None`.
+
+  - id: still-open
+    title: A connection after the block
+    type: concept
+    difficulty: easy
+    prompt: |
+      A connection uses `autocommit=False`. An insert succeeds inside `with db:`. Can you query the table through the same connection afterwards? What happens if an exception leaves the block?
+    explanation: |
+      Yes. A successful exit commits the transaction. An exception leaving the block rolls it back. In both cases the connection stays open. Call `db.close()` when you finish or wrap the connection in `contextlib.closing`.
+
+  - id: shop-sales
+    title: A shop with an apostrophe
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The table `sales(shop, amount)` contains one row per sale. Return a list of amounts for exactly the requested shop, smallest first. Bind the name as a parameter.
+    starter: |
+      def amounts(db, shop):
+          rows = db.execute("SELECT amount FROM sales WHERE shop = ?", shop)
+          return list(rows)
+    solution: |
+      def amounts(db, shop):
+          rows = db.execute(
+              "SELECT amount FROM sales WHERE shop = ? ORDER BY amount",
+              (shop,),
+          )
+          return [row[0] for row in rows]
+    hints:
+      - "Unpack the single column in each row."
+    explanation: |
+      The placeholder represents a value. The comma in `(shop,)` gives SQLite a sequence of one parameter.
+    tests:
+      - name: quoted name and ordering
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:", autocommit=False)
+          db.execute("CREATE TABLE sales (shop TEXT, amount INTEGER)")
+          db.executemany("INSERT INTO sales VALUES (?, ?)", [("A", 9), ("Ravi's", 8), ("A", 3)])
+          db.commit()
+          assert amounts(db, "Ravi's") == [8]
+          assert amounts(db, "A") == [3, 9]
+          assert amounts(db, "missing") == []
+          db.close()
+
+  - id: shop-totals
+    title: One total per shop
+    type: implement
+    difficulty: medium
+    prompt: |
+      Given `sales(shop, amount)` and a connection using `sqlite3.Row`, return a dictionary mapping each shop to the sum of its amounts. Group the rows in SQL and read the result by column name.
+    starter: |
+      def totals(db):
+          pass
+    solution: |
+      def totals(db):
+          rows = db.execute("SELECT shop, SUM(amount) AS total FROM sales GROUP BY shop")
+          return {row["shop"]: row["total"] for row in rows}
+    hints:
+      - "Use AS to name the sum."
+    explanation: |
+      `GROUP BY` produces a row for each distinct shop. The alias `total` gives the calculated column a name.
+    tests:
+      - name: named columns and empty table
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:", autocommit=False)
+          db.execute("CREATE TABLE sales (shop TEXT, amount INTEGER)")
+          db.executemany("INSERT INTO sales VALUES (?, ?)", [("A", 9), ("Ravi's", 8), ("A", 3)])
+          db.commit()
+          db.row_factory = sqlite3.Row
+          assert totals(db) == {"A": 12, "Ravi's": 8}
+          db.execute("DELETE FROM sales")
+          assert totals(db) == {}
+          db.close()
+
+  - id: move-stock
+    title: Transfer stock between shops
+    type: real-world
+    difficulty: hard
+    prompt: |
+      The table `stock(shop TEXT PRIMARY KEY, units INTEGER)` has one row per shop. Move a positive integer quantity between two different existing shops. Raise `ValueError` for a non-positive quantity, identical shops, missing shop or insufficient stock. Leave both balances unchanged on failure. The connection uses `autocommit=False` and has no pending changes.
+    starter: |
+      def transfer(db, source, target, units):
+          pass
+    solution: |
+      def transfer(db, source, target, units):
+          if source == target or units <= 0:
+              raise ValueError("Invalid transfer")
+          with db:
+              debit = db.execute(
+                  "UPDATE stock SET units = units - ? WHERE shop = ? AND units >= ?",
+                  (units, source, units),
+              )
+              if debit.rowcount != 1:
+                  raise ValueError("Missing shop or insufficient stock")
+              credit = db.execute(
+                  "UPDATE stock SET units = units + ? WHERE shop = ?", (units, target)
+              )
+              if credit.rowcount != 1:
+                  raise ValueError("Missing destination")
+    hints:
+      - "Check rowcount after each update."
+      - "Let an exception leave the transaction block."
+    explanation: |
+      The first update checks the balance in the same statement that deducts the units. If the destination is missing, raising inside the block rolls back that deduction.
+    tests:
+      - name: move all units
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:", autocommit=False)
+          db.execute("CREATE TABLE stock (shop TEXT PRIMARY KEY, units INTEGER)")
+          db.executemany("INSERT INTO stock VALUES (?, ?)", [("A", 8), ("B", 2)])
+          db.commit()
+          transfer(db, "A", "B", 8)
+          db.rollback()
+          assert dict(db.execute("SELECT * FROM stock")) == {"A": 0, "B": 10}
+          db.close()
+      - name: failed transfers
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:", autocommit=False)
+          db.execute("CREATE TABLE stock (shop TEXT PRIMARY KEY, units INTEGER)")
+          db.executemany("INSERT INTO stock VALUES (?, ?)", [("A", 8), ("B", 2)])
+          db.commit()
+          for args in [("A", "C", 3), ("C", "A", 1), ("A", "B", 9), ("A", "A", 1), ("A", "B", 0), ("B", "A", -1)]:
+              try:
+                  transfer(db, *args)
+              except ValueError:
+                  assert dict(db.execute("SELECT * FROM stock")) == {"A": 8, "B": 2}
+              else:
+                  raise AssertionError(args)
+          db.close()
+
+  - id: shared-data
+    title: A file from a supplier
+    type: concept
+    difficulty: medium
+    prompt: |
+      A supplier offers a pickle or a CSV of product codes and prices. Which would you accept? Would putting the pickle in a shelf make it safe?
+    explanation: |
+      Ask for CSV. Read the fields as data and validate each code and price before importing the rows. Loading an untrusted pickle can run code. `shelve` also uses pickle for its values.

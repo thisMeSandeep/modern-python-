@@ -1,0 +1,227 @@
+---
+title: A Tour of the Standard Library
+summary: Find a module by task, read a function signature and explore an unfamiliar part of Python before installing a package.
+runtime: browser
+outcomes:
+  - Find the standard library module for a task.
+  - Use help, dir and inspect to check how a function works.
+  - Decide when an extra package is worth installing.
+prerequisites:
+  - modules/modules-and-imports
+  - modules/packages
+  - files/json-csv-toml
+concepts:
+  - { id: start-with-the-task, title: "A map of the library" }
+  - { id: reading-the-documentation, title: "The library reference" }
+  - { id: what-does-the-module-offer, title: "dir" }
+  - { id: ask-python-for-help, title: "help and docstrings" }
+  - { id: reading-a-signature, title: "inspect" }
+  - { id: is-it-already-included, title: "Standard library or third party" }
+  - { id: names-you-may-see, title: "Further reading" }
+  - { id: older-examples, title: "Modules to replace" }
+---
+
+A supplier sends a table of prices as text. One item is called “Pen, blue”. Splitting each line at every comma gives an extra column. Before writing your own rules for quotation marks, where would you look?
+
+## Start with the task
+
+The **standard library** is the collection of modules distributed with Python. The [library reference](https://docs.python.org/3/library/) groups them by task. If you already know a module's name, use the [module index](https://docs.python.org/3/py-modindex.html).
+
+For the supplier's file, look under file formats. The [csv module](/learn/files/json-csv-toml/) already understands quoted fields. The same approach works for other tasks.
+
+<Compare label="Modules you have met">
+
+| Task | Module and chapter |
+| ---- | ------------------ |
+| Count, group or queue items | [collections](/learn/data-structures/collections-and-choosing/) |
+| Make a separate copy of nested data | [copy](/learn/data-structures/mutability-and-copying/) |
+| Work with paths | [pathlib](/learn/files/paths-and-filesystem/) |
+| Read structured data | [json, csv and tomllib](/learn/files/json-csv-toml/) |
+| Define records or named choices | [dataclasses](/learn/oop/dataclasses/) and [enum](/learn/oop/enums/) |
+| Combine iterators | [itertools](/learn/iterators-generators/itertools/) |
+| Remember results or prepare a function call | [functools and operator](/learn/functional/functools-and-operator/) |
+| Run independent jobs | [concurrent.futures](/learn/concurrency/concurrent-futures/) and [asyncio](/learn/concurrency/asyncio-fundamentals/) |
+| Measure time or memory | [timeit and cProfile](/learn/performance/measuring-performance/) and [tracemalloc](/learn/performance/memory-usage/) |
+| Search sorted data or select a few items | [bisect and heapq](/learn/performance/faster-python/) |
+
+</Compare>
+
+The next five chapters cover another group of common tasks.
+
+- For a meeting time in another city, use [datetime and zoneinfo](/learn/stdlib/dates-and-times/).
+- For calculations, random selections and summaries, see [math, random, statistics, decimal and fractions](/learn/stdlib/math-random-statistics/).
+- For commands, settings and other programs, use [sys, os, argparse, platform and subprocess](/learn/stdlib/system-and-cli/).
+- For records you want to search again tomorrow, use [sqlite3](/learn/stdlib/sqlite/).
+- For file checks, binary data, identifiers and tokens, see [hashlib, hmac, base64, uuid and secrets](/learn/stdlib/hashing-encoding-ids/).
+
+## Reading the documentation
+
+Suppose you want to wrap a long address onto short lines. Search for “wrap text” in the library reference and open [textwrap](https://docs.python.org/3/library/textwrap.html). Select the Python version you use. This course runs Python 3.14 in the browser.
+
+First read the short description. Then compare `wrap` and `fill`. Both accept text and a width. What does each return?
+
+<Example title="The same address for two callers">
+
+```python
+import textwrap
+
+address = "Lake Road near Central School Pune"
+print(textwrap.wrap(address, width=15))
+print(textwrap.fill(address, width=15))
+```
+
+```text
+['Lake Road near', 'Central School', 'Pune']
+Lake Road near
+Central School
+Pune
+```
+
+</Example>
+
+Use `wrap` when the next function needs individual lines. Use `fill` when you want one string ready to display.
+
+On a reference page, look for the arguments, the return value, possible exceptions and any “Added in version” or “Changed in version” notes. Check the **Availability** note too. Some modules need an operating system feature that the browser cannot provide.
+
+## What does the module offer
+
+`dir` gives you a list of names on an object. It is useful when you remember part of a name.
+
+<Example title="Find the functions with wrap in their names">
+
+```python
+import textwrap
+
+print([name for name in dir(textwrap) if "wrap" in name.lower()])
+print(callable(textwrap.wrap))
+```
+
+```text
+['TextWrapper', 'wrap']
+True
+```
+
+</Example>
+
+The result includes a class as well as a function. A leading underscore usually marks a name intended for use inside the module. Even a public-looking name may just be an imported helper. Check the documentation before relying on it.
+
+## Ask Python for help
+
+At a Python prompt, try `help(textwrap.fill)`. Pass the function itself. With `help(textwrap.fill("hello"))`, Python would give you help for a string.
+
+The help page includes the function's documentation string. For a short reminder you can read its first line directly.
+
+<Example title="Read the first line of help">
+
+```python
+import textwrap
+
+print(textwrap.fill.__doc__.strip().splitlines()[0])
+```
+
+```text
+Fill a single paragraph of text, returning a new string.
+```
+
+</Example>
+
+Try changing the last line to `help(textwrap.fill)` in the editor. In the playground, pass an object to `help` so that it knows which page to show.
+
+## Reading a signature
+
+A **signature** tells you which arguments a callable accepts. `inspect.signature` returns an object you can examine in a program.
+
+<Example title="What if we leave out the width?">
+
+```python
+import inspect
+import textwrap
+
+signature = inspect.signature(textwrap.wrap)
+print(signature)
+print(signature.parameters["width"].default)
+print(inspect.getdoc(textwrap.wrap).splitlines()[0])
+```
+
+```text
+(text, width=70, **kwargs)
+70
+Wrap a single paragraph of text, returning a list of wrapped lines.
+```
+
+</Example>
+
+The `**kwargs` in this signature means that other options can be passed by name. The documentation points you to `TextWrapper` for those options. Try `break_long_words=False` if a long product code must stay on one line.
+
+<Example title="Check a call without running the function">
+
+```python
+from inspect import signature
+from textwrap import wrap
+
+call = signature(wrap).bind("Pune", width=12)
+print(call.arguments)
+try:
+    signature(wrap).bind()
+except TypeError:
+    print("A required argument is missing")
+```
+
+```text
+{'text': 'Pune', 'width': 12}
+A required argument is missing
+```
+
+</Example>
+
+`bind` checks how the arguments fit the signature. It cannot tell you whether a width of zero makes sense. Some functions implemented in C also have no signature available to `inspect`. Use the reference page in that case.
+
+## Is it already included
+
+`sys.stdlib_module_names` contains the top-level names of standard library modules.
+
+<Example title="Check the import name">
+
+```python
+import sys
+
+for name in ["textwrap", "sqlite3", "pandas", "email.message"]:
+    top = name.split(".")[0]
+    print(name, top in sys.stdlib_module_names)
+```
+
+```text
+textwrap True
+sqlite3 True
+pandas False
+email.message True
+```
+
+</Example>
+
+This checks membership in the library. A module can appear in this set even if the particular build cannot load it. A local file with the same name can also [hide the intended module](/learn/modules/import-system/).
+
+Use the standard library when it handles the actual format and operations you need. For a single CSV file and a sum, `csv` and a loop are often enough. If the work involves joining many tables, grouping columns and handling missing values, [pandas](/learn/libraries/popular-libraries/) may save considerable code. Check the package's maintenance, supported versions and installation requirements before adding it.
+
+## Names you may see
+
+Three other modules have their own detailed guides.
+
+- [re](https://docs.python.org/3/library/re.html) matches text using regular expressions.
+- [logging](https://docs.python.org/3/library/logging.html) records events from a running program.
+- [unittest](https://docs.python.org/3/library/unittest.html) organises automated checks of Python code.
+
+## Older examples
+
+<Compare label="When reading older code">
+
+| Older module | What to use for new work |
+| ------------ | ------------------------ |
+| `optparse` | [argparse](/learn/stdlib/system-and-cli/) for ordinary command-line tools. Existing optparse programs can still run. |
+| `asyncore` | [asyncio](/learn/concurrency/asyncio-fundamentals/) for asynchronous I/O |
+| `imp` | [importlib](https://docs.python.org/3/library/importlib.html) for working with the import system |
+| `distutils` | A [modern build backend](/learn/environment-packaging/building-and-publishing/) for packaging |
+
+</Compare>
+
+Python 3.12 removed `asyncore`, `imp` and `distutils` from the standard library. If an older project imports one of them, first check which Python versions the project supports. Installing a package with a similar name can introduce an unrelated module.

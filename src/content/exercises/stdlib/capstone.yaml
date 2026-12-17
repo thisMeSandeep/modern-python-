@@ -1,0 +1,231 @@
+items:
+  - id: expense-arguments
+    title: An expense tracker, part 1. Read the command
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `parse(argv)` for a tracker that records whole rupees. Return the `argparse` namespace. Accept a global `--db` path (default `expenses.db`) before a required subcommand named `command`.
+
+      - `add AMOUNT CATEGORY` takes a positive integer and a string. Parse `--day` as an ISO date, defaulting to today's local date.
+      - `list` takes an optional `--category`, defaulting to `None`.
+
+      Report usage errors through `argparse`.
+    starter: |
+      import argparse
+      from datetime import date
+
+      def parse(argv):
+          pass
+    solution: |
+      import argparse
+      from datetime import date
+
+      def parse(argv):
+          parser = argparse.ArgumentParser(prog="expenses")
+          parser.add_argument("--db", default="expenses.db")
+          commands = parser.add_subparsers(dest="command", required=True)
+          add = commands.add_parser("add")
+          add.add_argument("amount", type=int)
+          add.add_argument("category")
+          add.add_argument("--day", type=date.fromisoformat, default=date.today())
+          report = commands.add_parser("list")
+          report.add_argument("--category")
+          args = parser.parse_args(argv)
+          if args.command == "add" and args.amount <= 0:
+              parser.error("Amount must be positive")
+          return args
+    hints:
+      - "Pass date.fromisoformat as the type for --day."
+      - "Call parser.error for a non-positive amount."
+    explanation: |
+      The subparser supplies only the fields for its command. Check the command before reading `amount`. Passing the argument list explicitly lets you try several commands in one run.
+    tests:
+      - name: add and defaults
+        code: |
+          from datetime import date
+          a = parse(["add", "50", "bus"])
+          assert (a.db, a.command, a.amount, a.category, a.day) == ("expenses.db", "add", 50, "bus", date.today())
+          assert parse(["add", "1", "tea", "--day", "2024-02-29"]).day == date(2024, 2, 29)
+      - name: list and filter
+        code: |
+          a = parse(["--db", "test.db", "list", "--category", "bus"])
+          assert (a.db, a.command, a.category) == ("test.db", "list", "bus")
+          assert parse(["list"]).category is None
+      - name: usage errors
+        code: |
+          import io
+          from contextlib import redirect_stderr
+          with redirect_stderr(io.StringIO()):
+              for argv in [[], ["add", "0", "bus"], ["add", "-1", "tea"], ["add", "1", "tea", "--day", "2025-02-29"]]:
+                  try:
+                      parse(argv)
+                  except SystemExit as error:
+                      assert error.code == 2
+                  else:
+                      raise AssertionError(argv)
+
+  - id: expense-storage
+    title: An expense tracker, part 2. Save and report
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write `run(args)`. Each call opens the SQLite file `args.db`, creates the table if needed and closes the connection before returning. Use placeholders for values.
+
+      - For `args.command == "add"`, save `args.day` (a date), `args.category` and `args.amount` (positive whole rupees). Return `["Saved"]`.
+      - For `"list"`, return one string per entry in the form `YYYY-MM-DD category amount`, earliest date first and in insertion order for ties. Filter by exact category unless `args.category` is `None`. Append `"Total N"` for the selected rows, even for an empty report.
+
+      The tests supply the parsed arguments. You can solve this part independently.
+    starter: |
+      import sqlite3
+      from contextlib import closing
+
+      def run(args):
+          pass
+    solution: |
+      import sqlite3
+      from contextlib import closing
+
+      def run(args):
+          with closing(sqlite3.connect(args.db, autocommit=False)) as db, db:
+              db.execute("""
+                  CREATE TABLE IF NOT EXISTS expenses (
+                      id INTEGER PRIMARY KEY,
+                      day TEXT NOT NULL,
+                      category TEXT NOT NULL,
+                      amount INTEGER NOT NULL CHECK (amount > 0)
+                  )
+              """)
+              if args.command == "add":
+                  db.execute(
+                      "INSERT INTO expenses(day, category, amount) VALUES (?, ?, ?)",
+                      (args.day.isoformat(), args.category, args.amount),
+                  )
+                  return ["Saved"]
+
+              query = "SELECT day, category, amount FROM expenses"
+              values = ()
+              if args.category is not None:
+                  query += " WHERE category = ?"
+                  values = (args.category,)
+              rows = db.execute(query + " ORDER BY day, id", values)
+              lines = []
+              total = 0
+              for day, category, amount in rows:
+                  lines.append(f"{day} {category} {amount}")
+                  total += amount
+              lines.append(f"Total {total}")
+              return lines
+    hints:
+      - "Use CREATE TABLE IF NOT EXISTS and an INTEGER PRIMARY KEY."
+      - "Store day.isoformat() as text."
+      - "Add the WHERE clause before ORDER BY."
+    explanation: |
+      ISO dates sort in calendar order. A generated integer key breaks ties. The inner context commits the insert before the outer context closes the connection, even when the function returns from inside the block.
+    tests:
+      - name: fresh file and separate runs
+        code: |
+          from argparse import Namespace
+          from datetime import date
+          report = Namespace(db="daily.db", command="list", category=None)
+          assert run(report) == ["Total 0"]
+          for day, category, amount in [(9, "bus", 20), (2, "tea", 10), (2, "bus", 40)]:
+              assert run(Namespace(db=report.db, command="add", day=date(2025, 6, day), category=category, amount=amount)) == ["Saved"]
+          assert run(report) == ["2025-06-02 tea 10", "2025-06-02 bus 40", "2025-06-09 bus 20", "Total 70"]
+          report.category = "bus"
+          assert run(report) == ["2025-06-02 bus 40", "2025-06-09 bus 20", "Total 60"]
+      - name: quoted category and separate files
+        code: |
+          from argparse import Namespace
+          from datetime import date
+          run(Namespace(db="food.db", command="add", day=date(2025, 1, 3), category="Ravi's cafe", amount=90))
+          report = Namespace(db="food.db", command="list", category="Ravi's cafe")
+          assert run(report) == ["2025-01-03 Ravi's cafe 90", "Total 90"]
+          report.db = "other.db"
+          assert run(report) == ["Total 0"]
+
+  - id: expense-command
+    title: An expense tracker, part 3. Run it on your computer
+    type: concept
+    difficulty: hard
+    prompt: |
+      Save both functions in `expenses.py`. Connect them to `sys.argv` and print each returned line. Report database errors on standard error and exit with status 1. In a new folder, try these commands. Which expenses appear in the last report? Why do they survive after Python exits?
+
+      ```bash
+      python expenses.py add 40 bus --day 2025-06-09
+      python expenses.py add 15 tea --day 2025-06-01
+      python expenses.py add 20 bus --day 2025-06-02
+      python expenses.py list
+      python expenses.py list --category bus
+      ```
+    explanation: |
+      Each command opens the same file in the current folder. The transaction commits before the connection closes. The last report contains the two bus fares in date order and totals 60 rupees. The browser workspace resets between runs, so use your computer to keep the file.
+
+      Here is the complete program.
+
+      ```python
+      import sys
+      import argparse
+      import sqlite3
+      from contextlib import closing
+      from datetime import date
+
+      def parse(argv):
+          parser = argparse.ArgumentParser(prog="expenses")
+          parser.add_argument("--db", default="expenses.db")
+          commands = parser.add_subparsers(dest="command", required=True)
+          add = commands.add_parser("add")
+          add.add_argument("amount", type=int)
+          add.add_argument("category")
+          add.add_argument("--day", type=date.fromisoformat, default=date.today())
+          report = commands.add_parser("list")
+          report.add_argument("--category")
+          args = parser.parse_args(argv)
+          if args.command == "add" and args.amount <= 0:
+              parser.error("Amount must be positive")
+          return args
+
+      def run(args):
+          with closing(sqlite3.connect(args.db, autocommit=False)) as db, db:
+              db.execute("""
+                  CREATE TABLE IF NOT EXISTS expenses (
+                      id INTEGER PRIMARY KEY,
+                      day TEXT NOT NULL,
+                      category TEXT NOT NULL,
+                      amount INTEGER NOT NULL CHECK (amount > 0)
+                  )
+              """)
+              if args.command == "add":
+                  db.execute(
+                      "INSERT INTO expenses(day, category, amount) VALUES (?, ?, ?)",
+                      (args.day.isoformat(), args.category, args.amount),
+                  )
+                  return ["Saved"]
+
+              query = "SELECT day, category, amount FROM expenses"
+              values = ()
+              if args.category is not None:
+                  query += " WHERE category = ?"
+                  values = (args.category,)
+              rows = db.execute(query + " ORDER BY day, id", values)
+              lines = []
+              total = 0
+              for day, category, amount in rows:
+                  lines.append(f"{day} {category} {amount}")
+                  total += amount
+              lines.append(f"Total {total}")
+              return lines
+
+      def main(argv):
+          args = parse(argv)
+          try:
+              lines = run(args)
+          except sqlite3.Error as error:
+              print(f"Database error: {error}", file=sys.stderr)
+              return 1
+          for line in lines:
+              print(line)
+          return 0
+
+      if __name__ == "__main__":
+          sys.exit(main(sys.argv[1:]))
+      ```

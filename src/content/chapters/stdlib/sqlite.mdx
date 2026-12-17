@@ -1,0 +1,275 @@
+---
+title: SQLite and Persistent Data
+summary: Create a small database, bind values to SQL statements and use transactions to keep related changes together.
+runtime: browser
+outcomes:
+  - Choose between a file, SQLite and a database server.
+  - Create a table and insert, query and update rows safely.
+  - Read named columns and control when changes are committed or rolled back.
+prerequisites:
+  - files/json-csv-toml
+  - decorators-context-managers/context-managers
+concepts:
+  - { id: a-connection-and-a-table, title: "sqlite3 and durable files" }
+  - { id: choosing-the-columns, title: "Keys and constraints" }
+  - { id: supply-values-separately, title: "Parameterised queries" }
+  - { id: reading-the-results, title: "Cursors and fetch methods" }
+  - { id: columns-by-name, title: "Row factories and summaries" }
+  - { id: changing-a-row, title: "UPDATE and DELETE" }
+  - { id: related-changes-belong-together, title: "Transactions and context managers" }
+  - { id: choosing-a-store, title: "SQLite, pickle and shelve" }
+---
+
+A notebook of expenses begins as a CSV file. Soon you want to correct one entry, find every bus fare in June and add up the amounts by category. With **SQLite**, a database engine included in most Python installations, you can ask these questions without running a separate server.
+
+## A connection and a table
+
+A **database** holds structured data. A **table** holds rows with named columns. **SQL** is the language we use to create tables, change rows and ask for results. A **connection** is the object through which Python talks to the database.
+
+<Example title="Close the file and open it again">
+
+```python
+import sqlite3
+from contextlib import closing
+
+with closing(sqlite3.connect("expenses.db", autocommit=False)) as db:
+    with db:
+        db.execute("CREATE TABLE expenses (category TEXT, amount INTEGER)")
+        db.execute("INSERT INTO expenses VALUES (?, ?)", ("bus", 45))
+
+with closing(sqlite3.connect("expenses.db", autocommit=False)) as db:
+    print(db.execute("SELECT category, amount FROM expenses").fetchall())
+```
+
+```text
+[('bus', 45)]
+```
+
+</Example>
+
+The first connection creates a file if needed. The second reads the stored row after the first connection has closed. The inner `with db` finishes a transaction. The outer `closing` closes the connection. We will see why both matter.
+
+<Callout type="note" title="persistence in the playground">
+The playground starts with a fresh working folder on each run. The two connections above share a file during one run. On your computer the database file stays on disk. Run the example in a fresh folder because the table already exists after the first run.
+</Callout>
+
+For experiments, `sqlite3.connect(":memory:")` creates a database in memory. An ordinary in-memory database belongs to that connection and disappears when you close it. Each example below starts fresh.
+
+## Choosing the columns
+
+An expense needs a way to identify a particular entry. Two people can spend the same amount on the same day. A **primary key** gives each row a unique identity. A **constraint** is a rule the database checks whenever data changes.
+
+<Example title="Give each expense its own number">
+
+```python
+import sqlite3
+from contextlib import closing
+
+with closing(sqlite3.connect(":memory:", autocommit=False)) as db:
+    db.execute("""
+        CREATE TABLE expenses (
+            id INTEGER PRIMARY KEY,
+            day TEXT NOT NULL,
+            category TEXT NOT NULL,
+            amount INTEGER NOT NULL CHECK (amount > 0)
+        ) STRICT
+    """)
+    with db:
+        cursor = db.execute(
+            "INSERT INTO expenses (day, category, amount) VALUES (?, ?, ?)",
+            ("2026-06-12", "bus", 45),
+        )
+        print(cursor.lastrowid)
+    print(db.execute("SELECT * FROM expenses").fetchone())
+```
+
+```text
+1
+(1, '2026-06-12', 'bus', 45)
+```
+
+</Example>
+
+SQLite supplies the integer key when we leave it out. `NOT NULL` rejects missing values. `CHECK` rejects zero and negative amounts here. `STRICT` asks SQLite to enforce the declared column types after allowed conversions. It needs SQLite 3.37 or later. Python's `sqlite3.sqlite_version` gives the SQLite version.
+
+We store whole rupees in these examples. For amounts with paise, store whole paise as integers. Use [ISO dates](/learn/stdlib/dates-and-times/) in a consistent `YYYY-MM-DD` format so that sorting the text puts the days in order. A `TEXT` column alone cannot check that a day exists.
+
+## Supply values separately
+
+A **parameterised query** keeps the SQL statement and the values separate. Put `?` wherever a value belongs and pass a tuple of values as the second argument.
+
+<Example title="A name containing an apostrophe">
+
+```python
+import sqlite3
+from contextlib import closing
+
+with closing(sqlite3.connect(":memory:", autocommit=False)) as db:
+    db.execute("CREATE TABLE bills (shop TEXT, amount INTEGER)")
+    bills = [("Ravi's Cafe", 80), ("Books", 150), ("Ravi's Cafe", 30)]
+    with db:
+        db.executemany("INSERT INTO bills VALUES (?, ?)", bills)
+
+    shop = "Ravi's Cafe"
+    rows = db.execute(
+        "SELECT amount FROM bills WHERE shop = ? ORDER BY amount",
+        (shop,),
+    )
+    print(rows.fetchall())
+```
+
+```text
+[(30,), (80,)]
+```
+
+</Example>
+
+The driver handles the apostrophe as part of the name. The comma in `(shop,)` makes it a one-item tuple. `executemany` takes a sequence or iterator of groups of values for the same statement.
+
+<Callout type="warning" title="putting input into SQL">
+Never build queries with f-strings, concatenation or `%` formatting of user values. Input can change the meaning of the statement. Use placeholders for values. Placeholders cannot select a column or table name. If the user chooses a sort order, choose among complete statements you have written yourself.
+</Callout>
+
+## Reading the results
+
+`db.execute` returns a **cursor**. For a query it keeps track of the next result to read.
+
+<Example title="The cursor moves forward">
+
+```python
+import sqlite3
+from contextlib import closing
+
+with closing(sqlite3.connect(":memory:")) as db:
+    cursor = db.execute("SELECT 3 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 ORDER BY n")
+    print(cursor.fetchone())
+    print(cursor.fetchmany(1))
+    print(cursor.fetchall())
+    print(cursor.fetchone())
+```
+
+```text
+(1,)
+[(2,)]
+[(3,)]
+None
+```
+
+</Example>
+
+`fetchone` gives one row or `None` when there are no rows left. `fetchmany` gives a list of up to the requested number. `fetchall` collects the remaining rows. For a long report, loop over the cursor directly.
+
+A query can return results in any order unless you specify `ORDER BY`. When two rows have the same date, add a second sort column such as `id` to settle the tie.
+
+## Columns by name
+
+A **row factory** decides what Python object to make for each result row. Set `db.row_factory` before creating the cursor. `sqlite3.Row` supports both names and positions.
+
+<Example title="Total the expenses by category">
+
+```python
+import sqlite3
+from contextlib import closing
+
+with closing(sqlite3.connect(":memory:", autocommit=False)) as db:
+    db.row_factory = sqlite3.Row
+    with db:
+        db.execute("CREATE TABLE expenses (category TEXT, amount INTEGER)")
+        db.executemany("INSERT INTO expenses VALUES (?, ?)",
+                       [("bus", 45), ("tea", 15), ("bus", 30)])
+
+    query = """
+        SELECT category, SUM(amount) AS total
+        FROM expenses
+        GROUP BY category
+        ORDER BY category
+    """
+    for row in db.execute(query):
+        print(row["category"], row["total"])
+```
+
+```text
+bus 75
+tea 15
+```
+
+</Example>
+
+`GROUP BY` collects the rows for each category. `SUM` adds the amounts and `AS total` gives the sum a name. Only two rows cross into Python. A `WHERE` clause before `GROUP BY` can restrict the input to one month.
+
+## Changing a row
+
+Use the primary key to select the entry you mean. An `UPDATE` or `DELETE` without a `WHERE` clause can affect every row.
+
+<Example title="Correct one amount and remove a duplicate">
+
+```python
+import sqlite3
+from contextlib import closing
+
+with closing(sqlite3.connect(":memory:", autocommit=False)) as db:
+    with db:
+        db.execute("CREATE TABLE costs (id INTEGER PRIMARY KEY, amount INTEGER)")
+        db.executemany("INSERT INTO costs VALUES (?, ?)", [(1, 30), (2, 30)])
+        changed = db.execute("UPDATE costs SET amount = ? WHERE id = ?", (35, 1))
+        print(changed.rowcount)
+        db.execute("DELETE FROM costs WHERE id = ?", (2,))
+    print(db.execute("SELECT * FROM costs").fetchall())
+```
+
+```text
+1
+[(1, 35)]
+```
+
+</Example>
+
+`rowcount` gives the number of affected rows for these changes. A missing key can give zero without raising an exception. For a `SELECT`, read the rows or ask for `COUNT(*)`.
+
+## Related changes belong together
+
+A **transaction** groups changes that must succeed together. A **commit** makes the changes permanent. A **rollback** undoes the uncommitted changes. Suppose a stock transfer must increase the quantity in one store and reduce it by the same amount in another.
+
+<Example title="Undo the first change when the second fails">
+
+```python
+import sqlite3
+from contextlib import closing
+
+with closing(sqlite3.connect(":memory:", autocommit=False)) as db:
+    with db:
+        db.execute("CREATE TABLE stock (id INTEGER PRIMARY KEY, units INTEGER CHECK (units >= 0))")
+        db.executemany("INSERT INTO stock VALUES (?, ?)", [(1, 8), (2, 2)])
+
+    try:
+        with db:
+            db.execute("UPDATE stock SET units = units + ? WHERE id = ?", (3, 1))
+            db.execute("UPDATE stock SET units = units - ? WHERE id = ?", (3, 2))
+    except sqlite3.IntegrityError:
+        print("Insufficient stock")
+
+    print(db.execute("SELECT units FROM stock ORDER BY id").fetchall())
+```
+
+```text
+Insufficient stock
+[(8,), (2,)]
+```
+
+</Example>
+
+The first block commits the starting balances. In the next block the second change would leave a negative balance. The exception leaves the block, so SQLite rolls back both changes. The connection still works after the error.
+
+<Callout type="mistake" title="catching the error inside the transaction">
+If you catch the error inside `with db` and continue normally, the block may commit the earlier change. Catch the error outside. Also check `rowcount` when a missing row should cancel the operation.
+</Callout>
+
+The `autocommit` argument was added in Python 3.12. With `autocommit=False`, Python keeps a transaction open and starts another after a commit or rollback. Entering `with db` does not start a separate nested transaction. Exiting commits or rolls back the current one. With `autocommit=True` the connection context manager does nothing. Older code often uses the legacy default. Specify the behaviour you need.
+
+`db.close()` releases the connection. It does not commit pending work for you. Use [closing](/learn/decorators-context-managers/context-managers/) or a `finally` block.
+
+## Choosing a store
+
+SQLite suits a local application, an expense book or a small service that can keep its database on one machine. Multiple readers can use the same database, but only one writer can write at a time. Keep write transactions short. For many simultaneous writers on different machines, consider a database server.
+
+For an exchange of simple records between programs, [CSV or JSON](/learn/files/json-csv-toml/) may be enough. `pickle` saves Python objects and `shelve` uses pickled values behind a dictionary-like interface. Loading untrusted pickled data can execute code. Avoid both for shared files from other people. Use a defined data format and check the values you read.

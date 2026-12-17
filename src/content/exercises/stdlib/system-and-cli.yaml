@@ -1,0 +1,202 @@
+items:
+  - id: arguments
+    title: What does the script receive?
+    type: concept
+    difficulty: easy
+    prompt: |
+      The command is `python main.py "June sales.txt" --limit 5`. What does `sys.argv[1:]` contain? Is the last item an integer?
+    explanation: |
+      The list is `["June sales.txt", "--limit", "5"]`. The quotes group the two words. The last value is text until the program converts it.
+
+  - id: streams
+    title: Separate the two streams
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Write the amount followed by a newline to `out`. If the amount is negative, write `Invalid amount` followed by a newline to `errors` instead and return 1. Return 0 for success.
+    starter: |
+      def show(amount, out, errors):
+          print(amount, file=out)
+          return 0
+    solution: |
+      def show(amount, out, errors):
+          if amount < 0:
+              print("Invalid amount", file=errors)
+              return 1
+          print(amount, file=out)
+          return 0
+    hints:
+      - "Use the `file` keyword of `print`."
+    explanation: |
+      A caller can redirect the result to a file without mixing in an error message. The return value can be passed to `sys.exit` at the outer level.
+    tests:
+      - name: zero
+        code: |
+          from io import StringIO
+          out, err = StringIO(), StringIO()
+          assert show(0, out, err) == 0
+          assert out.getvalue() == "0\n" and not err.getvalue()
+      - name: negative
+        code: |
+          from io import StringIO
+          out, err = StringIO(), StringIO()
+          assert show(-1, out, err) == 1
+          assert err.getvalue() == "Invalid amount\n" and not out.getvalue()
+
+  - id: settings
+    title: Which folder wins?
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `folder(option, env)`. Use a supplied option unless it is `None`. Otherwise read `REPORT_DIR` from the environment mapping, defaulting to `"reports"`. Keep an explicit empty string.
+    starter: |
+      def folder(option, env):
+          return option or "reports"
+    solution: |
+      def folder(option, env):
+          if option is not None:
+              return option
+          return env.get("REPORT_DIR", "reports")
+    hints:
+      - "Use `get` for the environment default."
+    explanation: |
+      Checking for `None` preserves the difference between an omitted option and an empty value.
+    tests:
+      - { name: option, call: "folder(\"a\", {\"REPORT_DIR\": \"b\"})", expected: "\"a\"" }
+      - { name: environment, call: "folder(None, {\"REPORT_DIR\": \"b\"})", expected: "\"b\"" }
+      - { name: empty, call: "folder(\"\", {})", expected: "\"\"" }
+      - { name: default, call: "folder(None, {})", expected: "\"reports\"" }
+
+  - id: options
+    title: Read the export options
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `arguments(argv)` using `argparse`. Return the parsed namespace. Require a positional `file`, accept `-n` or `--limit` as an integer with default 10 and `--quiet` as a flag. The input excludes the script name.
+    starter: |
+      import argparse
+
+
+      def arguments(argv):
+          return argparse.Namespace()
+    solution: |
+      import argparse
+
+
+      def arguments(argv):
+          parser = argparse.ArgumentParser()
+          parser.add_argument("file")
+          parser.add_argument("-n", "--limit", type=int, default=10)
+          parser.add_argument("--quiet", action="store_true")
+          return parser.parse_args(argv)
+    hints:
+      - "Two option spellings can go in the same `add_argument` call."
+    explanation: |
+      Passing the argument list to `parse_args` lets the same parser run in the editor and on your computer.
+    tests:
+      - { name: defaults, call: "vars(arguments([\"notes.txt\"]))", expected: "{\"file\":\"notes.txt\",\"limit\":10,\"quiet\":False}" }
+      - { name: overrides, call: "vars(arguments([\"--quiet\", \"June sales\", \"-n\", \"2\"]))", expected: "{\"file\":\"June sales\",\"limit\":2,\"quiet\":True}" }
+      - { name: long form, call: "arguments([\"f\", \"--limit\", \"3\"]).limit", expected: "3" }
+      - name: bad integer
+        code: |
+          import io
+          from contextlib import redirect_stderr
+          with redirect_stderr(io.StringIO()):
+              try:
+                  arguments(["f", "-n", "bad"])
+              except SystemExit as error:
+                  assert error.code == 2
+              else:
+                  raise AssertionError("Expected a usage error")
+
+  - id: safe-call
+    title: Keep the file name together
+    type: refactor
+    difficulty: medium
+    prompt: |
+      The function receives a trusted executable path and one file name. The program supports `--` to end options. Return the argument list for `subprocess.run` with `--read` followed by `--` and the file name. Do not run the command.
+    starter: |
+      def command(program, name):
+          return f"{program} --read {name}".split()
+    solution: |
+      def command(program, name):
+          return [program, "--read", "--", name]
+    hints:
+      - "Build a list directly."
+    explanation: |
+      Each value remains one argument. The end marker tells this particular program to treat even a name beginning with a dash as data.
+    tests:
+      - { name: spaces, call: "command(\"/my tools/view\", \"June sales\")", expected: "[\"/my tools/view\", \"--read\", \"--\", \"June sales\"]" }
+      - { name: dash, call: "command(\"view\", \"-a\")", expected: "[\"view\", \"--read\", \"--\", \"-a\"]" }
+
+  - id: subcommands
+    title: A tool with two operations
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write `parse(argv)` with required subcommands. `add 40` returns `("add", 40)` and rejects amounts below 1. `list` returns `("list", "all")` unless `--category` is supplied. Use the parser’s normal error handling for invalid calls.
+    starter: |
+      import argparse
+
+
+      def parse(argv):
+          pass
+    solution: |
+      import argparse
+
+
+      def parse(argv):
+          parser = argparse.ArgumentParser()
+          commands = parser.add_subparsers(dest="command", required=True)
+          add = commands.add_parser("add")
+          add.add_argument("amount", type=int)
+          show = commands.add_parser("list")
+          show.add_argument("--category", default="all")
+          args = parser.parse_args(argv)
+          if args.command == "add":
+              if args.amount < 1:
+                  parser.error("Amount must be positive")
+              return "add", args.amount
+          return "list", args.category
+    hints:
+      - "Save the selected name with `dest=\"command\"`."
+      - "Read `amount` only in the add branch."
+    explanation: |
+      Each subparser accepts just its own arguments. The extra positive amount check runs after integer conversion. `parser.error` reports the problem and exits with code 2.
+    tests:
+      - { name: add, call: "parse([\"add\", \"70\"])", expected: "(\"add\", 70)" }
+      - { name: list, call: "parse([\"list\"])", expected: "(\"list\", \"all\")" }
+      - { name: category, call: "parse([\"list\", \"--category\", \"bus\"])", expected: "(\"list\",\"bus\")" }
+      - name: no command
+        code: |
+          import io
+          from contextlib import redirect_stderr
+          with redirect_stderr(io.StringIO()):
+              try:
+                  parse([])
+              except SystemExit as error:
+                  assert error.code == 2
+              else:
+                  raise AssertionError("Expected a usage error")
+      - name: invalid amount
+        code: |
+          import io
+          from contextlib import redirect_stderr
+          with redirect_stderr(io.StringIO()):
+              try:
+                  parse(["add", "0"])
+              except SystemExit as error:
+                  assert error.code == 2
+              else:
+                  raise AssertionError("Expected a usage error")
+      - name: wrong option
+        code: |
+          import io
+          from contextlib import redirect_stderr
+          with redirect_stderr(io.StringIO()):
+              try:
+                  parse(["add", "5", "--category", "food"])
+              except SystemExit as error:
+                  assert error.code == 2
+              else:
+                  raise AssertionError("Expected a usage error")

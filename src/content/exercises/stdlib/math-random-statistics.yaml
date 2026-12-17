@@ -1,0 +1,172 @@
+items:
+  - id: rounding
+    title: Towards zero or down?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Which operations agree for a negative value?
+    code: |
+      import math
+
+      n = -3.2
+      print(math.floor(n), math.ceil(n), math.trunc(n))
+    output: |
+      -4 -3 -3
+    explanation: |
+      The floor is the integer immediately below the number. Truncation moves towards zero, so it agrees with the ceiling here.
+
+  - id: buses
+    title: Seats for the whole class
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `buses(students, seats)`. Return the number of buses needed for a non-negative whole number of students. Raise `ValueError` if seats per bus is less than one. Assume ordinary classroom sizes.
+    starter: |
+      import math
+
+
+      def buses(students, seats):
+          return students // seats
+    solution: |
+      import math
+
+
+      def buses(students, seats):
+          if seats < 1:
+              raise ValueError("No seats")
+          return math.ceil(students / seats)
+    hints:
+      - "Round the quotient upwards."
+    explanation: |
+      Any positive remainder needs another bus. `ceil` handles exact multiples and zero as well.
+    tests:
+      - { name: one extra, call: "buses(65, 32)", expected: "3" }
+      - { name: exact, call: "buses(64, 32)", expected: "2" }
+      - { name: empty, call: "buses(0, 5)", expected: "0" }
+      - { name: invalid, call: "buses(3, 0)", raises: ValueError }
+
+  - id: recipe
+    title: Scale the recipe
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `scale(text, batches)`. The text gives a fraction such as `"2/3"` or a decimal such as `"0.1"`. Return a `Fraction` for the total without converting through a float.
+    starter: |
+      from fractions import Fraction
+
+
+      def scale(text, batches):
+          pass
+    solution: |
+      from fractions import Fraction
+
+
+      def scale(text, batches):
+          return Fraction(text) * batches
+    hints:
+      - "Pass the string itself to `Fraction`."
+    explanation: |
+      The constructor reads both forms of text directly and keeps the result as a reduced fraction.
+    tests:
+      - { name: thirds, call: "scale(\"2/3\", 4)", expected: "Fraction(8, 3)" }
+      - { name: decimal, call: "scale(\"0.1\", 3)", expected: "Fraction(3, 10)" }
+      - { name: return type, call: "isinstance(scale(\"1/2\", 2), Fraction)", expected: "True" }
+
+  - id: volunteers
+    title: Choose different volunteers
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      Return `k` different student numbers from a list of unique numbers. Use a private generator with the supplied seed. Keep the input list unchanged. A request for too many volunteers must fail with `ValueError`.
+    starter: |
+      from random import Random
+
+
+      def draw(numbers, k, seed):
+          return [Random(seed).choice(numbers) for _ in range(k)]
+    solution: |
+      from random import Random
+
+
+      def draw(numbers, k, seed):
+          return Random(seed).sample(numbers, k)
+    hints:
+      - "Create one generator and take one sample."
+    explanation: |
+      A sample chooses positions without replacement. Seeding a private generator once keeps the draw repeatable without changing other code’s random sequence.
+    tests:
+      - name: same seed and distinct results
+        code: |
+          numbers = list(range(10))
+          a = draw(numbers, 5, 23)
+          assert a == draw(numbers, 5, 23)
+          assert len(a) == len(set(a)) == 5
+          assert set(a) <= set(numbers) and numbers == list(range(10))
+          assert a != draw(numbers, 5, 42)
+      - { name: too many, call: "draw([1], 2, 4)", raises: ValueError }
+      - { name: empty, call: "draw([], 0, 3)", expected: "[]" }
+
+  - id: delivery
+    title: Summarise the delivery times
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `summary(times)` for an iterator of delivery times. Return the mean, median and sample standard deviation as a tuple. Use `None` for the deviation of one reading. For no readings return `None`.
+    starter: |
+      from statistics import mean, median, stdev
+
+
+      def summary(times):
+          pass
+    solution: |
+      from statistics import mean, median, stdev
+
+
+      def summary(times):
+          values = list(times)
+          if not values:
+              return None
+          spread = stdev(values) if len(values) > 1 else None
+          return mean(values), median(values), spread
+    hints:
+      - "Sample deviation needs at least two readings."
+    explanation: |
+      All three functions need the same values, so collect the iterator once. A sample of one cannot estimate the spread.
+    tests:
+      - { name: iterator, call: "summary(iter([40, 20, 30]))", expected: "(30, 30, 10)" }
+      - { name: one, call: "summary([7])", expected: "(7, 7, None)" }
+      - { name: nothing, call: "summary(iter([]))", expected: "None" }
+      - { name: outlier, call: "summary([2, 2, 8])", expected: "(4, 2, stdev([2, 2, 8]))" }
+
+  - id: invoice
+    title: Round each charge
+    type: interview
+    difficulty: hard
+    prompt: |
+      An invoice supplies pairs of unit price as text and quantity as an integer. Write `invoice(rows)`. Multiply first, then round each line to two decimal places using `ROUND_HALF_UP`. Return the sum as a `Decimal`. For empty input return decimal zero.
+    starter: |
+      from decimal import Decimal, ROUND_HALF_UP
+
+
+      def invoice(rows):
+          return Decimal("0")
+    solution: |
+      from decimal import Decimal, ROUND_HALF_UP
+
+
+      def invoice(rows):
+          total = Decimal("0.00")
+          for text, quantity in rows:
+              amount = Decimal(text) * quantity
+              total += amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+          return total
+    hints:
+      - "Use the price text directly."
+      - "Round inside the loop after multiplying."
+    explanation: |
+      The placement of `quantize` expresses the business rule. Rounding each unit or rounding only the final sum can change the bill.
+    tests:
+      - { name: round two lines, call: "invoice([(\"2.345\", 1), (\"2.345\", 1)])", expected: "Decimal(\"4.70\")" }
+      - { name: one line, call: "invoice([(\"2.345\", 2)])", expected: "Decimal(\"4.69\")" }
+      - { name: empty, call: "invoice([])", expected: "Decimal(0)" }
+      - { name: decimal answer, call: "isinstance(invoice([]), Decimal)", expected: "True" }

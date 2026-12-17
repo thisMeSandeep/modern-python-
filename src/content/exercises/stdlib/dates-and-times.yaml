@@ -1,0 +1,171 @@
+items:
+  - id: leap-day
+    title: One day later
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Which years have an extra day in February?
+    code: |
+      from datetime import date, timedelta
+
+      for year in [2024, 2025]:
+          print(date(year, 2, 28) + timedelta(days=1))
+    output: |
+      2024-02-29
+      2025-03-01
+    explanation: |
+      2024 was a leap year. Adding one day to 28 February reaches the 29th in 2024 and 1 March in 2025.
+
+  - id: convert-date
+    title: Read a receipt date
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `receipt_day(text)`. Read a day, month and four-digit year separated by slashes. Return an ISO date string. Let impossible dates raise `ValueError`.
+    starter: |
+      from datetime import datetime
+
+
+      def receipt_day(text):
+          return text
+    solution: |
+      from datetime import datetime
+
+
+      def receipt_day(text):
+          return datetime.strptime(text, "%d/%m/%Y").date().isoformat()
+    hints:
+      - "Use lower case `m` for the month."
+    explanation: |
+      Parsing checks the calendar as well as the field order. Taking the date before calling `isoformat` leaves out midnight.
+    tests:
+      - { name: day first, call: "receipt_day(\"04/07/2026\")", expected: "\"2026-07-04\"" }
+      - { name: leap day, call: "receipt_day(\"29/02/2024\")", expected: "\"2024-02-29\"" }
+      - { name: invalid, call: "receipt_day(\"31/04/2026\")", raises: ValueError }
+
+  - id: total-wait
+    title: The missing days
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Fix `hours(start, end)` to return the full difference in hours between two naive datetimes. Preserve fractions and the sign.
+    starter: |
+      from datetime import datetime
+
+
+      def hours(start, end):
+          return (end - start).seconds / 3600
+    solution: |
+      from datetime import datetime
+
+
+      def hours(start, end):
+          return (end - start).total_seconds() / 3600
+    hints:
+      - "A day contains 24 hours. Which method includes the whole interval?"
+    explanation: |
+      The `seconds` field is only the remainder after whole days. `total_seconds` also accounts for negative days.
+    tests:
+      - { name: more than a day, call: "hours(datetime(2026, 1, 1), datetime(2026, 1, 2, 2, 30))", expected: "26.5" }
+      - { name: negative, call: "hours(datetime(2026, 1, 2), datetime(2026, 1, 1, 23))", expected: "-1" }
+
+  - id: indian-time
+    title: Display an Indian receipt time
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `local_time(seconds)`. Given a POSIX timestamp in seconds, return the time in Asia/Kolkata as `YYYY-MM-DD HH:MM`. The answer must be independent of the computer’s local zone.
+    starter: |
+      from datetime import datetime
+      from zoneinfo import ZoneInfo
+
+
+      def local_time(seconds):
+          pass
+    solution: |
+      from datetime import datetime
+      from zoneinfo import ZoneInfo
+
+
+      def local_time(seconds):
+          local = datetime.fromtimestamp(seconds, ZoneInfo("Asia/Kolkata"))
+          return local.strftime("%Y-%m-%d %H:%M")
+    hints:
+      - "Use `%H` for a 24-hour clock."
+    explanation: |
+      Supply the zone to `fromtimestamp`. The date may also change when the instant crosses midnight in India.
+    tests:
+      - { name: epoch, call: "local_time(0)", expected: "\"1970-01-01 05:30\"" }
+      - { name: next day, call: "local_time(68400)", expected: "\"1970-01-02 00:30\"" }
+
+  - id: next-month
+    title: A renewal in a short month
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `renew(day)` for a `date`. Return the same day number in the next calendar month, using the last day if necessary. Handle December as well.
+    starter: |
+      from calendar import monthrange
+      from datetime import date
+
+
+      def renew(day):
+          pass
+    solution: |
+      from calendar import monthrange
+      from datetime import date
+
+
+      def renew(day):
+          year = day.year + (day.month == 12)
+          month = day.month % 12 + 1
+          last = monthrange(year, month)[1]
+          return date(year, month, min(day.day, last))
+    hints:
+      - "Use `monthrange` on the target month."
+    explanation: |
+      First find the target month and year. Only then can you choose the smaller of the original day and the last valid day.
+    tests:
+      - { name: leap year, call: "renew(date(2024, 1, 31))", expected: "date(2024, 2, 29)" }
+      - { name: ordinary February, call: "renew(date(2025, 1, 30))", expected: "date(2025, 2, 28)" }
+      - { name: new year, call: "renew(date(2025, 12, 8))", expected: "date(2026, 1, 8)" }
+
+  - id: elapsed
+    title: An hour that occurs twice
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `elapsed(start, end)` for two aware datetimes. Return the actual elapsed seconds, including across daylight saving changes. Raise `ValueError` for a naive endpoint.
+    starter: |
+      from datetime import datetime, UTC
+      from zoneinfo import ZoneInfo
+
+
+      def elapsed(start, end):
+          return (end - start).total_seconds()
+    solution: |
+      from datetime import datetime, UTC
+      from zoneinfo import ZoneInfo
+
+
+      def elapsed(start, end):
+          if start.utcoffset() is None or end.utcoffset() is None:
+              raise ValueError("Time zone required")
+          return (end.astimezone(UTC) - start.astimezone(UTC)).total_seconds()
+    hints:
+      - "Check each offset with `utcoffset()`."
+      - "Move both instants to the same fixed offset before subtracting."
+    explanation: |
+      Converting both readings to UTC distinguishes the two occurrences of the same wall time. A naive value has no reliable offset, so reject it before conversion.
+    tests:
+      - name: repeated hour
+        code: |
+          zone = ZoneInfo("America/New_York")
+          a = datetime(2025, 11, 2, 1, 30, tzinfo=zone)
+          assert elapsed(a, a.replace(fold=1)) == 3600
+      - name: spring gap
+        code: |
+          zone = ZoneInfo("America/New_York")
+          a = datetime(2025, 3, 9, 1, 30, tzinfo=zone)
+          assert elapsed(a, a.replace(hour=3)) == 3600
+      - { name: naive endpoint, call: "elapsed(datetime(2025, 1, 1), datetime.now(UTC))", raises: ValueError }

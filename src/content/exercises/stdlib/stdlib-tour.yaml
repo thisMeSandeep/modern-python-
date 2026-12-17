@@ -1,0 +1,159 @@
+items:
+  - id: where-to-look
+    title: Choose the module
+    type: concept
+    difficulty: easy
+    prompt: |
+      Which module would you open first to count repeated words, read a quoted comma in a price file, and find the three largest values in a stream?
+    explanation: |
+      Use `collections.Counter` for word counts, `csv` for quoted fields and `heapq.nlargest` for a small selection from a stream. The library reference groups modules by these tasks.
+
+  - id: two-forms
+    title: One string or several lines?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Compare the results of `wrap` and `fill`. Where will the line breaks fall?
+    code: |
+      import textwrap
+
+      text = "red pen blue ink"
+      print(textwrap.wrap(text, width=8))
+      print(textwrap.fill(text, width=8))
+    output: |
+      ['red pen', 'blue ink']
+      red pen
+      blue ink
+    explanation: |
+      Two short words fit on each line. The list keeps the lines separate. The string has a newline between them.
+
+  - id: root-name
+    title: Check the top-level module
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Fix `included(name)` for dotted import names such as `"email.message"`. Check the list of standard library names without importing the requested module.
+    starter: |
+      import sys
+
+
+      def included(name):
+          return name in sys.stdlib_module_names
+    solution: |
+      import sys
+
+
+      def included(name):
+          return name.partition(".")[0] in sys.stdlib_module_names
+    hints:
+      - "Keep the part before the first dot."
+    explanation: |
+      The set contains top-level names. Membership tells you where the top-level module belongs. A specific submodule may still be missing.
+    tests:
+      - { name: simple name, call: "included(\"math\")", expected: "True" }
+      - { name: nested, call: "included(\"email.message\")", expected: "True" }
+      - { name: third party, call: "included(\"pandas.core\")", expected: "False" }
+
+  - id: find-tools
+    title: Find a callable by prefix
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `tools(module, prefix)`. Return sorted public names that start with the prefix and refer to callable objects. Skip names beginning with an underscore. Use the modules supplied in the starter.
+    starter: |
+      import math
+      import textwrap
+
+
+      def tools(module, prefix):
+          return []
+    solution: |
+      import math
+      import textwrap
+
+
+      def tools(module, prefix):
+          return sorted(name for name in dir(module)
+                        if name.startswith(prefix) and not name.startswith("_")
+                        and callable(getattr(module, name)))
+    hints:
+      - "Use `getattr(module, name)` to read a named attribute."
+    explanation: |
+      `dir` supplies the names and `getattr` reads their values. `callable` excludes constants such as `math.pi`. Classes can also be callable.
+    tests:
+      - { name: wrap, call: "tools(textwrap, \"wrap\")", expected: "[\"wrap\"]" }
+      - { name: a constant, call: "tools(math, \"pi\")", expected: "[]" }
+      - { name: private names, call: "tools(math, \"_\")", expected: "[]" }
+      - { name: several names, call: "tools(math, \"is\")", expected: "[\"isclose\", \"isfinite\", \"isinf\", \"isnan\", \"isqrt\"]" }
+
+  - id: read-the-doc
+    title: A one-line description
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `summary(function)`. Use `inspect.getdoc` and return the first line of the cleaned documentation, or an empty string if there is none.
+    starter: |
+      import inspect
+
+
+      def summary(function):
+          return ""
+    solution: |
+      import inspect
+
+
+      def summary(function):
+          doc = inspect.getdoc(function)
+          return doc.splitlines()[0] if doc else ""
+    hints:
+      - "A missing docstring can give `None`."
+    explanation: |
+      `inspect.getdoc` handles indentation and missing documentation. Check its result before asking for the first line.
+    tests:
+      - name: two lines
+        code: |
+          def report():
+              """Print the report.
+
+              Includes the total.
+              """
+          assert summary(report) == "Print the report."
+      - { name: missing, call: "summary(lambda: 1)", expected: "\"\"" }
+
+  - id: bind-call
+    title: Will the arguments fit?
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `fits(fn, args, options)`. Return whether the positional arguments and keyword dictionary can be bound to the given Python function. Do not run the function. Assume its signature is available.
+    starter: |
+      import inspect
+
+
+      def fits(fn, args, options):
+          return True
+    solution: |
+      import inspect
+
+
+      def fits(fn, args, options):
+          signature = inspect.signature(fn)
+          try:
+              signature.bind(*args, **options)
+          except TypeError:
+              return False
+          return True
+    hints:
+      - "Use the full `bind` method so required parameters are checked."
+    explanation: |
+      `bind` reports missing, repeated and unexpected arguments with `TypeError`. A successful binding says nothing about the value types or what the function will do.
+    tests:
+      - { name: missing, call: "fits(lambda x: x, (), {})", expected: "False" }
+      - { name: default, call: "fits(lambda x=1: x, (), {})", expected: "True" }
+      - { name: duplicate, call: "fits(lambda x: x, (1,), {\"x\": 2})", expected: "False" }
+      - name: never runs the function
+        code: |
+          def work(a, /, *, b):
+              raise AssertionError("Do not call work")
+          assert fits(work, (1,), {"b": 2})
+          assert not fits(work, (), {"a": 1, "b": 2})
