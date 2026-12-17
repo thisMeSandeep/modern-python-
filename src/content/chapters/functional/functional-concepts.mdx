@@ -1,0 +1,297 @@
+---
+title: Functional Concepts in Python
+summary: Write functions that only calculate, keep side effects in one place, and connect small steps to clear data transformations.
+runtime: browser
+outcomes:
+  - Tell a pure function from one with side effects.
+  - Change data by creating new objects.
+  - Choose between map, filter, reduce and a comprehension.
+  - Judge when a functional style makes code harder to read.
+prerequisites:
+  - functions/first-class-functions
+  - data-structures/comprehensions
+  - iterators-generators/generators
+concepts:
+  - { id: pure-functions, title: Pure functions and side effects }
+  - { id: a-pure-core, title: Separating calculation and effects }
+  - { id: new-objects-instead-of-changes, title: Immutability in practice }
+  - { id: functions-that-take-functions, title: Higher-order functions }
+  - { id: map-filter-or-a-comprehension, title: 'map and filter' }
+  - { id: reduce-and-its-replacements, title: 'reduce, sum, any and all' }
+  - { id: connecting-functions, title: Function composition }
+  - { id: when-it-helps-and-when-it-hurts, title: Style trade-offs }
+---
+
+A function that always gives the same answer for the same input is easy to test, and easy to trust. **Functional programming** is a style that builds programs mainly from such functions. Python is not a purely functional language, but some of these ideas make everyday code simpler.
+
+## Pure functions
+
+A **pure function** has two properties:
+
+- The result depends only on the arguments.
+- It changes nothing outside itself. It prints nothing, writes no file, and does not change its arguments.
+
+Everything else that a function does is a **side effect**.
+
+<Example title="The same task, with and without side effects">
+
+```python
+total = 0
+
+
+def add_to_total(amount):
+    global total
+    total += amount
+    return total
+
+
+def add(total, amount):
+    return total + amount
+
+
+print(add_to_total(10), add_to_total(10))
+print(add(0, 10), add(0, 10))
+```
+
+```text
+10 20
+10 10
+```
+
+</Example>
+
+To understand `add_to_total(10)`, you must know everything that happened before. For `add(0, 10)`, the line itself is enough. You can test a pure function without preparation, store its results in a [cache](/learn/functional/functools-and-operator/), and call it in any order.
+
+Some functions are not pure, although it is not obvious. `datetime.now()` and `random.random()` give a different result each time. A function that uses them is hard to test. Pass such a value as an argument instead.
+
+## A pure core
+
+A program without side effects would be useless: nobody would see a result. The aim is to keep them **in one place**. Read the data at the beginning, calculate with pure functions, and write the result at the end.
+
+<Example title="The calculation knows nothing about printing">
+
+```python
+def summarise(orders):
+    paid = [order for order in orders if order["paid"]]
+    return {"count": len(paid), "total": sum(order["amount"] for order in paid)}
+
+
+def format_summary(summary):
+    return f"{summary['count']} orders, {summary['total']} rupees"
+
+
+def main():
+    orders = [
+        {"amount": 500, "paid": True},
+        {"amount": 200, "paid": False},
+        {"amount": 300, "paid": True},
+    ]
+    print(format_summary(summarise(orders)))
+
+
+main()
+```
+
+```text
+2 orders, 800 rupees
+```
+
+</Example>
+
+Only `main` has a side effect. If the result must go to a file or a web page later, `summarise` stays the same.
+
+## New objects instead of changes
+
+A function that changes its argument can surprise the caller. A pure function creates a **new** object.
+
+<Example title="Changing a copy">
+
+```python
+def with_discount(order, percent):
+    return {**order, "price": order["price"] * (100 - percent) // 100}
+
+
+order = {"name": "bag", "price": 900}
+cheaper = with_discount(order, 10)
+print(order)
+print(cheaper)
+
+cart = ("pen", "ink")
+print(cart + ("bag",), cart)
+```
+
+```text
+{'name': 'bag', 'price': 900}
+{'name': 'bag', 'price': 810}
+('pen', 'ink', 'bag') ('pen', 'ink')
+```
+
+</Example>
+
+Useful tools are `{**a, **b}` or `a | b` for dictionaries, `sorted` in place of `list.sort`, tuples, and [frozen dataclasses](/learn/oop/dataclasses/) with `dataclasses.replace`.
+
+The copy is [shallow](/learn/data-structures/mutability-and-copying/): inner lists are still shared. And copying has a price. In a loop that adds ten thousand items one by one, `items = items + [x]` copies the list each time. Inside a function, use a normal list and `append`. As long as the list is created there, nobody outside sees the change, and the function is still pure.
+
+## Functions that take functions
+
+A **higher-order function** takes a function as an argument, or returns one. You know several: `sorted(key=...)`, `map`, `filter`, and every [decorator](/learn/decorators-context-managers/decorators/). With them, you can separate **how** something is done from **what** is done.
+
+<Example title="One walk, different questions">
+
+```python
+def count_if(items, condition):
+    return sum(1 for item in items if condition(item))
+
+
+words = ["tea", "Coffee", "Milk", "water"]
+print(count_if(words, str.istitle))
+print(count_if(words, lambda word: len(word) > 4))
+```
+
+```text
+2
+2
+```
+
+</Example>
+
+## map, filter or a comprehension
+
+`map` applies a function to each item, and `filter` keeps the items for which a function is true. Both can be written as a comprehension.
+
+<Example title="Two ways to write the same">
+
+```python
+texts = ["10", "x", "25"]
+
+print(list(map(int, filter(str.isdigit, texts))))
+print([int(text) for text in texts if text.isdigit()])
+
+numbers = [1, 2, 3, 4]
+print(list(map(lambda n: n * n, filter(lambda n: n % 2 == 0, numbers))))
+print([n * n for n in numbers if n % 2 == 0])
+```
+
+```text
+[10, 25]
+[10, 25]
+[4, 16]
+[4, 16]
+```
+
+</Example>
+
+- If the function **already exists**, such as `int` or `str.strip`, `map` is short and clear.
+- If you need a `lambda`, the comprehension is easier to read.
+
+Remember that `map` and `filter` return [iterators](/learn/iterators-generators/iterators/), which can be used only once.
+
+<Callout type="mistake" title="map for side effects">
+`map(print, items)` alone prints nothing, because nobody asks the iterator for its values. For an action on each item, use a `for` loop.
+</Callout>
+
+## reduce and its replacements
+
+`functools.reduce` joins all items to one value. It takes the result so far and the next item, again and again.
+
+<Example title="From many values to one">
+
+```python
+from functools import reduce
+
+numbers = [2, 3, 4]
+print(reduce(lambda result, n: result * n, numbers, 1))
+print(reduce(lambda result, n: result * n, [], 1))
+```
+
+```text
+24
+1
+```
+
+</Example>
+
+The third argument is the start value. Without it, an empty list raises a `TypeError`.
+
+For almost every common case, there is a better name:
+
+<Compare label="Ready functions in place of reduce">
+
+| Question                         | Function                |
+| -------------------------------- | ----------------------- |
+| What is the sum?                 | `sum(numbers)`          |
+| What is the product?             | `math.prod(numbers)`    |
+| Is at least one true?            | `any(...)`              |
+| Are all true?                    | `all(...)`              |
+| What is the largest?             | `max(numbers)`          |
+| What is the joined text?         | `"".join(texts)`        |
+| What is the total after each step? | `itertools.accumulate` |
+
+</Compare>
+
+<Example title="any and all">
+
+```python
+ages = [25, 17, 40]
+print(any(age < 18 for age in ages), all(age > 10 for age in ages))
+print(any([]), all([]))
+```
+
+```text
+True True
+False True
+```
+
+</Example>
+
+`all([])` is `True`, because there is no item that breaks the rule. Think about this case when an empty list is possible.
+
+## Connecting functions
+
+**Composition** means using the result of one function as the argument of the next. The simplest form is `f(g(x))`. With many steps, this must be read from the inside to the outside. A small helper lets you write the steps in their real order:
+
+<Example title="Steps in reading order">
+
+```python
+from functools import reduce
+
+
+def pipe(value, *steps):
+    return reduce(lambda result, step: step(result), steps, value)
+
+
+def remove_spaces(text):
+    return " ".join(text.split())
+
+
+print(pipe("  modern   PYTHON ", remove_spaces, str.lower, str.capitalize))
+```
+
+```text
+Modern python
+```
+
+</Example>
+
+This is useful when the list of steps is itself data, for example chosen by a setting. If the steps are fixed, normal lines with good names are clearer, and a debugger can stop at each of them:
+
+```python
+text = remove_spaces(text)
+text = text.lower()
+text = text.capitalize()
+```
+
+For large data, [generators](/learn/iterators-generators/generators/#pipelines) form a pipeline in the same way, item by item.
+
+## When it helps and when it hurts
+
+**It helps** when you transform data: files, reports, answers from a service. Each step takes data and returns new data. You can test every step alone.
+
+**It hurts** in these cases:
+
+- **Nested calls of `map`, `filter`, `reduce` and `lambda`.** A loop of five lines is better than one line that nobody understands.
+- **`reduce` with a long function.** Write a loop with a good variable name.
+- **An object with a real state**, such as a game or an open connection. A [class](/learn/oop/classes-and-objects/) shows more clearly what belongs together.
+- **Recursion in place of a loop.** Python has a [limit for nested calls](/learn/functions/recursion/), and does not optimise them.
+
+The most valuable idea is also the simplest one: keep calculation and side effects apart. You can use it in every program, also in one that is full of classes.

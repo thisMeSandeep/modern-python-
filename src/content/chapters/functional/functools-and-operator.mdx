@@ -1,0 +1,358 @@
+---
+title: functools and operator
+summary: Store results with cache, fill in arguments with partial, choose a function by type, and replace small lambdas with ready tools.
+runtime: browser
+outcomes:
+  - Speed up a function with cache and lru_cache.
+  - Know the limits and dangers of a cache.
+  - Use partial, itemgetter and attrgetter in place of small lambdas.
+  - Write a function that behaves differently for each type.
+prerequisites:
+  - functional/functional-concepts
+  - decorators-context-managers/decorators
+concepts:
+  - { id: storing-results, title: 'cache and lru_cache' }
+  - { id: limits-of-a-cache, title: Hashable arguments and old results }
+  - { id: a-cache-on-a-method, title: Caches and self }
+  - { id: a-stored-property, title: cached_property }
+  - { id: filling-in-arguments, title: partial }
+  - { id: ready-key-functions, title: 'itemgetter and attrgetter' }
+  - { id: operators-as-functions, title: 'reduce with operator' }
+  - { id: one-name-for-several-types, title: singledispatch }
+  - { id: completing-comparisons, title: total_ordering }
+---
+
+The module `functools` contains tools that work **with functions**. The module `operator` contains the operators of Python as functions. Both save you from writing small helpers yourself. The most useful of all is a decorator with one word: `@cache`.
+
+## Storing results
+
+If a [pure function](/learn/functional/functional-concepts/#pure-functions) is called again with the same arguments, the result must be the same. So why calculate it again? `@cache` stores every result. This is called **memoisation**.
+
+<Example title="From thousands of calls to a few">
+
+```python
+from functools import cache
+
+calls = 0
+
+
+def slow(n):
+    global calls
+    calls += 1
+    return n if n < 2 else slow(n - 1) + slow(n - 2)
+
+
+@cache
+def fast(n):
+    return n if n < 2 else fast(n - 1) + fast(n - 2)
+
+
+print(slow(20), "with", calls, "calls")
+print(fast(20), "with", fast.cache_info().misses, "calculations")
+print(fast(90))
+```
+
+```text
+6765 with 21891 calls
+6765 with 21 calculations
+2880067194370816120
+```
+
+</Example>
+
+`slow(90)` would not finish in your lifetime. The decorator changes nothing in the idea of the function, only the number of calculations.
+
+`@cache` never deletes anything. `@lru_cache(maxsize=...)` has a limit. When it is full, it removes the result that was not used for the longest time. "LRU" stands for "least recently used".
+
+<Example title="A cache with a limit">
+
+```python
+from functools import lru_cache
+
+
+@lru_cache(maxsize=2)
+def price(name):
+    print("looking up", name)
+    return len(name) * 100
+
+
+for name in ["pen", "bag", "pen", "lamp", "bag"]:
+    price(name)
+
+print(price.cache_info())
+price.cache_clear()
+print(price.cache_info().currsize)
+```
+
+```text
+looking up pen
+looking up bag
+looking up lamp
+looking up bag
+CacheInfo(hits=1, misses=4, maxsize=2, currsize=2)
+0
+```
+
+</Example>
+
+The second `bag` is calculated again, because `lamp` had pushed it out. Use `cache` when the number of different arguments is small, and `lru_cache` in a program that runs for a long time.
+
+## Limits of a cache
+
+**The arguments must be hashable.** They are the keys of a dictionary, so a list is not allowed:
+
+<Example title="A list is not accepted" raises="TypeError">
+
+```python
+from functools import cache
+
+
+@cache
+def total(numbers):
+    return sum(numbers)
+
+
+print(total((1, 2, 3)))
+print(total([1, 2, 3]))
+```
+
+```text
+6
+TypeError: unhashable type: 'list'
+```
+
+</Example>
+
+**The result can become old.** If a function reads a file or a price from a service, the cache still gives the first answer after the source has changed. `functools` has no time limit for results. Use a cache only for pure functions, or clear it with `cache_clear()`.
+
+**All callers get the same object.** If the result is a list, and one caller changes it, the next caller sees the change. Return a tuple.
+
+## A cache on a method
+
+With `@cache` above a method, `self` is a part of the key. So the cache holds a reference to every object that was ever used, and these objects **stay in memory** as long as the class exists. Their class must also be hashable.
+
+For a value that belongs to one object, use `cached_property`.
+
+## A stored property
+
+`cached_property` is like [`@property`](/learn/oop/properties/), but it calculates only once, and then stores the value in the object itself.
+
+<Example title="Calculated at the first use">
+
+```python
+from functools import cached_property
+
+
+class Report:
+    def __init__(self, numbers):
+        self.numbers = numbers
+
+    @cached_property
+    def total(self):
+        print("calculating")
+        return sum(self.numbers)
+
+
+report = Report([1, 2, 3])
+print(report.total)
+print(report.total)
+
+report.numbers.append(100)
+print(report.total)
+del report.total
+print(report.total)
+```
+
+```text
+calculating
+6
+6
+6
+calculating
+106
+```
+
+</Example>
+
+When the object disappears, the stored value disappears with it. But the third line shows the danger: the value does not follow a change. `cached_property` is right for objects that do not change. It needs a `__dict__`, so it does not work in a class with `__slots__`.
+
+## Filling in arguments
+
+`partial` takes a function and some of its arguments. The result is a new function that needs only the rest.
+
+<Example title="New functions from old ones">
+
+```python
+from functools import partial
+
+read_binary = partial(int, base=2)
+print(read_binary("1010"))
+
+
+def send(channel, text, urgent=False):
+    return f"{channel}: {text}{'!' if urgent else ''}"
+
+
+alarm = partial(send, "sms", urgent=True)
+print(alarm("The door is open"))
+print(alarm("Test", urgent=False))
+```
+
+```text
+10
+sms: The door is open!
+sms: Test
+```
+
+</Example>
+
+Arguments without a name are filled from the left, and those with a name can still be replaced. `partial` stores the **value** at once. So in a loop, `partial(show, number)` does not have the [late binding problem](/learn/decorators-context-managers/closures/#functions-in-a-loop) of a `lambda`.
+
+## Ready key functions
+
+`sorted`, `max` and `groupby` often need a very small function. `operator` has it ready.
+
+<Example title="itemgetter and attrgetter">
+
+```python
+from dataclasses import dataclass
+from operator import attrgetter, itemgetter
+
+orders = [("bag", 900), ("pen", 10), ("cap", 10)]
+print(sorted(orders, key=itemgetter(1)))
+print(sorted(orders, key=itemgetter(1, 0)))
+
+
+@dataclass
+class User:
+    name: str
+    age: int
+
+
+users = [User("Ravi", 30), User("Asha", 25)]
+print(min(users, key=attrgetter("age")).name)
+print(list(map(itemgetter("city"), [{"city": "Pune"}, {"city": "Goa"}])))
+```
+
+```text
+[('pen', 10), ('cap', 10), ('bag', 900)]
+[('cap', 10), ('pen', 10), ('bag', 900)]
+Asha
+['Pune', 'Goa']
+```
+
+</Example>
+
+- `itemgetter(1)` is like `lambda x: x[1]`. With several keys, it gives a tuple.
+- `attrgetter("age")` is like `lambda x: x.age`. It also accepts `"address.city"`.
+- `methodcaller("strip")` calls a method: `lambda x: x.strip()`.
+
+A `lambda` is not wrong. Use what is easier to read in your line.
+
+## Operators as functions
+
+`operator.add(a, b)` is `a + b`. There is a function for every operator. They are useful with `reduce` and `accumulate`, or when the operator is data:
+
+<Example title="A small calculator">
+
+```python
+import operator
+from functools import reduce
+
+OPERATIONS = {"+": operator.add, "-": operator.sub, "*": operator.mul}
+
+
+def calculate(expression):
+    left, sign, right = expression.split()
+    return OPERATIONS[sign](int(left), int(right))
+
+
+print(calculate("6 * 7"), calculate("6 - 7"))
+print(reduce(operator.or_, [{"a"}, {"b"}, {"a", "c"}]) == {"a", "b", "c"})
+```
+
+```text
+42 -1
+True
+```
+
+</Example>
+
+A dictionary of functions is shorter than a long `if` chain. It is also safer than `eval`, which would run any code that a user enters.
+
+## One name for several types
+
+`singledispatch` chooses the version of a function by the type of its **first** argument.
+
+<Example title="Different types, different texts">
+
+```python
+from functools import singledispatch
+
+
+@singledispatch
+def show(value):
+    return str(value)
+
+
+@show.register
+def _(value: float):
+    return f"{value:.2f}"
+
+
+@show.register
+def _(value: list):
+    return ", ".join(show(item) for item in value)
+
+
+print(show("tea"))
+print(show(3.14159))
+print(show([1, 2.5, "x"]))
+```
+
+```text
+tea
+3.14
+1, 2.50, x
+```
+
+</Example>
+
+The first function is the general case. Each `register` adds a version for the type in its [annotation](/learn/typing/type-hints-basics/). The name `_` says that nobody calls these functions directly.
+
+The advantage over `isinstance` chains: another module can add its own type without changing your code. For types in your own program, a method in each class is usually simpler.
+
+## Completing comparisons
+
+For `<`, `<=`, `>` and `>=`, a class normally needs [four methods](/learn/oop/special-methods/). With `total_ordering`, you write `__eq__` and **one** of the others.
+
+<Example title="Versions can be compared">
+
+```python
+from functools import total_ordering
+
+
+@total_ordering
+class Version:
+    def __init__(self, text):
+        self.parts = tuple(int(part) for part in text.split("."))
+
+    def __eq__(self, other):
+        return self.parts == other.parts
+
+    def __lt__(self, other):
+        return self.parts < other.parts
+
+
+print(Version("3.9") < Version("3.14"), Version("3.9") >= Version("3.14"))
+print("3.9" < "3.14")
+```
+
+```text
+True False
+False
+```
+
+</Example>
+
+If all fields are simply compared in order, `@dataclass(order=True)` is even shorter.

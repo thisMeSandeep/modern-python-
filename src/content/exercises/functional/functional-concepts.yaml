@@ -1,0 +1,215 @@
+items:
+  - id: which-is-pure
+    title: Which functions are pure?
+    type: concept
+    difficulty: easy
+    prompt: |
+      ```python
+      def a(items):
+          return sorted(items)
+
+      def b(items):
+          items.sort()
+          return items
+
+      def c(price):
+          print(price)
+          return price * 2
+
+      def d(price):
+          return price * TAX_RATE
+
+      def e(items):
+          result = []
+          for item in items:
+              result.append(item * 2)
+          return result
+      ```
+    explanation: |
+      - **a** is pure. `sorted` creates a new list.
+      - **b** is not. It changes the list of the caller.
+      - **c** is not. Printing is a side effect.
+      - **d** is pure only if `TAX_RATE` never changes. A constant in capital letters is fine. A setting that can change is better passed as an argument.
+      - **e** is pure. It changes a list, but only one that it has created itself.
+
+  - id: map-once
+    title: Where did the numbers go?
+    type: predict-the-output
+    difficulty: easy
+    prompt: '`map` is lazy.'
+    code: |
+      def double(n):
+          print("double", n)
+          return n * 2
+
+
+      result = map(double, [1, 2, 3])
+      print("ready")
+      print(any(n > 3 for n in result))
+      print(list(result))
+    output: |
+      ready
+      double 1
+      double 2
+      True
+      double 3
+      [6]
+    explanation: |
+      Nothing is calculated before `any` asks for values. `any` stops at the first true value, 4. The iterator is then at the third number, so `list` gets only the rest.
+
+  - id: no-surprise
+    title: The caller's list changes
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `with_tax(orders)` should return new orders with the key `total`, which is the amount plus 18%. But it also changes the orders of the caller. Make it pure.
+    starter: |
+      def with_tax(orders):
+          for order in orders:
+              order["total"] = order["amount"] * 118 / 100
+          return orders
+    solution: |
+      def with_tax(orders):
+          return [{**order, "total": order["amount"] * 118 / 100} for order in orders]
+    hints:
+      - '`{**order, "total": ...}` creates a new dictionary.'
+      - '`orders.copy()` is not enough. Why?'
+    explanation: |
+      `orders.copy()` creates a new list, but the dictionaries in it are the same objects. Each order must be new, too.
+    tests:
+      - { name: adds the total, call: 'with_tax([{"amount": 100}])', expected: '[{"amount": 100, "total": 118.0}]' }
+      - name: leaves the original alone
+        code: |
+          orders = [{"amount": 100}]
+          with_tax(orders)
+          assert orders == [{"amount": 100}], orders
+
+  - id: plain-python
+    title: Easier to read
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Rewrite the three functions without `lambda`, `map`, `filter` and `reduce`. The results must stay the same.
+    starter: |
+      from functools import reduce
+
+
+      def long_names(users):
+          return list(map(lambda u: u["name"].upper(), filter(lambda u: len(u["name"]) > 4, users)))
+
+
+      def total(prices):
+          return reduce(lambda a, b: a + b, prices, 0)
+
+
+      def has_child(users):
+          return reduce(lambda found, u: found or u["age"] < 18, users, False)
+    solution: |
+      def long_names(users):
+          return [user["name"].upper() for user in users if len(user["name"]) > 4]
+
+
+      def total(prices):
+          return sum(prices)
+
+
+      def has_child(users):
+          return any(user["age"] < 18 for user in users)
+    hints:
+      - Each `reduce` here has a built-in function with a good name.
+    explanation: |
+      `any` is not only easier to read. It also stops at the first child, while `reduce` always goes through all the users.
+    tests:
+      - { name: gives the names, call: 'long_names([{"name": "Asha"}, {"name": "Meera"}])', expected: '["MEERA"]' }
+      - { name: gives the sum, call: '(total([1, 2]), total([]))', expected: '(3, 0)' }
+      - { name: finds a child, call: '(has_child([{"age": 20}, {"age": 5}]), has_child([]))', expected: '(True, False)' }
+      - name: uses the simple tools
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          for word in ["lambda", "map(", "filter(", "reduce"]:
+              assert word not in source, f"{word} is still used"
+
+  - id: separate-effects
+    title: Take the calculation out
+    type: refactor
+    difficulty: medium
+    prompt: |
+      This function reads the clock, calculates and prints. Write a pure function `greeting(name, hour)`, which **returns** the text. Then `greet(name)` should only read the clock and print.
+
+      Before 12, the text is `Good morning, Asha`. Before 17, it is `Good afternoon, Asha`, and later `Good evening, Asha`.
+    starter: |
+      from datetime import datetime
+
+
+      def greet(name):
+          hour = datetime.now().hour
+          if hour < 12:
+              print(f"Good morning, {name}")
+          elif hour < 17:
+              print(f"Good afternoon, {name}")
+          else:
+              print(f"Good evening, {name}")
+    solution: |
+      from datetime import datetime
+
+
+      def greeting(name, hour):
+          if hour < 12:
+              part = "morning"
+          elif hour < 17:
+              part = "afternoon"
+          else:
+              part = "evening"
+          return f"Good {part}, {name}"
+
+
+      def greet(name):
+          print(greeting(name, datetime.now().hour))
+    hints:
+      - Everything that changes from outside becomes an argument.
+    explanation: |
+      Before, a test of the evening text was possible only in the evening. Now every hour can be tested at any time. `greet` is so short that there is almost nothing left that could be wrong.
+    tests:
+      - { name: morning, call: 'greeting("Asha", 0)', expected: '"Good morning, Asha"' }
+      - { name: limits, call: '[greeting("A", hour) for hour in (11, 12, 16, 17)]', expected: '["Good morning, A", "Good afternoon, A", "Good afternoon, A", "Good evening, A"]' }
+      - name: greet prints the text
+        code: |
+          import contextlib, io
+          output = io.StringIO()
+          with contextlib.redirect_stdout(output):
+              greet("Asha")
+          assert output.getvalue().strip().endswith(", Asha")
+
+  - id: compose
+    title: Write compose
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `compose(*functions)`. It returns **one** function that applies all of them from left to right. The first function may take any arguments. Without functions, `compose()` returns a function that gives back its argument.
+    starter: |
+      def compose(*functions):
+          return functions[0]
+    solution: |
+      def compose(*functions):
+          if not functions:
+              return lambda value: value
+
+          first, *others = functions
+
+          def composed(*args, **kwargs):
+              result = first(*args, **kwargs)
+              for function in others:
+                  result = function(result)
+              return result
+
+          return composed
+    hints:
+      - The first function gets `*args, **kwargs`, and all others get one value.
+      - A normal loop is clearer than `reduce` here.
+    explanation: |
+      The result is a closure that remembers the functions. In mathematics, composition goes from right to left. Left to right is more natural to read, but write the order into the docstring.
+    tests:
+      - { name: applies in order, call: 'compose(int, str, len)("0042")', expected: '2' }
+      - { name: passes all arguments, call: 'compose(max, abs)(-5, -9, key=abs)', expected: '9' }
+      - { name: accepts no function, call: 'compose()("x")', expected: '"x"' }

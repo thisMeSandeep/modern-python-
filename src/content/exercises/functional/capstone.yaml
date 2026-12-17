@@ -1,0 +1,186 @@
+items:
+  - id: log-report
+    title: A pipeline for log entries
+    type: real-world
+    difficulty: medium
+    prompt: |
+      A line looks like `ERROR shop 250`, with the level, the name of the service and the milliseconds. Write pure functions:
+
+      - `parse(line)` returns a dictionary with `level`, `service` and `ms` (an `int`).
+      - `slow_services(lines, limit)` returns a dictionary with the **average** time of each service, but only for services with an average above `limit`. Lines with the level `DEBUG` are ignored. The services are in alphabetical order.
+
+      Nothing is printed, and `lines` can be an iterator.
+    starter: |
+      def parse(line):
+          return {}
+
+
+      def slow_services(lines, limit):
+          return {}
+    solution: |
+      from collections import defaultdict
+
+
+      def parse(line):
+          level, service, ms = line.split()
+          return {"level": level, "service": service, "ms": int(ms)}
+
+
+      def times_by_service(entries):
+          times = defaultdict(list)
+          for entry in entries:
+              times[entry["service"]].append(entry["ms"])
+          return times
+
+
+      def slow_services(lines, limit):
+          entries = (parse(line) for line in lines)
+          relevant = (entry for entry in entries if entry["level"] != "DEBUG")
+          averages = {
+              service: sum(times) / len(times)
+              for service, times in sorted(times_by_service(relevant).items())
+          }
+          return {service: average for service, average in averages.items() if average > limit}
+    hints:
+      - Write one small function or expression for each step.
+      - For collecting the times, a normal loop with `defaultdict(list)` is clearest.
+    explanation: |
+      `times_by_service` contains a loop and changes a dictionary. It is still pure, because the dictionary is created inside. The style is functional from outside, and simple inside.
+    tests:
+      - { name: reads a line, call: "parse('ERROR shop 250')", expected: "{'level': 'ERROR', 'service': 'shop', 'ms': 250}" }
+      - name: finds slow services
+        call: "slow_services(iter(['INFO shop 100', 'ERROR shop 300', 'DEBUG mail 9000', 'INFO mail 50', 'INFO api 500']), 150)"
+        expected: "{'api': 500.0, 'shop': 200.0}"
+      - name: gives the right order
+        code: |
+          result = slow_services(["INFO b 10", "INFO a 10"], 1)
+          assert list(result) == ["a", "b"], list(result)
+
+  - id: edit-distance
+    title: Edit distance
+    type: interview
+    difficulty: hard
+    prompt: |
+      How many changes turn one word into another? Allowed changes are: add a letter, remove a letter, replace a letter. `cat` becomes `cart` with one change.
+
+      Write `edit_distance(a, b)` with recursion and a cache.
+    starter: |
+      def edit_distance(a, b):
+          return abs(len(a) - len(b))
+    solution: |
+      from functools import cache
+
+
+      def edit_distance(a, b):
+          @cache
+          def distance(i, j):
+              if i == 0 or j == 0:
+                  return i + j
+              if a[i - 1] == b[j - 1]:
+                  return distance(i - 1, j - 1)
+              return 1 + min(
+                  distance(i - 1, j),
+                  distance(i, j - 1),
+                  distance(i - 1, j - 1),
+              )
+
+          return distance(len(a), len(b))
+    hints:
+      - '`distance(i, j)` is the answer for the first `i` letters of `a` and the first `j` letters of `b`.'
+      - If one part is empty, the answer is the length of the other.
+      - If the last letters are equal, no change is needed for them.
+    explanation: |
+      The three calls in `min` mean: remove a letter, add a letter, replace a letter. The cache is inside the function, so it disappears after each call, and needs no memory afterwards. There are only `len(a) * len(b)` different pairs. For words with many hundred letters, use a table with two loops, because the recursion becomes too deep.
+    tests:
+      - { name: one change, call: "edit_distance('cat', 'cart')", expected: '1' }
+      - { name: several changes, call: "edit_distance('kitten', 'sitting')", expected: '3' }
+      - { name: empty words, call: "(edit_distance('', 'abc'), edit_distance('', ''))", expected: '(3, 0)' }
+      - { name: is fast, call: "edit_distance('a' * 60, 'b' * 60)", expected: '60' }
+
+  - id: loop-to-comprehension
+    title: From loops to expressions
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Rewrite `report` without a `for` **statement** and without `append`. Comprehensions and built-in functions are allowed. The results must stay the same.
+    starter: |
+      def report(students):
+          passed = []
+          for student in students:
+              if student["mark"] >= 40:
+                  passed.append(student["name"])
+          passed.sort()
+
+          best = None
+          for student in students:
+              if best is None or student["mark"] > best["mark"]:
+                  best = student
+
+          all_present = True
+          for student in students:
+              if not student["present"]:
+                  all_present = False
+
+          return passed, best["name"], all_present
+    solution: |
+      from operator import itemgetter
+
+
+      def report(students):
+          passed = sorted(student["name"] for student in students if student["mark"] >= 40)
+          best = max(students, key=itemgetter("mark"))
+          all_present = all(student["present"] for student in students)
+          return passed, best["name"], all_present
+    hints:
+      - Each loop answers one question. Which built-in function has this name?
+    explanation: |
+      Three loops became three lines, and each begins with the name of its task: `sorted`, `max`, `all`. `max` returns the first of several equal students, like the loop.
+    tests:
+      - name: gives the same report
+        call: "report([{'name': 'Ravi', 'mark': 80, 'present': True}, {'name': 'Asha', 'mark': 80, 'present': False}, {'name': 'John', 'mark': 20, 'present': True}])"
+        expected: "(['Asha', 'Ravi'], 'Ravi', False)"
+      - name: uses no loop statement
+        code: |
+          import ast, linecache
+          tree = ast.parse("".join(linecache.getlines("main.py")))
+          assert not any(isinstance(node, (ast.For, ast.While)) for node in ast.walk(tree)), "There is still a loop"
+
+  - id: expression-to-loop
+    title: And back again
+    type: refactor
+    difficulty: medium
+    prompt: |
+      A colleague is proud of this line, but nobody can read it. Rewrite `index_words(lines)` with normal loops, without `reduce` and `lambda`. It returns a dictionary: each word in small letters, with the list of the line numbers in which it appears.
+    starter: |
+      from functools import reduce
+
+
+      def index_words(lines):
+          return reduce(
+              lambda index, pair: {
+                  **index,
+                  **{w: index.get(w, []) + [pair[0]] for w in {x.lower() for x in pair[1].split()}},
+              },
+              enumerate(lines, start=1),
+              {},
+          )
+    solution: |
+      def index_words(lines):
+          index = {}
+          for number, line in enumerate(lines, start=1):
+              for word in set(line.lower().split()):
+                  index.setdefault(word, []).append(number)
+          return index
+    hints:
+      - Go through the lines with `enumerate(lines, start=1)`.
+      - A set makes sure that a word counts only once per line.
+    explanation: |
+      The loop is shorter, clearer and also faster. The first version copied the whole dictionary for every line. Functional tools are a means, and not an aim.
+    tests:
+      - { name: gives the line numbers, call: "index_words(['Tea and milk', 'tea tea', 'Milk'])", expected: "{'tea': [1, 2], 'and': [1], 'milk': [1, 3]}" }
+      - { name: accepts no lines, call: 'index_words([])', expected: '{}' }
+      - name: uses no reduce
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "reduce" not in source and "lambda" not in source, "reduce or lambda is still used"

@@ -1,0 +1,222 @@
+items:
+  - id: cache-calls
+    title: How often does it run?
+    type: predict-the-output
+    difficulty: easy
+    prompt: The cache uses the arguments as its key.
+    code: |
+      from functools import cache
+
+
+      @cache
+      def area(width, height):
+          print("calculate", width, height)
+          return width * height
+
+
+      area(2, 3)
+      area(2, 3)
+      area(3, 2)
+      print(area.cache_info().hits)
+    output: |
+      calculate 2 3
+      calculate 3 2
+      1
+    explanation: |
+      `area(2, 3)` and `area(3, 2)` are different keys, although the result is the same. The function cannot know this.
+
+  - id: sort-records
+    title: Sort without lambda
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `ranking(players)`. Each player is a dictionary with `name` and `points`. Return the **names**, from the highest points to the lowest. Use `itemgetter` and no `lambda`.
+    starter: |
+      def ranking(players):
+          return [player["name"] for player in players]
+    solution: |
+      from operator import itemgetter
+
+
+      def ranking(players):
+          ordered = sorted(players, key=itemgetter("points"), reverse=True)
+          return [player["name"] for player in ordered]
+    hints:
+      - '`itemgetter("points")` is a function that you can use as the `key`.'
+    explanation: |
+      Players with equal points keep their original order, also with `reverse=True`, because the sort is stable.
+    tests:
+      - name: sorts by points
+        call: 'ranking([{"name": "A", "points": 5}, {"name": "B", "points": 9}, {"name": "C", "points": 5}])'
+        expected: '["B", "A", "C"]'
+
+  - id: partial-buttons
+    title: partial in a loop
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Every button opens the last page. Correct `make_buttons` with `functools.partial`.
+    starter: |
+      def open_page(site, number):
+          return f"{site}/page/{number}"
+
+
+      def make_buttons(site, count):
+          return [lambda: open_page(site, number) for number in range(1, count + 1)]
+    solution: |
+      from functools import partial
+
+
+      def open_page(site, number):
+          return f"{site}/page/{number}"
+
+
+      def make_buttons(site, count):
+          return [partial(open_page, site, number) for number in range(1, count + 1)]
+    hints:
+      - '`partial(function, a, b)` stores the values at once.'
+    explanation: |
+      The `lambda` reads the name `number` only at the call. `partial` gets the value when the button is created. This is the third correction for late binding, next to the default value and the factory.
+    tests:
+      - { name: opens different pages, call: '[button() for button in make_buttons("shop", 3)]', expected: '["shop/page/1", "shop/page/2", "shop/page/3"]' }
+
+  - id: grid-paths
+    title: Paths through a grid
+    type: interview
+    difficulty: medium
+    prompt: |
+      A robot stands in the top left corner of a grid. It can go only right or down. Write `paths(rows, columns)`, which returns the number of ways to the bottom right corner. It must also be fast for `paths(16, 16)`.
+    starter: |
+      def paths(rows, columns):
+          if rows == 1 or columns == 1:
+              return 1
+          return paths(rows - 1, columns) + paths(rows, columns - 1)
+    solution: |
+      from functools import cache
+
+
+      @cache
+      def paths(rows, columns):
+          if rows == 1 or columns == 1:
+              return 1
+          return paths(rows - 1, columns) + paths(rows, columns - 1)
+    hints:
+      - The function is already correct. How often does it calculate the same small grid?
+    explanation: |
+      Without a cache, the number of calls grows with the result, which is more than 155 million here. With it, each pair of `rows` and `columns` is calculated once, so there are at most 256 calculations. This idea, recursion with stored results, is called **dynamic programming**.
+    tests:
+      - { name: small grids, call: '(paths(1, 5), paths(2, 2), paths(3, 3))', expected: '(1, 2, 6)' }
+      - name: stores its results
+        code: |
+          assert hasattr(paths, "cache_info"), "paths has no cache"
+          assert paths(16, 16) == 155117520
+
+  - id: describe-types
+    title: JSON for more types
+    type: real-world
+    difficulty: medium
+    prompt: |
+      `json.dumps(data, default=to_json)` calls `to_json` for objects that JSON does not know. Write `to_json` with `singledispatch`:
+
+      - A `date` becomes a text such as `2026-01-31`, with `isoformat()`.
+      - A `set` becomes a sorted list.
+      - For every other type, raise a `TypeError`.
+    starter: |
+      import json
+      from datetime import date
+
+
+      def to_json(value):
+          return str(value)
+    solution: |
+      import json
+      from datetime import date
+      from functools import singledispatch
+
+
+      @singledispatch
+      def to_json(value):
+          raise TypeError(f"{type(value).__name__} cannot be written as JSON")
+
+
+      @to_json.register
+      def _(value: date):
+          return value.isoformat()
+
+
+      @to_json.register
+      def _(value: set):
+          return sorted(value)
+    hints:
+      - The first function, with `@singledispatch`, is the general case.
+      - '`@to_json.register` reads the type from the annotation.'
+    explanation: |
+      Another part of the program can now add its own class with `@to_json.register`, without touching this code. `datetime` works too, because it is a subclass of `date`.
+    tests:
+      - name: writes dates and sets
+        call: 'json.dumps({"day": date(2026, 1, 31), "tags": {"b", "a"}}, default=to_json)'
+        expected: "'{\"day\": \"2026-01-31\", \"tags\": [\"a\", \"b\"]}'"
+      - { name: refuses others, call: 'to_json(object())', raises: TypeError }
+      - { name: can be extended, code: "assert hasattr(to_json, 'register'), 'singledispatch is not used'" }
+
+  - id: changed-result
+    title: The menu grows
+    type: fix-the-bug
+    difficulty: hard
+    prompt: |
+      After `with_extra("tea")`, the function `menu()` also contains `tea`. Correct the program. `menu` must keep its cache.
+    starter: |
+      from functools import cache
+
+
+      @cache
+      def menu():
+          return ["home", "shop"]
+
+
+      def with_extra(item):
+          items = menu()
+          items.append(item)
+          return items
+    solution: |
+      from functools import cache
+
+
+      @cache
+      def menu():
+          return ("home", "shop")
+
+
+      def with_extra(item):
+          return [*menu(), item]
+    hints:
+      - Who owns the list that `menu()` returns?
+      - A tuple cannot be changed.
+    explanation: |
+      The cache returns the **same** list to every caller. Creating a new list in `with_extra` solves the problem here. The tuple makes sure that nobody else can repeat it.
+    tests:
+      - name: keeps the menu
+        code: |
+          assert list(with_extra("tea")) == ["home", "shop", "tea"]
+          assert list(with_extra("cap")) == ["home", "shop", "cap"]
+          assert list(menu()) == ["home", "shop"]
+      - { name: keeps the cache, code: "assert hasattr(menu, 'cache_info'), 'The cache is missing'" }
+
+  - id: when-to-cache
+    title: Cache or no cache?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Would you put `@cache` on these functions?
+
+      1. `current_temperature(city)`, which asks a weather service
+      2. `is_prime(n)`
+      3. `save_order(order_id)`
+      4. `User.full_name(self)` in a server that runs for weeks
+    explanation: |
+      1. **No.** The answer becomes old. You need a cache with a time limit, for example from the library `cachetools`.
+      2. **Yes**, if the same numbers come again. With many different numbers, use `lru_cache` with a limit.
+      3. **No.** It has a side effect. The second call would save nothing.
+      4. **No.** The cache would keep every user in memory. The calculation is also so cheap that a cache brings nothing. If it were expensive, `cached_property` would be right.
+
+      Ask three questions: Is the function pure? Do the same arguments come again? Is the calculation slower than looking up the result?
