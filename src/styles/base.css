@@ -597,6 +597,12 @@ progress::-moz-progress-bar {
   font-size: 1rem;
   line-height: 1.5;
 }
+.course-section li a {
+  text-decoration: none;
+}
+.course-section li a:hover {
+  text-decoration: underline;
+}
 .course-number {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
