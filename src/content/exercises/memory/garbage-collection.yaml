@@ -1,0 +1,279 @@
+items:
+  - id: one-more-name
+    title: Is the ticket still there?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Which line removes the last strong reference to the ticket?
+    code: |
+      import weakref
+
+      class Ticket:
+          pass
+
+      ticket = Ticket()
+      watch = weakref.ref(ticket)
+      saved = watch()
+      del ticket
+      print(watch() is saved)
+      del saved
+      print(watch())
+    output: |
+      True
+      None
+    explanation: |
+      Calling `watch()` gives you the ticket while it is alive. `saved` holds it strongly. Once `saved` goes away, only the weak reference remains.
+
+  - id: read-a-title
+    title: Read a title if it is available
+    type: implement
+    difficulty: easy
+    prompt: |
+      `watch` is a weak reference to a book. Write `read_title(watch)`. Return the book's `title` if the book is alive, and `"Closed"` if it has gone away. An empty title is valid.
+    starter: |
+      def read_title(watch):
+          pass
+    solution: |
+      def read_title(watch):
+          book = watch()
+          if book is None:
+              return "Closed"
+          return book.title
+    hints:
+      - Call the weak reference once. Keep its result in a local variable.
+    explanation: |
+      The local name keeps the book alive while you read the title. Calling `watch()` once to check and again to use the book would leave a gap in which the book could disappear.
+    tests:
+      - name: a book on the desk
+        code: |
+          import weakref
+          class Book:
+              title = "Birds of India"
+          book = Book()
+          assert read_title(weakref.ref(book)) == "Birds of India", "Read the title"
+      - name: a book without a title
+        code: |
+          import weakref
+          class Book:
+              title = ""
+          book = Book()
+          assert read_title(weakref.ref(book)) == "", "An empty title is valid"
+      - name: the book has gone
+        code: |
+          import weakref, gc
+          class Book:
+              pass
+          book = Book()
+          watch = weakref.ref(book)
+          del book
+          gc.collect()
+          assert read_title(watch) == "Closed", "Handle a dead reference"
+
+  - id: circular-route
+    title: A circular route
+    type: predict-the-output
+    difficulty: medium
+    prompt: |
+      Two stops lead to each other. Can the collector free the first one while you still have the second?
+    code: |
+      import gc
+      import weakref
+
+      class Stop:
+          pass
+
+      a = Stop()
+      b = Stop()
+      a.next = b
+      b.next = a
+      watch = weakref.ref(a)
+
+      del a
+      gc.collect()
+      print(watch() is None)
+      del b
+      gc.collect()
+      print(watch() is None)
+    output: |
+      False
+      True
+    explanation: |
+      The path `b.next` still leads to the first stop after `del a`. Once `b` also goes away, both stops are unreachable. The collector can now free the cycle.
+
+  - id: pending-orders
+    title: Orders that never leave
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The dictionary `pending` holds orders waiting for delivery. `deliver(number)` returns the address, but delivered orders stay in memory.
+
+      Remove only the delivered order. Return `None` for an unknown number.
+    starter: |
+      pending = {}
+
+
+      def deliver(number):
+          order = pending.get(number)
+          if order is not None:
+              return order.address
+    solution: |
+      pending = {}
+
+
+      def deliver(number):
+          order = pending.pop(number, None)
+          if order is not None:
+              return order.address
+    hints:
+      - Which dictionary method reads a value and also removes its entry?
+    explanation: |
+      `pop` takes the order out of the dictionary. The local name keeps it alive until the function returns the address. There is no need to call the collector.
+    tests:
+      - name: delivers just one order
+        code: |
+          class Order:
+              address = "MG Road"
+          pending.update({10: Order(), 11: Order()})
+          assert deliver(10) == "MG Road", "Return the address"
+          assert list(pending) == [11], "Only order 11 should be waiting"
+      - name: releases the order
+        code: |
+          import weakref, gc
+          class Order:
+              address = "Park Street"
+          pending[5] = Order()
+          watch = weakref.ref(pending[5])
+          deliver(5)
+          gc.collect()
+          assert watch() is None, "The order is still alive"
+      - { name: an unknown order, call: 'deliver(50)', expected: 'None' }
+
+  - id: close-a-connection
+    title: When will the connection close?
+    type: concept
+    difficulty: medium
+    prompt: |
+      A class opens a connection in `__init__` and closes it in `__del__`. A colleague adds `del connection` at the end of a function. Can you now be sure the connection closes when the function finishes? What would you change?
+    explanation: |
+      Another reference may still exist, or the connection may belong to a cycle. Also, an exception can skip the last line entirely. The time at which `__del__` runs is uncertain.
+
+      Use `with` if the connection supports it and its context manager closes it. Otherwise call `connection.close()` in a `finally` block. Both approaches handle an early return or an exception.
+
+  - id: keep-the-total
+    title: Keep only the total
+    type: refactor
+    difficulty: medium
+    prompt: |
+      An invoice contains thousands of lines. A reminder needs only the amount due when the reminder was created.
+
+      Change `make_reminder(invoice)` so that the returned function remembers the original integer total and lets the invoice go. Keep the message in the form `"Pay Rs 450"`.
+    starter: |
+      def make_reminder(invoice):
+          def remind():
+              return f"Pay Rs {invoice.total}"
+
+          return remind
+    solution: |
+      def make_reminder(invoice):
+          total = invoice.total
+
+          def remind():
+              return f"Pay Rs {total}"
+
+          return remind
+    hints:
+      - Read the amount before you define the inner function.
+      - Which name from the outer function does `remind` still need?
+    explanation: |
+      The closure now keeps just the integer. A later change to the invoice cannot alter the amount in the reminder.
+    tests:
+      - name: keeps the original amount
+        code: |
+          class Invoice:
+              total = 450
+          invoice = Invoice()
+          remind = make_reminder(invoice)
+          invoice.total = 0
+          assert remind() == "Pay Rs 450", "Use the amount at the time of creation"
+      - name: lets go of the invoice
+        code: |
+          import gc, weakref
+          class Invoice:
+              total = 80
+          invoice = Invoice()
+          watch = weakref.ref(invoice)
+          remind = make_reminder(invoice)
+          del invoice
+          gc.collect()
+          assert watch() is None, "The reminder still holds the invoice"
+          assert remind() == "Pay Rs 80", "The reminder should still work"
+
+  - id: notice-board
+    title: A notice board
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write a `Board` class. Each board has its own subscribers.
+
+      - `subscribe(screen)` registers a screen. Subscribing twice has the same effect as subscribing once.
+      - `publish(text)` calls `screen.show(text)` once on every live subscriber.
+
+      A board must allow unused screens to go away. Screens are ordinary instances that can go in a set.
+    starter: |
+      class Board:
+          def subscribe(self, screen):
+              pass
+
+          def publish(self, text):
+              pass
+    solution: |
+      from weakref import WeakSet
+
+
+      class Board:
+          def __init__(self):
+              self.screens = WeakSet()
+
+          def subscribe(self, screen):
+              self.screens.add(screen)
+
+          def publish(self, text):
+              for screen in self.screens:
+                  screen.show(text)
+    hints:
+      - Create a new set in `__init__` for each board.
+      - Which kind of set lets its members go when nobody else needs them?
+    explanation: |
+      A `WeakSet` takes care of both duplicate subscriptions and screens that disappear. The loop variable holds each screen while `show` runs and goes away when `publish` returns.
+    tests:
+      - name: sends each notice once to each screen
+        code: |
+          class Screen:
+              def __init__(self):
+                  self.messages = []
+              def show(self, text):
+                  self.messages.append(text)
+          board = Board()
+          a, b = Screen(), Screen()
+          board.subscribe(a)
+          board.subscribe(a)
+          board.subscribe(b)
+          Board().publish("Other")
+          board.publish("Open")
+          board.publish("Closed")
+          assert a.messages == b.messages == ["Open", "Closed"], "Check duplicates and separate boards"
+      - name: lets a closed screen go
+        code: |
+          import weakref, gc
+          class Screen:
+              def show(self, text):
+                  pass
+          board = Board()
+          screen = Screen()
+          watch = weakref.ref(screen)
+          board.subscribe(screen)
+          board.publish("First")
+          del screen
+          gc.collect()
+          assert watch() is None, "The board still holds the screen"
+          board.publish("Next")

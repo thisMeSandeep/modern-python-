@@ -1,0 +1,63 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={264}
+  label="Before del book, the name book points to a Book and the Book and Cover point to each other. After del book, only the two references inside the cycle remain."
+  caption="The last outside reference has gone. Each object still has one reference from the other."
+>
+  <defs>
+    <marker
+      id="cycle-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="10" y="20">
+    Before del book
+  </text>
+  <text class="d-code" x="26" y="77">
+    book
+  </text>
+  <path class="d-line" d="M70 72h58" marker-end="url(#cycle-arrow)"></path>
+  <path class="d-rule" d="M10 132h460"></path>
+  <text class="d-title" x="10" y="158">
+    After del book
+  </text>
+
+  {[0, 138].map((offset) => (
+    <g transform={`translate(0 ${offset})`}>
+      <rect class="d-box" x="132" y="46" width="100" height="52" rx="6" />
+      <text class="d-code" x="182" y="77" text-anchor="middle">
+        Book
+      </text>
+      <rect class="d-box" x="364" y="46" width="100" height="52" rx="6" />
+      <text class="d-code" x="414" y="77" text-anchor="middle">
+        Cover
+      </text>
+      <path class="d-line" d="M234 60h126" marker-end="url(#cycle-arrow)" />
+      <text class="d-code" x="298" y="50" text-anchor="middle">
+        .cover
+      </text>
+      <path class="d-line" d="M362 84H236" marker-end="url(#cycle-arrow)" />
+      <text class="d-code" x="298" y="105" text-anchor="middle">
+        .book
+      </text>
+      <text class="d-note" x="182" y="119" text-anchor="middle">
+        {offset === 0 ? '2 references' : '1 reference'}
+      </text>
+      <text class="d-note" x="414" y="119" text-anchor="middle">
+        1 reference
+      </text>
+    </g>
+  ))}
+</Diagram>

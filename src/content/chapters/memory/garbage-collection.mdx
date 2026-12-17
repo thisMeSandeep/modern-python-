@@ -1,0 +1,409 @@
+---
+title: Garbage Collection and Weak References
+summary: See how Python collects reference cycles, use weak references for caches and observers, and find what keeps an old object alive.
+runtime: browser
+outcomes:
+  - Explain how Python finds objects that refer to each other.
+  - Check whether an object is still alive without keeping it alive.
+  - Use weak references in a cache and in a list of observers.
+  - Find and fix a memory leak caused by a reference that stays too long.
+prerequisites:
+  - memory/object-model
+concepts:
+  - { id: reference-cycles, title: Reference cycles }
+  - { id: the-cyclic-garbage-collector, title: The gc module }
+  - { id: weak-references, title: weakref.ref }
+  - { id: a-cache-with-weak-values, title: WeakValueDictionary }
+  - { id: observers, title: WeakSet and observers }
+  - { id: finding-a-memory-leak, title: Memory leaks }
+  - { id: a-reference-inside-a-function, title: Closures }
+  - { id: cleaning-up-on-time, title: 'The limits of __del__' }
+---
+
+import ReferenceCycle from '~/components/diagrams/ReferenceCycle.astro';
+
+A book has a cover. The cover has a link back to the book, so that you can find the title from the cover. When you finish with the book, what happens to these two objects?
+
+## Reference cycles
+
+A **reference cycle** is a chain of references that leads back to the object where you started.
+
+<Example title="From the book to the cover and back">
+
+```python
+class Book:
+    pass
+
+
+class Cover:
+    pass
+
+
+book = Book()
+book.cover = Cover()
+book.cover.book = book
+
+print(book.cover.book is book)
+del book
+```
+
+```text
+True
+```
+
+</Example>
+
+Before the last line, there are two references to the book. One is the name `book`. The other is the attribute `book` on the cover. The last line removes only the first one.
+
+<ReferenceCycle />
+
+Both counts are now one. [Reference counting](/learn/memory/object-model/#reference-counting) alone cannot free either object. Yet there is no way for the rest of the program to reach them. We say the objects are **unreachable**.
+
+## The cyclic garbage collector
+
+CPython also runs a **cyclic garbage collector**. It checks groups of objects that can hold references to other objects. It works out which references come from within the group. If the only references to the book and its cover come from each other, the collector can break the cycle and free both.
+
+If you first save `my_cover = book.cover`, you can still reach the book through `my_cover.book`. In that case, the collector must leave both objects alone.
+
+The collector runs automatically. The `gc` module lets you inspect its work. For example, `gc.is_tracked` tells you whether the collector is watching an object for possible cycles.
+
+<Example title="Which object can be part of a cycle?">
+
+```python
+import gc
+
+pages = [10, 20, 30]
+print(gc.is_tracked(pages))
+print(gc.is_tracked(pages[0]))
+```
+
+```text
+True
+False
+```
+
+</Example>
+
+The list can hold a reference back to itself. An integer cannot. Being tracked tells you nothing about whether the list actually contains a cycle.
+
+`gc.collect()` asks Python to run a collection now. Its result is a count for the interpreter as a whole. To check what happened to **one particular object**, we need a way to watch it without keeping it alive.
+
+## Weak references
+
+A **weak reference** lets you reach an object for as long as it is alive. The object can still be freed when only weak references remain.
+
+<Example title="Is the book still there?">
+
+```python
+import weakref
+
+
+class Book:
+    pass
+
+
+book = Book()
+watch = weakref.ref(book)
+print(watch() is book)
+
+del book
+print(watch())
+```
+
+```text
+True
+None
+```
+
+</Example>
+
+`watch` is the weak reference. Calling `watch()` gives you the book if it is alive, and `None` once it is gone. This book has no cover, so there is no cycle. Here CPython frees the book as soon as the name goes away.
+
+Now try the same check with a cycle.
+
+<Example title="Keep the cover, then let it go">
+
+```python
+import gc
+import weakref
+
+
+class Book:
+    pass
+
+
+class Cover:
+    pass
+
+
+book = Book()
+book.cover = Cover()
+book.cover.book = book
+watch = weakref.ref(book)
+
+my_cover = book.cover
+del book
+gc.collect()
+print(watch() is my_cover.book)
+
+del my_cover
+gc.collect()
+print(watch())
+```
+
+```text
+True
+None
+```
+
+</Example>
+
+The first collection cannot free the book. In the second case, even if Python has already run an automatic collection, we know that the cycle is gone by the time we print.
+
+<Callout type="mistake" title="keeping the result of watch()">
+`saved = watch()` gives you a strong reference if the book is alive. This is useful when you want to work with it. In an experiment like the one above, `saved` itself would keep the book alive.
+</Callout>
+
+Most instances of classes you write support weak references. A plain `list` or `dict` does not. Passing one to `weakref.ref` raises `TypeError`.
+
+## A cache with weak values
+
+Suppose two windows show the same photograph. You want both windows to use the same image in memory. Once the last window closes, you are happy to load the image again the next time.
+
+A `weakref.WeakValueDictionary` keeps its keys in the usual way and holds its **values** through weak references. When a value is freed, its entry disappears.
+
+<Example title="An image shared by two windows">
+
+```python
+from weakref import WeakValueDictionary
+
+
+class Image:
+    def __init__(self, name):
+        self.name = name
+
+
+images = WeakValueDictionary()
+left = Image("lake.jpg")
+images[left.name] = left
+right = images["lake.jpg"]
+
+del left
+print(right.name, len(images))
+del right
+print(len(images))
+```
+
+```text
+lake.jpg 1
+0
+```
+
+</Example>
+
+<Callout type="mistake" title="putting a new object straight into a weak cache">
+If you write `images["lake.jpg"] = Image("lake.jpg")`, the new image may disappear immediately. Keep it in a variable and return it to the window that needs it.
+</Callout>
+
+If you want to keep the last 20 images ready even after all the windows close, use a bounded cache such as [lru_cache](/learn/functional/functools-and-operator/#storing-results).
+
+## Observers
+
+An **observer** is an object that wants to hear about a change. For example, a score display needs an update each time a team scores. If the scoreboard keeps every display in a normal set, even closed displays stay alive.
+
+A `weakref.WeakSet` holds its members weakly. When a display goes away, it leaves the set automatically.
+
+<Example title="Only open displays receive the score">
+
+```python
+from weakref import WeakSet
+
+
+class Display:
+    def show(self, score):
+        print("Score", score)
+
+
+displays = WeakSet()
+
+
+def announce(score):
+    for display in displays:
+        display.show(score)
+
+
+screen = Display()
+displays.add(screen)
+announce(120)
+
+del screen
+announce(125)
+print(len(displays))
+```
+
+```text
+Score 120
+0
+```
+
+</Example>
+
+The local name `display` goes away when `announce` returns. After `del screen` there is no strong reference left. If delivery is compulsory, keep a strong reference until the observer has finished its work.
+
+## Finding a memory leak
+
+A **memory leak** occurs when a program keeps using memory for objects it no longer needs. A common cause is a global collection that grows with every request.
+
+A shop keeps a dictionary of invoices while it prepares them for printing. After printing, the local name goes away. Does the invoice go away too?
+
+<Example title="The invoice that stays after printing">
+
+```python
+import gc
+import weakref
+
+
+class Invoice:
+    pass
+
+
+pending = {}
+
+
+def print_invoice(number):
+    invoice = Invoice()
+    pending[number] = invoice
+    print("Printed", number)
+    return weakref.ref(invoice)
+
+
+watch = print_invoice(42)
+gc.collect()
+print(watch() is None)
+print(list(pending))
+
+del pending[42]
+print(watch() is None)
+```
+
+```text
+Printed 42
+False
+[42]
+True
+```
+
+</Example>
+
+The invoice is still reachable through `pending[42]`. The collector cannot know that the printing is over. In the real function, remove the entry as soon as printing succeeds. If the dictionary serves no other purpose, leave it out altogether.
+
+When you suspect a leak, try the same steps.
+
+1. Choose one object that should have gone away. Keep a weak reference to it.
+2. Finish the operation and let the local names go out of scope. Run `gc.collect()` once to allow for cycles.
+3. If the object is still alive, check which collections and functions outlive the operation. Remove the unwanted reference and repeat the check.
+
+Running `gc.collect()` after every request costs time and leaves a growing global dictionary just as large as before.
+
+## A reference inside a function
+
+A [closure](/learn/decorators-context-managers/closures/) can keep a large object alive even when it needs only one small part of it.
+
+<Example title="A label that keeps the whole report">
+
+```python
+import weakref
+
+
+class Report:
+    title = "March sales"
+
+
+def make_label(report):
+    def label():
+        return report.title.upper()
+
+    return label
+
+
+report = Report()
+report.rows = list(range(10_000))
+watch = weakref.ref(report)
+label = make_label(report)
+del report
+print(label())
+print(watch() is None)
+```
+
+```text
+MARCH SALES
+False
+```
+
+</Example>
+
+Suppose the label should show the title as it was when the report was created. Save just that string.
+
+<Example title="A label that keeps only the title">
+
+```python
+import weakref
+
+
+class Report:
+    title = "March sales"
+
+
+def make_label(report):
+    title = report.title
+
+    def label():
+        return title.upper()
+
+    return label
+
+
+report = Report()
+report.rows = list(range(10_000))
+watch = weakref.ref(report)
+label = make_label(report)
+del report
+print(label())
+print(watch() is None)
+```
+
+```text
+MARCH SALES
+True
+```
+
+</Example>
+
+The second label will miss a later change to the title. If the label must always show the latest title, keep the report while the label is in use and remove the label when the window closes.
+
+## Cleaning up on time
+
+A class can define `__del__`, a method called when Python is about to destroy an instance. Such a method is called a **finaliser**.
+
+It is tempting to close a file in `__del__`. But an extra reference or a cycle can delay the call. Python may exit without calling it for objects that are still alive. Also, an exception in `__del__` cannot be caught by the code that used the file.
+
+Use a [context manager](/learn/decorators-context-managers/context-managers/) when the time of closing matters.
+
+<Example title="The file closes even though the name remains">
+
+```python
+with open("sales.txt", "w", encoding="utf-8") as file:
+    file.write("March sales")
+    print(file.closed)
+
+print(file.closed)
+```
+
+```text
+False
+True
+```
+
+</Example>
+
+You can still ask the file object whether it is closed. The `with` block has already released the open file, however long the object stays in memory.

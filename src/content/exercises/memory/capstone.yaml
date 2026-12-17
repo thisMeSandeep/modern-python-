@@ -1,0 +1,177 @@
+items:
+  - id: copy-a-timetable
+    title: Two copies of a timetable
+    type: predict-the-output
+    difficulty: medium
+    prompt: |
+      Draw the three outer lists and the rows they refer to. Which rows will show the new time?
+    code: |
+      from copy import deepcopy
+
+      timetable = [["Pune", "08:00"]]
+      office = timetable.copy()
+      printed = deepcopy(timetable)
+      office[0][1] = "09:30"
+
+      print(office is timetable)
+      print(office[0] is timetable[0])
+      print(printed[0] is timetable[0])
+      print(timetable[0][1], printed[0][1])
+    output: |
+      False
+      True
+      False
+      09:30 08:00
+    explanation: |
+      `copy` makes a new outer list that still refers to the original row. `deepcopy` makes a separate row as well. The office and the original timetable show the new time. The printed copy keeps the old one.
+
+  - id: station-names
+    title: Matching station names
+    type: predict-the-output
+    difficulty: medium
+    prompt: |
+      The station names come from two sources. Predict the three lines. Which comparison would you use to check whether two passengers entered the same name?
+    code: |
+      import sys
+
+      a = "New Delhi"
+      b = " ".join(["New", "Delhi"])
+      print(a == b)
+
+      first = sys.intern(a)
+      second = sys.intern(b)
+      print(first is second)
+      print(sys.intern("new delhi") is first)
+    output: |
+      True
+      True
+      False
+    explanation: |
+      Use `==` to compare the text. Interning the two equal strings gives one shared object while `first` is alive. The last string has different capitalisation. Interning leaves that difference in place.
+
+  - id: count-the-rows
+    title: Follow one row through a report
+    type: predict-the-output
+    difficulty: medium
+    prompt: |
+      Trace the change in the reference count of `row`. Count the references from each list, including the copy. What does `pop` do to the count when you keep its result?
+    code: |
+      import sys
+
+      row = ["Mysuru", 12]
+      start = sys.getrefcount(row)
+      report = [row, row]
+      backup = report.copy()
+      print(sys.getrefcount(row) - start)
+
+      last = report.pop()
+      print(sys.getrefcount(row) - start)
+      del report
+      print(sys.getrefcount(row) - start)
+      backup.clear()
+      print(sys.getrefcount(row) - start)
+      del last
+      print(sys.getrefcount(row) - start)
+    output: |
+      4
+      4
+      3
+      1
+      0
+    explanation: |
+      The two lists add two references each. `pop` removes one position, but `last` takes over its reference. Deleting `report` removes the one position left in it. Clearing `backup` removes two more. Finally `del last` brings the count back to its starting value.
+
+  - id: page-cache
+    title: A cache for open pages
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Two readers can open the same page of a book. Loading the page takes time, and each open page takes memory.
+
+      Write `PageCache(load)`. The function `load(number)` returns a new page object that supports weak references.
+
+      - `get(number)` must return the existing page if a reader still holds it.
+      - Otherwise, call `load(number)` once, store the page and return it.
+      - Once all readers let go, the cache must allow the page to be freed. The next request loads a fresh page.
+
+      Each cache belongs to one book. A page can be empty and count as false in an `if` condition.
+    starter: |
+      class PageCache:
+          def __init__(self, load):
+              self.load = load
+              self.pages = {}
+
+          def get(self, number):
+              return self.load(number)
+    solution: |
+      from weakref import WeakValueDictionary
+
+
+      class PageCache:
+          def __init__(self, load):
+              self.load = load
+              self.pages = WeakValueDictionary()
+
+          def get(self, number):
+              page = self.pages.get(number)
+              if page is None:
+                  page = self.load(number)
+                  self.pages[number] = page
+              return page
+    hints:
+      - Store the integer keys normally and the page objects weakly.
+      - Keep a strong reference to the page in a local variable until you return it.
+      - Test for `None` so that an empty page also stays in use.
+    explanation: |
+      The local name `page` keeps the object alive between loading it and returning it. After that the readers keep it alive. The weak dictionary drops the entry when the page goes away. As a result, a book with thousands of pages needs entries only for the pages still in use.
+    tests:
+      - name: loads each open page once
+        code: |
+          calls = []
+          class Page:
+              pass
+          def load(number):
+              calls.append(number)
+              return Page()
+          cache = PageCache(load)
+          a = cache.get(3)
+          b = cache.get(4)
+          assert a is cache.get(3) and a is not b, "Share only pages with the same number"
+          assert calls == [3, 4], f"Loaded {calls}"
+      - name: releases the page after the last reader and loads it again
+        code: |
+          import gc, weakref
+          calls = []
+          class Page:
+              pass
+          def load(number):
+              calls.append(number)
+              return Page()
+          cache = PageCache(load)
+          left = cache.get(7)
+          right = cache.get(7)
+          watch = weakref.ref(left)
+          del left
+          gc.collect()
+          assert watch() is right, "The second reader should still have the same page"
+          del right
+          gc.collect()
+          assert watch() is None, "The cache is keeping the page alive"
+          fresh = cache.get(7)
+          assert isinstance(fresh, Page) and calls == [7, 7], "Load the page again"
+      - name: shares an empty page
+        code: |
+          class Page:
+              def __len__(self):
+                  return 0
+          cache = PageCache(lambda number: Page())
+          blank = cache.get(1)
+          assert blank is cache.get(1), "An empty page is still a page"
+      - name: keeps books separate
+        code: |
+          class Page:
+              pass
+          a = PageCache(lambda number: Page())
+          b = PageCache(lambda number: Page())
+          first = a.get(1)
+          assert b.get(1) is not first, "Each book needs its own cache"

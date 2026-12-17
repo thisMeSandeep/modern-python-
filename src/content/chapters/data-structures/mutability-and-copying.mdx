@@ -103,7 +103,7 @@ True
 
 If `a is b` is `True` and the object is mutable, a change through `a` is visible through `b`. This is the practical use of `is` when you search for a bug.
 
-For numbers and strings, do not use `is`. Python sometimes keeps one object for equal values and sometimes not, so the result tells you nothing. [Operators and Expressions](/learn/data-types/operators/#equality-and-identity) gave the rule: `==` for values, and `is` for `None`.
+For numbers and strings, do not use `is`. Python sometimes keeps one object for equal values. [Objects, Reference Counting and Interning](/learn/memory/object-model/#the-small-integer-cache) explains when this happens. Follow the rule from [Operators and Expressions](/learn/data-types/operators/#equality-and-identity). Use `==` for values and `is` for `None`.
 
 ## Shallow copies
 

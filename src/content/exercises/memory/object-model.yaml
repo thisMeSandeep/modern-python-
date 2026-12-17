@@ -1,0 +1,174 @@
+items:
+  - id: function-or-result
+    title: The function and its result
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Which two positions in `items` hold the same object?
+    code: |
+      def greet():
+          return "Welcome"
+
+      items = [greet, greet(), greet]
+      for item in items:
+          print(type(item).__name__)
+      print(items[0] is items[2])
+    output: |
+      function
+      str
+      function
+      True
+    explanation: |
+      `greet` is a function object. `greet()` calls that function and gives a string. Positions 0 and 2 contain references to the same function.
+
+  - id: seats-left
+    title: The last few seats
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `sold_out` receives the capacity and the number of tickets booked as strings of digits. It should return `True` when the two numbers are equal. The code works for a bus with 40 seats but fails for a hall with 1200 seats. Fix it.
+    starter: |
+      def sold_out(capacity, booked):
+          return int(capacity) is int(booked)
+    solution: |
+      def sold_out(capacity, booked):
+          return int(capacity) == int(booked)
+    hints:
+      - CPython reuses objects for small integers. What does `is` check?
+    explanation: |
+      CPython can return the same object for both conversions of `"40"`. Equality works for all capacities. Converting to integers also takes care of any leading zeroes.
+    tests:
+      - { name: a full bus, call: 'sold_out("40", "40")', expected: 'True' }
+      - { name: a full hall, call: 'sold_out("1200", "1200")', expected: 'True' }
+      - { name: leading zeroes, call: 'sold_out("0500", "500")', expected: 'True' }
+      - { name: a seat is free, call: 'sold_out("1200", "1199")', expected: 'False' }
+
+  - id: spare-key
+    title: Two keys for one list
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Follow the references to the original list. Which one does each `del` remove?
+    code: |
+      stops = ["Agra"]
+      routes = {"morning": stops, "evening": stops}
+      del stops
+      del routes["morning"]
+      print(routes)
+    output: |
+      {'evening': ['Agra']}
+    explanation: |
+      Three references lead to the list at first. The name and the morning entry go away. The evening entry keeps the list alive.
+
+  - id: count-positions
+    title: How many positions share the object?
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `positions(items, target)`. Return a list of the indices where `items` contains the very same object as `target`. Leave out equal objects with a different identity.
+
+      If `a = []`, then `positions([a, [], a], a)` returns `[0, 2]`.
+    starter: |
+      def positions(items, target):
+          return []
+    solution: |
+      def positions(items, target):
+          return [i for i, item in enumerate(items) if item is target]
+    hints:
+      - Use `enumerate` to get each index and its item together.
+      - You need the references inside this one list. A reference count would include references elsewhere too.
+    explanation: |
+      Here identity is exactly what matters. Changing the target list would also change what you see at each of these positions.
+    tests:
+      - name: skips an equal list
+        code: |
+          a = []
+          assert positions([a, [], a], a) == [0, 2], "Only the first and last positions hold a"
+      - { name: only an equal object, call: 'positions([{}], {})', expected: '[]' }
+      - { name: empty input, call: 'positions([], None)', expected: '[]' }
+      - { name: several matches, call: 'positions([None, 0, None], None)', expected: '[0, 2]' }
+
+  - id: a-second-name
+    title: A second name for the queue
+    type: predict-the-output
+    difficulty: medium
+    prompt: |
+      Predict the change in the count at each step. Keep the two lists separate in your mind.
+    code: |
+      import sys
+
+      batch = [10, 20]
+      start = sys.getrefcount(batch)
+      queue = [batch]
+      other = queue
+      print(sys.getrefcount(batch) - start)
+      other.append(batch)
+      del queue
+      print(sys.getrefcount(batch) - start)
+      other.clear()
+      print(sys.getrefcount(batch) - start)
+    output: |
+      1
+      2
+      0
+    explanation: |
+      `other = queue` adds a reference to the queue. The queue still has just one position for `batch`. Appending adds another position. Deleting `queue` leaves both positions in place because `other` still refers to that list. Clearing it removes both references.
+
+  - id: size-of-a-list
+    title: A list of photographs
+    type: concept
+    difficulty: medium
+    prompt: |
+      A list holds 100 photographs as `bytes` objects. You replace each photograph with a much smaller thumbnail. Why can `sys.getsizeof(photos)` stay the same? Would adding up the sizes of all the photographs always give the memory you saved?
+    explanation: |
+      The list still has space for the same 100 references. The bytes of each photograph belong to a separate object.
+
+      Several positions may share one photograph, so a sum can count the same bytes several times. An original photograph may also have another reference outside the list. Replacing a list item then frees none of that photograph's memory.
+
+  - id: unique-size
+    title: Count each attachment once
+    type: real-world
+    difficulty: hard
+    prompt: |
+      A list holds email attachments as `bytearray` objects. The same attachment can appear in several positions.
+
+      Write `attachment_size(files)`. Add the sizes from `sys.getsizeof` of the distinct attachment objects. Count separate objects with equal contents separately. Leave out the size of the list itself.
+    starter: |
+      import sys
+
+
+      def attachment_size(files):
+          return 0
+    solution: |
+      import sys
+
+
+      def attachment_size(files):
+          seen = set()
+          total = 0
+          for file in files:
+              key = id(file)
+              if key not in seen:
+                  seen.add(key)
+                  total += sys.getsizeof(file)
+          return total
+    hints:
+      - A `bytearray` cannot go into a set. Which integer identifies it while it is alive?
+      - Add to the total only the first time you see an identity.
+    explanation: |
+      The input list keeps every attachment alive throughout the loop, so their identities stay valid. The set holds one integer for each object. The result measures the attachment objects themselves, including their overhead.
+    tests:
+      - { name: no files, call: 'attachment_size([])', expected: '0' }
+      - name: one file in three positions
+        code: |
+          import sys
+          a = bytearray(b"abc")
+          assert attachment_size([a, a, a]) == sys.getsizeof(a), "Count a only once"
+      - name: equal files with different identities
+        code: |
+          import sys
+          a = bytearray(b"abc")
+          b = bytearray(b"abc")
+          files = [a, b, a]
+          assert attachment_size(files) == sys.getsizeof(a) + sys.getsizeof(b), "Count both a and b"
+          assert len(files) == 3 and files[2] is a, "Keep the input list as it was"
