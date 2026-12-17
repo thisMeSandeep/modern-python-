@@ -1,0 +1,270 @@
+---
+title: Closures
+summary: Create functions that remember values, build function factories, and avoid the famous bug with functions in a loop.
+runtime: browser
+outcomes:
+  - Explain what a closure remembers.
+  - Write a function factory.
+  - Correct the late binding bug in a loop.
+  - Choose between a closure and a class.
+prerequisites:
+  - functions/scope
+  - functions/first-class-functions
+concepts:
+  - { id: a-function-that-remembers, title: Captured variables }
+  - { id: function-factories, title: Function factories }
+  - { id: changing-a-remembered-value, title: nonlocal }
+  - { id: the-name-is-remembered-not-the-value, title: Late binding }
+  - { id: functions-in-a-loop, title: The loop bug }
+  - { id: looking-inside, title: __closure__ }
+  - { id: closure-or-class, title: Closures and classes }
+---
+
+Normally, the local names of a function disappear when it ends. There is one exception: an inner function that still needs them. It keeps them alive. This idea is the basis of decorators, the topic of the next chapter.
+
+## A function that remembers
+
+<Example title="The greeting stays">
+
+```python
+def make_greeter(greeting):
+    def greet(name):
+        return f"{greeting}, {name}!"
+
+    return greet
+
+
+hello = make_greeter("Hello")
+namaste = make_greeter("Namaste")
+print(hello("Asha"))
+print(namaste("Ravi"))
+```
+
+```text
+Hello, Asha!
+Namaste, Ravi!
+```
+
+</Example>
+
+`make_greeter` has finished long before `hello("Asha")` is called. But `greet` uses the name `greeting` from the function around it, so Python keeps this name for it. A function together with the outer names that it uses is a **closure**.
+
+Each call of `make_greeter` creates new local names. So `hello` and `namaste` do not disturb each other.
+
+## Function factories
+
+A function that creates functions is called a **factory**. It is useful when a function has some arguments that stay the same, and others that change.
+
+<Example title="Checks with a good name">
+
+```python
+def between(low, high):
+    def check(value):
+        return low <= value <= high
+
+    return check
+
+
+is_valid_age = between(0, 150)
+is_valid_mark = between(0, 100)
+
+print(is_valid_age(120), is_valid_mark(120))
+print(list(filter(is_valid_mark, [50, 101, 99, -1])))
+```
+
+```text
+True False
+[50, 99]
+```
+
+</Example>
+
+`filter` expects a function with one argument. The closure brings its limits with it. For simply filling in some arguments, [`functools.partial`](/learn/functional/functools-and-operator/) is a ready alternative.
+
+## Changing a remembered value
+
+Reading an outer name works at once. To **assign** to it, you need `nonlocal`, as the chapter about [scope](/learn/functions/scope/#the-nonlocal-statement) explained.
+
+<Example title="An average without a list">
+
+```python
+def make_average():
+    total = 0
+    count = 0
+
+    def add(value):
+        nonlocal total, count
+        total += value
+        count += 1
+        return total / count
+
+    return add
+
+
+average = make_average()
+print(average(10), average(20), average(60))
+```
+
+```text
+10.0 15.0 30.0
+```
+
+</Example>
+
+`total` and `count` cannot be reached from outside. Only `add` can change them.
+
+## The name is remembered, not the value
+
+A closure does not store a copy of the value. It stores the connection to the **name**. The value is read when the function runs.
+
+<Example title="The latest value is used">
+
+```python
+def example():
+    price = 10
+
+    def show():
+        return price
+
+    price = 99
+    return show
+
+
+print(example()())
+```
+
+```text
+99
+```
+
+</Example>
+
+This is called **late binding**. Usually you do not notice it, because the outer name does not change any more.
+
+## Functions in a loop
+
+In a loop, the name does change, and all the functions share it.
+
+<Example title="Three functions, one name">
+
+```python
+def make_buttons():
+    buttons = []
+    for number in range(3):
+        buttons.append(lambda: f"page {number}")
+    return buttons
+
+
+print([button() for button in make_buttons()])
+```
+
+```text
+['page 2', 'page 2', 'page 2']
+```
+
+</Example>
+
+When the buttons are used, the loop is over, and `number` is `2`. There are two good corrections.
+
+<Example title="A default value, or a factory">
+
+```python
+def with_default():
+    return [lambda number=number: f"page {number}" for number in range(3)]
+
+
+def make_button(number):
+    return lambda: f"page {number}"
+
+
+def with_factory():
+    return [make_button(number) for number in range(3)]
+
+
+print([button() for button in with_default()])
+print([button() for button in with_factory()])
+```
+
+```text
+['page 0', 'page 1', 'page 2']
+['page 0', 'page 1', 'page 2']
+```
+
+</Example>
+
+- The **default value** is calculated when the function is created. It is short, but the caller could replace it by accident with an argument.
+- The **factory** gives each function its own scope. It is a little longer, and says clearly what happens.
+
+The problem is not special to `lambda`. A `def` in a loop behaves in the same way. It also does not appear if you use the function inside the same round of the loop.
+
+## Looking inside
+
+<Example title="What does the closure remember?">
+
+```python
+def make_greeter(greeting):
+    def greet(name):
+        return f"{greeting}, {name}!"
+
+    return greet
+
+
+hello = make_greeter("Hello")
+print(hello.__code__.co_freevars)
+print(hello.__closure__[0].cell_contents)
+print(make_greeter.__closure__)
+```
+
+```text
+('greeting',)
+Hello
+None
+```
+
+</Example>
+
+Python keeps only the names that the inner function really uses. A normal function has no `__closure__`. You do not need this in programs, but it proves that nothing mysterious happens.
+
+Because the values stay alive, a closure can hold a large object in memory for as long as the function exists.
+
+## Closure or class
+
+Both can keep a state. This counter exists in two forms:
+
+<Example title="The same counter twice">
+
+```python
+def make_counter():
+    count = 0
+
+    def add():
+        nonlocal count
+        count += 1
+        return count
+
+    return add
+
+
+class Counter:
+    def __init__(self):
+        self.count = 0
+
+    def add(self):
+        self.count += 1
+        return self.count
+
+
+closure = make_counter()
+counter = Counter()
+print(closure(), closure())
+print(counter.add(), counter.add(), counter.count)
+```
+
+```text
+1 2
+1 2 2
+```
+
+</Example>
+
+Use a closure when there is **one** action and little data, for example for a callback or a decorator. Use a class when you need several methods, when you want to see or change the values from outside, or when the object should have a useful repr.

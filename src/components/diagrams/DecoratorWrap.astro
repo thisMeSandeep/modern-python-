@@ -1,0 +1,48 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={184}
+  label="The caller uses the name greet, which now means the wrapper. The wrapper does something before, calls the original function, and does something after."
+  caption="After the decoration, the name greet means the wrapper. The original function is inside."
+>
+  <defs>
+    <marker
+      id="decorator-wrap-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-code" x="12" y="80">
+    greet("Asha")
+  </text>
+  <path class="d-line" d="M122 75h52" marker-end="url(#decorator-wrap-arrow)"></path>
+  <path class="d-line" d="M174 109h-52" marker-end="url(#decorator-wrap-arrow)"></path>
+  <text class="d-code" x="114" y="114" text-anchor="end">
+    result
+  </text>
+
+  <rect class="d-box d-good" x="180" y="6" width="290" height="172" rx="8"></rect>
+  <text class="d-title" x="196" y="28">
+    wrapper
+  </text>
+  <text class="d-note" x="325" y="56" text-anchor="middle">
+    before: for example, start the clock
+  </text>
+  <rect class="d-box" x="225" y="72" width="200" height="42" rx="6"></rect>
+  <text class="d-code" x="325" y="98" text-anchor="middle">
+    original greet
+  </text>
+  <text class="d-note" x="325" y="142" text-anchor="middle">
+    after: for example, show the time
+  </text>
+</Diagram>

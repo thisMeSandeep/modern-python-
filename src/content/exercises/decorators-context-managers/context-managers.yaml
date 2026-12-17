@@ -1,0 +1,312 @@
+items:
+  - id: order-of-with
+    title: The order of the lines
+    type: predict-the-output
+    difficulty: easy
+    prompt: When does the part after `yield` run?
+    code: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def box(name):
+          print("open", name)
+          try:
+              yield len(name)
+          finally:
+              print("close", name)
+
+
+      def work():
+          with box("tea") as size:
+              return size * 10
+
+
+      print(work())
+    output: |
+      open tea
+      close tea
+      30
+    explanation: |
+      `return` leaves the block, so the end part runs before the function really returns. The value after `yield` is available as `size`.
+
+  - id: indent-manager
+    title: A temporary change
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write a context manager `changed(data, key, value)` with `contextmanager`. Inside the block, `data[key]` has the new value. Afterwards, the old value is back, also after an error. If the key did not exist before, it is removed.
+    starter: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def changed(data, key, value):
+          data[key] = value
+          yield
+    solution: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def changed(data, key, value):
+          existed = key in data
+          old = data.get(key)
+          data[key] = value
+          try:
+              yield
+          finally:
+              if existed:
+                  data[key] = old
+              else:
+                  del data[key]
+    hints:
+      - Remember before the change whether the key existed.
+      - The restoring belongs in `finally`.
+    explanation: |
+      `data.get(key)` alone is not enough, because the old value could be `None`. Test tools have the same function ready. In pytest it is called `monkeypatch.setitem`.
+    tests:
+      - name: restores the old value
+        code: |
+          data = {"a": 1}
+          with changed(data, "a", 2):
+              assert data == {"a": 2}
+          assert data == {"a": 1}, data
+      - name: removes a new key
+        code: |
+          data = {}
+          with changed(data, "a", 2):
+              assert data == {"a": 2}
+          assert data == {}, data
+      - name: works after an error
+        code: |
+          data = {"a": None}
+          try:
+              with changed(data, "a", 2):
+                  raise ValueError("a problem")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("The error was swallowed")
+          assert data == {"a": None}, data
+
+  - id: never-unlocked
+    title: Locked for ever
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      After an error in the block, the door stays locked. Correct `locked`. The error itself must still reach the caller.
+    starter: |
+      from contextlib import contextmanager
+
+
+      class Door:
+          def __init__(self):
+              self.is_locked = False
+
+
+      @contextmanager
+      def locked(door):
+          door.is_locked = True
+          yield door
+          door.is_locked = False
+    solution: |
+      from contextlib import contextmanager
+
+
+      class Door:
+          def __init__(self):
+              self.is_locked = False
+
+
+      @contextmanager
+      def locked(door):
+          door.is_locked = True
+          try:
+              yield door
+          finally:
+              door.is_locked = False
+    hints:
+      - Where does the exception of the block appear in the generator?
+    explanation: |
+      The exception is raised at the line with `yield`. Without `try`, the function ends there. `finally` runs the last line in every case, and lets the exception continue.
+    tests:
+      - name: unlocks after an error
+        code: |
+          door = Door()
+          try:
+              with locked(door):
+                  assert door.is_locked
+                  raise ValueError("a problem")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("The error was swallowed")
+          assert not door.is_locked, "The door is still locked"
+      - name: unlocks normally
+        code: |
+          door = Door()
+          with locked(door) as same:
+              assert same is door
+          assert not door.is_locked
+
+  - id: transaction
+    title: All or nothing
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write a class `Transaction(accounts)`, used as `with Transaction(accounts):`. If the block ends without an error, the changes of the dictionary `accounts` stay. After an exception, the dictionary has its old content again, and the exception continues to the caller. `accounts` must stay the **same** object.
+    starter: |
+      class Transaction:
+          def __init__(self, accounts):
+              self.accounts = accounts
+
+          def __enter__(self):
+              return self.accounts
+
+          def __exit__(self, exc_type, exc, traceback):
+              return False
+    solution: |
+      class Transaction:
+          def __init__(self, accounts):
+              self.accounts = accounts
+
+          def __enter__(self):
+              self.backup = dict(self.accounts)
+              return self.accounts
+
+          def __exit__(self, exc_type, exc, traceback):
+              if exc_type is not None:
+                  self.accounts.clear()
+                  self.accounts.update(self.backup)
+              return False
+    hints:
+      - Make a copy in `__enter__`.
+      - '`exc_type` is `None` if there was no error.'
+      - '`clear` and `update` change the same object.'
+    explanation: |
+      `self.accounts = self.backup` would only change the attribute, and the caller would still see the wrong dictionary. The shallow copy is enough, because the values are numbers. Databases offer the same: the module `sqlite3` uses its connection as a context manager for a transaction.
+    tests:
+      - name: undoes the changes after an error
+        code: |
+          accounts = {"asha": 100, "ravi": 0}
+          try:
+              with Transaction(accounts):
+                  accounts["asha"] -= 50
+                  accounts["john"] += 50
+          except KeyError:
+              pass
+          else:
+              raise AssertionError("The error was swallowed")
+          assert accounts == {"asha": 100, "ravi": 0}, accounts
+      - name: keeps the changes after a success
+        code: |
+          accounts = {"asha": 100, "ravi": 0}
+          with Transaction(accounts) as data:
+              data["asha"] -= 50
+              data["ravi"] += 50
+          assert accounts == {"asha": 50, "ravi": 50}, accounts
+
+  - id: suppress-position
+    title: What is skipped?
+    type: predict-the-output
+    difficulty: medium
+    prompt: '`suppress` ignores the error. But where does the program continue?'
+    code: |
+      from contextlib import suppress
+
+      for text in ["1", "x", "3"]:
+          with suppress(ValueError):
+              number = int(text)
+              print("number", number)
+          print("next")
+    output: |
+      number 1
+      next
+      next
+      number 3
+      next
+    explanation: |
+      For `"x"`, the rest of the block is skipped, and the program continues **after** the block. So keep the block as short as possible. Otherwise, more is skipped than you expect.
+
+  - id: use-with
+    title: Clean up in every case
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Both functions have the same steps at the beginning and at the end, and they forget the end after an error. Write one context manager `recording(log, name)`, and use it in both. It adds `"start name"` and `"stop name"` to the list `log`.
+    starter: |
+      def load(log, text):
+          log.append("start load")
+          number = int(text)
+          log.append("stop load")
+          return number
+
+
+      def divide(log, a, b):
+          log.append("start divide")
+          result = a / b
+          log.append("stop divide")
+          return result
+    solution: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def recording(log, name):
+          log.append(f"start {name}")
+          try:
+              yield
+          finally:
+              log.append(f"stop {name}")
+
+
+      def load(log, text):
+          with recording(log, "load"):
+              return int(text)
+
+
+      def divide(log, a, b):
+          with recording(log, "divide"):
+              return a / b
+    hints:
+      - '`return` inside a `with` block is fine.'
+    explanation: |
+      The functions now contain only their real work. The end is always recorded, also for `load(log, "x")`.
+    tests:
+      - name: records both steps
+        code: |
+          log = []
+          assert load(log, "5") == 5
+          assert divide(log, 6, 3) == 2.0
+          assert log == ["start load", "stop load", "start divide", "stop divide"], log
+      - name: records the end after an error
+        code: |
+          log = []
+          for action in [lambda: load(log, "x"), lambda: divide(log, 1, 0)]:
+              try:
+                  action()
+              except (ValueError, ZeroDivisionError):
+                  pass
+              else:
+                  raise AssertionError("The error was swallowed")
+          assert log == ["start load", "stop load", "start divide", "stop divide"], log
+
+  - id: exit-true
+    title: return True
+    type: concept
+    difficulty: medium
+    prompt: |
+      A colleague writes this method, "so that the program never stops":
+
+      ```python
+      def __exit__(self, exc_type, exc, traceback):
+          self.close()
+          return True
+      ```
+
+      What happens now? What would you recommend?
+    explanation: |
+      `True` means "the exception is dealt with". So **every** exception in the block disappears: a misspelled name, a missing file, even `KeyboardInterrupt`, with which the user wants to stop the program. The rest of the block is skipped, and the program continues with incomplete data.
+
+      Remove the last line. `__exit__` then returns `None`, the connection is closed, and the exception continues. If one error should really be ignored, let the caller decide, with `suppress(ThatError)` or `try` and `except`.

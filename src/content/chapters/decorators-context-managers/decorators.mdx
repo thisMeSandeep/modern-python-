@@ -1,0 +1,424 @@
+---
+title: Decorators
+summary: Add behaviour such as timing, caching or checks to a function without changing its code, and understand what the @ sign does.
+runtime: browser
+outcomes:
+  - Explain what the @ sign means.
+  - Write a decorator that works for any function.
+  - Write a decorator with arguments.
+  - Read several decorators in the right order.
+prerequisites:
+  - decorators-context-managers/closures
+concepts:
+  - { id: the-idea, title: A function that wraps a function }
+  - { id: the-sign, title: The meaning of @ }
+  - { id: any-arguments-and-the-result, title: 'args, kwargs and the return value' }
+  - { id: keeping-the-name, title: functools.wraps }
+  - { id: decorators-with-arguments, title: Decorators with arguments }
+  - { id: several-decorators, title: Stacking order }
+  - { id: practical-decorators, title: 'Retry, cache and access checks' }
+  - { id: methods-and-classes, title: Methods and class-based decorators }
+  - { id: ready-decorators, title: Built-in decorators }
+  - { id: when-not-to-use-one, title: When not to use a decorator }
+---
+
+import DecoratorWrap from '~/components/diagrams/DecoratorWrap.astro';
+
+You want to know how long twenty functions take. You could write the same four lines into each of them. Or you write the timing once, and put `@timer` above each function. This is the purpose of **decorators**: they add something to a function without changing its body.
+
+## The idea
+
+A decorator is a function that takes a function and returns another one, usually a [closure](/learn/decorators-context-managers/closures/) around the original.
+
+<Example title="Wrapping by hand">
+
+```python
+def announce(function):
+    def wrapper():
+        print("before")
+        function()
+        print("after")
+
+    return wrapper
+
+
+def greet():
+    print("Hello")
+
+
+greet = announce(greet)
+greet()
+```
+
+```text
+before
+Hello
+after
+```
+
+</Example>
+
+The line `greet = announce(greet)` is the important one. The name `greet` now means the wrapper, and the wrapper remembers the original function.
+
+<DecoratorWrap />
+
+## The sign
+
+The `@` is only a shorter way to write that line:
+
+<Example title="The same with the @ sign">
+
+```python
+def announce(function):
+    def wrapper():
+        print("before")
+        function()
+        print("after")
+
+    return wrapper
+
+
+@announce
+def greet():
+    print("Hello")
+
+
+greet()
+```
+
+```text
+before
+Hello
+after
+```
+
+</Example>
+
+`@announce` above `def greet()` means `greet = announce(greet)`, directly after the definition. So the decorator itself runs **once**, when the function is defined. The wrapper runs at each call.
+
+## Any arguments, and the result
+
+The wrapper above works only for functions without arguments, and it loses the result. A general wrapper accepts everything, passes it on, and returns the result:
+
+<Example title="A decorator for any function">
+
+```python
+def announce(function):
+    def wrapper(*args, **kwargs):
+        print("calling", function.__name__, args, kwargs)
+        result = function(*args, **kwargs)
+        print("result", result)
+        return result
+
+    return wrapper
+
+
+@announce
+def add(a, b=0):
+    return a + b
+
+
+total = add(2, b=3)
+print(total * 10)
+```
+
+```text
+calling add (2,) {'b': 3}
+result 5
+50
+```
+
+</Example>
+
+<Callout type="mistake" title="forgetting the result">
+Without `return result`, every decorated function gives `None`. If a function suddenly returns `None` after you have added a decorator, look here first.
+</Callout>
+
+## Keeping the name
+
+The wrapper hides the original, together with its name and its docstring. `functools.wraps` copies them to the wrapper.
+
+<Example title="Without and with wraps">
+
+```python
+from functools import wraps
+
+
+def simple(function):
+    def wrapper(*args, **kwargs):
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+def better(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+@simple
+def first():
+    """The first function."""
+
+
+@better
+def second():
+    """The second function."""
+
+
+print(first.__name__, first.__doc__)
+print(second.__name__, second.__doc__)
+```
+
+```text
+wrapper None
+second The second function.
+```
+
+</Example>
+
+Without `wraps`, tracebacks, `help` and many tools show `wrapper` for every function. So always use it. This is the form that you can copy:
+
+```python
+from functools import wraps
+
+
+def my_decorator(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        # before
+        result = function(*args, **kwargs)
+        # after
+        return result
+
+    return wrapper
+```
+
+## Decorators with arguments
+
+`@retry(3)` has an argument. Python first calls `retry(3)`, and uses the **result** as the decorator. So you need one more function around everything:
+
+<Example title="Three levels">
+
+```python
+from functools import wraps
+
+
+def repeat(times):
+    def decorator(function):
+        @wraps(function)
+        def wrapper(*args, **kwargs):
+            return [function(*args, **kwargs) for _ in range(times)]
+
+        return wrapper
+
+    return decorator
+
+
+@repeat(3)
+def greet(name):
+    return f"Hello {name}"
+
+
+print(greet("Asha"))
+```
+
+```text
+['Hello Asha', 'Hello Asha', 'Hello Asha']
+```
+
+</Example>
+
+1. `repeat(times)` takes the **settings**, and returns the decorator.
+2. `decorator(function)` takes the **function**, and returns the wrapper.
+3. `wrapper(*args, **kwargs)` takes the **arguments** of each call.
+
+For such a decorator, the brackets are required, even without arguments: `@repeat()`. If you write `@repeat`, the function is taken for `times`, and the error message is confusing.
+
+## Several decorators
+
+The decorator that is **closest** to the function is applied first. At a call, the **top** one starts.
+
+<Example title="The order matters">
+
+```python
+from functools import wraps
+
+
+def tag(name):
+    def decorator(function):
+        @wraps(function)
+        def wrapper():
+            return f"<{name}>{function()}</{name}>"
+
+        return wrapper
+
+    return decorator
+
+
+@tag("b")
+@tag("i")
+def text():
+    return "Hi"
+
+
+print(text())
+```
+
+```text
+<b><i>Hi</i></b>
+```
+
+</Example>
+
+This is `text = tag("b")(tag("i")(text))`. Think about the order in real cases. If a cache is above an access check, a second user could get a stored answer without any check.
+
+## Practical decorators
+
+**Measuring the time:**
+
+<Example title="A timer">
+
+```python
+import time
+from functools import wraps
+
+
+def timer(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        try:
+            return function(*args, **kwargs)
+        finally:
+            seconds = time.perf_counter() - start
+            print(function.__name__, "took less than 5 s:", seconds < 5)
+
+    return wrapper
+
+
+@timer
+def work():
+    return sum(range(1000))
+
+
+print(work())
+```
+
+```text
+work took less than 5 s: True
+499500
+```
+
+</Example>
+
+With `try` and `finally`, the time is also shown when the function raises an error. In your own version, print the value, such as `{seconds:.3f}`. The example only compares it, so that the output is always the same.
+
+**Checking a permission:**
+
+<Example title="Only for administrators">
+
+```python
+from functools import wraps
+
+
+def admin_only(function):
+    @wraps(function)
+    def wrapper(user, *args, **kwargs):
+        if not user.get("is_admin"):
+            raise PermissionError(f"{user['name']} may not use {function.__name__}")
+        return function(user, *args, **kwargs)
+
+    return wrapper
+
+
+@admin_only
+def delete_order(user, number):
+    return f"Order {number} deleted"
+
+
+print(delete_order({"name": "Asha", "is_admin": True}, 7))
+try:
+    delete_order({"name": "Ravi"}, 7)
+except PermissionError as error:
+    print(error)
+```
+
+```text
+Order 7 deleted
+Ravi may not use delete_order
+```
+
+</Example>
+
+The rule stands visibly above the function, and nobody can forget the `if` in the body.
+
+**Other common uses:** trying again after a network error, storing results, writing a log entry, and registering functions, such as `@app.get("/orders")` in a web framework. In the last case, the decorator often returns the original function and only adds it to a list.
+
+## Methods and classes
+
+A decorator with `*args` also works for methods, because `self` is simply the first argument.
+
+A decorator can be a **class** with `__call__`. This is useful if it has a state that you want to read:
+
+<Example title="Counting the calls">
+
+```python
+from functools import update_wrapper
+
+
+class CountCalls:
+    def __init__(self, function):
+        update_wrapper(self, function)
+        self.function = function
+        self.calls = 0
+
+    def __call__(self, *args, **kwargs):
+        self.calls += 1
+        return self.function(*args, **kwargs)
+
+
+@CountCalls
+def add(a, b):
+    return a + b
+
+
+add(1, 2)
+add(3, 4)
+print(add.calls, add.__name__)
+```
+
+```text
+2 add
+```
+
+</Example>
+
+This simple version works for functions, but not for methods, because `self` is not passed on. A function as a decorator is usually the better choice. It can store a value too: `wrapper.calls = 0`.
+
+A decorator can also stand above a class. `@dataclass` is the best-known example.
+
+## Ready decorators
+
+<Compare label="Decorators that come with Python">
+
+| Decorator                       | Effect                                                     |
+| ------------------------------- | ---------------------------------------------------------- |
+| `@property`                     | [Calculated attribute](/learn/oop/properties/)             |
+| `@classmethod`, `@staticmethod` | [Other kinds of methods](/learn/oop/attributes-and-methods/) |
+| `@dataclass`                    | [Writes methods of a class](/learn/oop/dataclasses/)       |
+| `@functools.cache`              | [Stores results](/learn/functional/functools-and-operator/) |
+| `@contextlib.contextmanager`    | [Creates a context manager](/learn/decorators-context-managers/context-managers/) |
+
+</Compare>
+
+## When not to use one
+
+- **The addition is needed for one function only.** Write it in the body.
+- **It changes the meaning of the function.** The reader of `add(2, 3)` does not expect a list of three results. Our `repeat` was good for learning, but not for a program.
+- **There are four or five of them above one function.** Nobody can say any more in which order things happen.
+
+A decorator is good when many functions need the same addition, and the function can be understood without it.

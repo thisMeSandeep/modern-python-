@@ -1,0 +1,351 @@
+---
+title: Context Managers
+summary: Understand the with statement, and write your own blocks that clean up in every case, for files, timers, settings and transactions.
+runtime: browser
+outcomes:
+  - Explain what a with statement does.
+  - Write a context manager with contextmanager.
+  - Write one as a class, and know what the result of __exit__ means.
+  - Use the ready tools of contextlib.
+prerequisites:
+  - decorators-context-managers/decorators
+  - oop/special-methods
+  - exceptions/try-except
+concepts:
+  - { id: what-with-does, title: The with statement }
+  - { id: the-short-way-with-yield, title: contextmanager }
+  - { id: always-use-try-and-finally, title: Cleaning up after yield }
+  - { id: as-a-class, title: __enter__ and __exit__ }
+  - { id: reacting-to-an-exception, title: The result of __exit__ }
+  - { id: several-at-once, title: Multiple managers }
+  - { id: ready-tools, title: contextlib }
+  - { id: where-it-is-useful, title: Use cases }
+---
+
+Many tasks have two ends: open and close, lock and unlock, start and stop. The second part is easily forgotten, especially when an error happens in between. The `with` statement guarantees it.
+
+## What with does
+
+You know `with` from [files](/learn/files/reading-writing-files/#why-with-is-important). These two pieces of code do the same:
+
+```python
+with open("notes.txt", encoding="utf-8") as file:
+    text = file.read()
+```
+
+```python
+file = open("notes.txt", encoding="utf-8")
+try:
+    text = file.read()
+finally:
+    file.close()
+```
+
+An object that works with `with` is a **context manager**. It knows what to do at the beginning and at the end of the block. The end part runs in every case: after the last line, after a `return`, and after an exception.
+
+The name after `as` gets the value that the context manager provides. It is optional.
+
+## The short way with yield
+
+The easiest way to write one is a generator with the decorator `contextmanager`. Everything before `yield` is the beginning, and everything after it is the end.
+
+<Example title="A block with a frame">
+
+```python
+from contextlib import contextmanager
+
+
+@contextmanager
+def section(title):
+    print(f"--- {title} ---")
+    try:
+        yield title.lower()
+    finally:
+        print("--- end ---")
+
+
+with section("Orders") as name:
+    print("inside", name)
+```
+
+```text
+--- Orders ---
+inside orders
+--- end ---
+```
+
+</Example>
+
+The function pauses at `yield`, while your block runs. The value after `yield` goes to the name after `as`. There must be exactly one `yield`.
+
+## Always use try and finally
+
+If an exception happens in the block, it appears inside your function at the line with `yield`. Without `try`, the end part is skipped:
+
+<Example title="The end is missing">
+
+```python
+from contextlib import contextmanager
+
+
+@contextmanager
+def careless():
+    print("open")
+    yield
+    print("close")
+
+
+@contextmanager
+def careful():
+    print("open")
+    try:
+        yield
+    finally:
+        print("close")
+
+
+for manager in [careless, careful]:
+    try:
+        with manager():
+            raise ValueError("a problem")
+    except ValueError:
+        print("caught")
+```
+
+```text
+open
+caught
+open
+close
+caught
+```
+
+</Example>
+
+In the first case, `close` is never printed. This is the most common mistake with `contextmanager`. It is easy to overlook, because everything works as long as no error happens.
+
+Here is a realistic use. A setting is changed for a short time, and then restored:
+
+<Example title="A temporary setting">
+
+```python
+from contextlib import contextmanager
+
+settings = {"language": "en", "debug": False}
+
+
+@contextmanager
+def temporary(**changes):
+    old = settings.copy()
+    settings.update(changes)
+    try:
+        yield
+    finally:
+        settings.clear()
+        settings.update(old)
+
+
+with temporary(debug=True, language="hi"):
+    print(settings)
+print(settings)
+```
+
+```text
+{'language': 'hi', 'debug': True}
+{'language': 'en', 'debug': False}
+```
+
+</Example>
+
+## As a class
+
+A context manager can also be a class with two methods. `__enter__` runs at the beginning, and its result goes to the name after `as`. `__exit__` runs at the end.
+
+<Example title="A connection that closes itself">
+
+```python
+class Connection:
+    def __init__(self, name):
+        self.name = name
+        self.is_open = False
+
+    def __enter__(self):
+        self.is_open = True
+        print("connected to", self.name)
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.is_open = False
+        print("disconnected, error:", exc)
+
+    def send(self, text):
+        print("sending", text)
+
+
+with Connection("shop") as connection:
+    connection.send("order 7")
+
+print(connection.is_open)
+```
+
+```text
+connected to shop
+sending order 7
+disconnected, error: None
+False
+```
+
+</Example>
+
+Use the class when the object also has other methods, or when you want to use it without `with`. In all other cases, `contextmanager` is shorter. Do not forget `return self` in `__enter__`. Without it, the name after `as` is `None`.
+
+The name `connection` still exists after the block. `with` does not create a new scope.
+
+## Reacting to an exception
+
+`__exit__` gets three arguments about the exception, or `None` three times. Its **result** decides what happens next:
+
+- `None` or `False`: the exception continues. This is the normal case.
+- `True`: the exception is **swallowed**, and the program continues after the block.
+
+<Example title="Ignoring one kind of error">
+
+```python
+class Ignore:
+    def __init__(self, error_type):
+        self.error_type = error_type
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return exc_type is not None and issubclass(exc_type, self.error_type)
+
+
+with Ignore(ZeroDivisionError):
+    print(1 / 0)
+    print("never printed")
+
+print("the program continues")
+```
+
+```text
+the program continues
+```
+
+</Example>
+
+Look at the second line of the block: it is skipped. `with` does not jump back into the block. Return `True` only for errors that you really want to ignore. `return True` without a check would hide every bug.
+
+With `contextmanager`, you catch the exception with `try` and `except` around the `yield`.
+
+## Several at once
+
+Several managers can stand in one `with`. They are closed in the opposite order.
+
+<Example title="The last one is closed first">
+
+```python
+from contextlib import contextmanager
+
+
+@contextmanager
+def step(name):
+    print("start", name)
+    try:
+        yield
+    finally:
+        print("stop", name)
+
+
+with (
+    step("database"),
+    step("file"),
+):
+    print("working")
+```
+
+```text
+start database
+start file
+working
+stop file
+stop database
+```
+
+</Example>
+
+The order makes sense: the file may need the database until its end. The round brackets are allowed from Python 3.10.
+
+## Ready tools
+
+<Compare label="Useful tools of contextlib">
+
+| Tool                  | Effect                                                              |
+| --------------------- | ------------------------------------------------------------------- |
+| `suppress(Error)`     | Ignores one kind of exception                                       |
+| `redirect_stdout(f)`  | Sends everything from `print` to a file or a text object            |
+| `closing(x)`          | Calls `x.close()` at the end, for objects without their own support |
+| `nullcontext(x)`      | Does nothing, for an optional context manager                       |
+| `ExitStack()`         | Collects a number of managers that is not known in advance          |
+
+</Compare>
+
+<Example title="Catching printed text">
+
+```python
+import io
+from contextlib import redirect_stdout
+
+
+def old_report():
+    print("total: 910")
+
+
+output = io.StringIO()
+with redirect_stdout(output):
+    old_report()
+
+print(repr(output.getvalue()))
+```
+
+```text
+'total: 910\n'
+```
+
+</Example>
+
+<Example title="As many files as needed">
+
+```python
+from contextlib import ExitStack
+
+names = ["a.txt", "b.txt", "c.txt"]
+
+with ExitStack() as stack:
+    files = [stack.enter_context(open(name, "w", encoding="utf-8")) for name in names]
+    for number, file in enumerate(files):
+        file.write(str(number))
+
+print([file.closed for file in files])
+```
+
+```text
+[True, True, True]
+```
+
+</Example>
+
+If opening the third file fails, `ExitStack` still closes the first two.
+
+## Where it is useful
+
+- **Files, connections and locks.** They must be released. [Threading](/learn/concurrency/threading/) uses `with lock:`.
+- **Database transactions.** At the end, the changes are saved. After an error, they are all undone.
+- **Temporary things.** `tempfile.TemporaryDirectory()` deletes its folder at the end.
+- **Measuring time**, or showing the progress of a block.
+- **Tests.** A test changes something, and everything is restored afterwards.
+
+A decorator adds something to a whole function, and a context manager to a few lines. Managers that are made with `contextmanager` can do both: `@section("Orders")` above a function also works.
+
+In asynchronous code, there is also `async with`. [asyncio in Practice](/learn/concurrency/asyncio-in-practice/) covers it.

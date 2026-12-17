@@ -1,0 +1,291 @@
+items:
+  - id: definition-time
+    title: At the definition or at the call?
+    type: predict-the-output
+    difficulty: medium
+    prompt: The decorator runs once. When?
+    code: |
+      def register(function):
+          print("register", function.__name__)
+          return function
+
+
+      @register
+      def pay():
+          print("pay")
+
+
+      print("start")
+      pay()
+      pay()
+    output: |
+      register pay
+      start
+      pay
+      pay
+    explanation: |
+      `register` runs directly after the definition of `pay`, before `start` is printed. It returns the original function, so nothing is added to the calls. Web frameworks collect their pages in this way.
+
+  - id: upper-result
+    title: In capital letters
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write a decorator `shout`. The decorated function returns its text in capital letters, with `!` at the end. It must work with any arguments, and keep the name of the function.
+    starter: |
+      def shout(function):
+          return function
+
+
+      @shout
+      def greet(name, greeting="Hello"):
+          return f"{greeting} {name}"
+    solution: |
+      from functools import wraps
+
+
+      def shout(function):
+          @wraps(function)
+          def wrapper(*args, **kwargs):
+              return function(*args, **kwargs).upper() + "!"
+
+          return wrapper
+
+
+      @shout
+      def greet(name, greeting="Hello"):
+          return f"{greeting} {name}"
+    hints:
+      - The wrapper needs `*args` and `**kwargs`.
+      - '`functools.wraps` keeps the name.'
+    explanation: |
+      The wrapper calls the original function, changes the result and returns it. `greet` itself knows nothing about this.
+    tests:
+      - { name: changes the result, call: 'greet("Asha")', expected: '"HELLO ASHA!"' }
+      - { name: accepts keyword arguments, call: 'greet("Asha", greeting="Hi")', expected: '"HI ASHA!"' }
+      - { name: keeps the name, call: 'greet.__name__', expected: '"greet"' }
+
+  - id: returns-none
+    title: The result has disappeared
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Since the decorator `log` was added, `add(2, 3)` returns `None`, and `help(add)` shows a wrong name. Correct the decorator.
+    starter: |
+      messages = []
+
+
+      def log(function):
+          def wrapper(*args, **kwargs):
+              messages.append(function.__name__)
+              function(*args, **kwargs)
+
+          return wrapper
+
+
+      @log
+      def add(a, b):
+          """Return the sum."""
+          return a + b
+    solution: |
+      from functools import wraps
+
+      messages = []
+
+
+      def log(function):
+          @wraps(function)
+          def wrapper(*args, **kwargs):
+              messages.append(function.__name__)
+              return function(*args, **kwargs)
+
+          return wrapper
+
+
+      @log
+      def add(a, b):
+          """Return the sum."""
+          return a + b
+    hints:
+      - What does the wrapper return?
+      - Which function from `functools` copies the name and the docstring?
+    explanation: |
+      The wrapper is now the function that everybody calls. So it must return the result, and it should look like the original.
+    tests:
+      - { name: returns the result, call: 'add(2, 3)', expected: '5' }
+      - { name: keeps name and docstring, call: '(add.__name__, add.__doc__)', expected: '("add", "Return the sum.")' }
+      - name: still writes the log
+        code: |
+          add(1, 1)
+          assert messages == ["add"], messages
+
+  - id: check-types
+    title: Only positive numbers
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write a decorator with an argument: `minimum(limit)`. The decorated function raises a `ValueError` if one of its **positional** arguments is less than `limit`.
+    starter: |
+      def minimum(limit):
+          def decorator(function):
+              return function
+
+          return decorator
+
+
+      @minimum(0)
+      def area(width, height):
+          return width * height
+    solution: |
+      from functools import wraps
+
+
+      def minimum(limit):
+          def decorator(function):
+              @wraps(function)
+              def wrapper(*args, **kwargs):
+                  for value in args:
+                      if value < limit:
+                          raise ValueError(f"{value} is less than {limit}")
+                  return function(*args, **kwargs)
+
+              return wrapper
+
+          return decorator
+
+
+      @minimum(0)
+      def area(width, height):
+          return width * height
+    hints:
+      - You need three levels, one for the limit, one for the function and one for the call.
+    explanation: |
+      `minimum(0)` runs first, and returns the real decorator. The wrapper remembers both `limit` and `function`. In a real project, a check inside `area` would be clearer, unless many functions need it.
+    tests:
+      - { name: allows good values, call: 'area(2, 3)', expected: '6' }
+      - { name: refuses a small value, call: 'area(2, -1)', raises: ValueError }
+      - name: uses its own limit
+        code: |
+          @minimum(10)
+          def same(value):
+              return value
+          assert same(10) == 10
+          try:
+              same(9)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("9 was accepted")
+
+  - id: stacking
+    title: Which one first?
+    type: predict-the-output
+    difficulty: hard
+    prompt: Read the decorators from the bottom to the top.
+    code: |
+      def add_one(function):
+          def wrapper(x):
+              return function(x) + 1
+
+          return wrapper
+
+
+      def double(function):
+          def wrapper(x):
+              return function(x) * 2
+
+          return wrapper
+
+
+      @add_one
+      @double
+      def first(x):
+          return x
+
+
+      @double
+      @add_one
+      def second(x):
+          return x
+
+
+      print(first(5), second(5))
+    output: |
+      11 12
+    explanation: |
+      `first` is `add_one(double(first))`: 5 is doubled to 10, and then 1 is added. `second` is `double(add_one(second))`: 5 + 1 is 6, and doubled 12.
+
+  - id: simple-cache
+    title: Write a cache
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write a decorator `memoize` without `functools.cache`. It stores the result for each combination of positional arguments. The second call with the same arguments must not call the function again. `None` can also be a result.
+    starter: |
+      def memoize(function):
+          return function
+    solution: |
+      from functools import wraps
+
+
+      def memoize(function):
+          results = {}
+
+          @wraps(function)
+          def wrapper(*args):
+              if args not in results:
+                  results[args] = function(*args)
+              return results[args]
+
+          return wrapper
+    hints:
+      - '`args` is a tuple. It can be a key of a dictionary.'
+      - Check with `in`, and not with `get`. Why?
+    explanation: |
+      `results.get(args) is None` could not tell "not calculated yet" from "the result is None". The arguments must have a hash, so a list does not work here. The same is true for `functools.cache`. And the dictionary grows without a limit. `functools.lru_cache(maxsize=...)` solves this.
+    tests:
+      - name: calculates only once
+        code: |
+          calls = []
+          @memoize
+          def slow(a, b):
+              calls.append((a, b))
+              return a + b
+          assert [slow(1, 2), slow(1, 2), slow(2, 1)] == [3, 3, 3]
+          assert calls == [(1, 2), (2, 1)], calls
+      - name: stores None too
+        code: |
+          calls = []
+          @memoize
+          def nothing(x):
+              calls.append(x)
+          nothing(1)
+          nothing(1)
+          assert len(calls) == 1, "None was not stored"
+
+  - id: decorator-question
+    title: Cache and permission
+    type: concept
+    difficulty: hard
+    prompt: |
+      A function returns the salary of an employee. It has two decorators:
+
+      ```python
+      @cache
+      @admin_only
+      def salary(user, employee_id): ...
+      ```
+
+      Assume that `cache` uses only `employee_id` as its key. What is the problem? How would you correct it?
+    explanation: |
+      At a call, the top decorator starts. `cache` finds a stored result and returns it, without asking `admin_only`. After an administrator has looked at a salary once, **every** user can see it.
+
+      The check must run at each call, so it belongs on the outside:
+
+      ```python
+      @admin_only
+      @cache
+      def salary(user, employee_id): ...
+      ```
+
+      The general rule: ask for each order of decorators what happens when the outer one does **not** call the inner one.

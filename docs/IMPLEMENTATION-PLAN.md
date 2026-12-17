@@ -87,7 +87,7 @@ Write the chapters in curriculum order.
 **Batch B: Sections 9 to 14 (21 chapters)**
 - [x] 9. Object-Oriented Programming (8)
 - [x] 10. Iterators and Generators (3)
-- [ ] 11. Closures, Decorators and Context Managers (3)
+- [x] 11. Closures, Decorators and Context Managers (3)
 - [ ] 12. Functional Programming (2)
 - [ ] 13. Type Hints and Modern Typing (3)
 - [ ] 14. Memory Management and the Object Model (2)

@@ -1,0 +1,175 @@
+items:
+  - id: separate-closures
+    title: Two multipliers
+    type: predict-the-output
+    difficulty: easy
+    prompt: Each call of the outer function creates new names.
+    code: |
+      def times(factor):
+          def multiply(number):
+              return number * factor
+
+          return multiply
+
+
+      double = times(2)
+      triple = times(3)
+      print(double(5), triple(5))
+      print(double(triple(1)))
+    output: |
+      10 15
+      6
+    explanation: |
+      `double` and `triple` have the same code, but each remembers its own `factor`.
+
+  - id: shared-state
+    title: Two functions, one state
+    type: predict-the-output
+    difficulty: medium
+    prompt: Both inner functions are created in the same call.
+    code: |
+      def make_pair():
+          value = 0
+
+          def add():
+              nonlocal value
+              value += 1
+
+          def get():
+              return value
+
+          return add, get
+
+
+      add, get = make_pair()
+      other_add, other_get = make_pair()
+      add()
+      add()
+      other_add()
+      print(get(), other_get())
+    output: |
+      2 1
+    explanation: |
+      `add` and `get` come from the same call, so they share one `value`. The second call of `make_pair` has its own.
+
+  - id: late-binding
+    title: Always the last discount
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `make_discounts([5, 10, 50])` should give three functions with different discounts. All of them use 50%. Correct it.
+    starter: |
+      def make_discounts(percents):
+          functions = []
+          for percent in percents:
+
+              def apply(price):
+                  return price * (100 - percent) / 100
+
+              functions.append(apply)
+          return functions
+    solution: |
+      def make_discount(percent):
+          def apply(price):
+              return price * (100 - percent) / 100
+
+          return apply
+
+
+      def make_discounts(percents):
+          return [make_discount(percent) for percent in percents]
+    hints:
+      - When do the functions read the name `percent`?
+      - Give each function its own scope, with a second outer function.
+    explanation: |
+      All three functions used the same `percent`, which had its last value after the loop. Each call of `make_discount` creates a new name. `def apply(price, percent=percent):` is the shorter correction.
+    tests:
+      - { name: uses different discounts, call: '[apply(200) for apply in make_discounts([5, 10, 50])]', expected: '[190.0, 180.0, 100.0]' }
+      - { name: accepts an empty list, call: 'make_discounts([])', expected: '[]' }
+
+  - id: limiter
+    title: Only a few times
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `limit_calls(function, limit)`. It returns a new function that passes its arguments to `function`. After `limit` calls, it raises a `RuntimeError`. Two limited functions must be independent.
+    starter: |
+      def limit_calls(function, limit):
+          return function
+    solution: |
+      def limit_calls(function, limit):
+          calls = 0
+
+          def limited(*args, **kwargs):
+              nonlocal calls
+              if calls >= limit:
+                  raise RuntimeError(f"only {limit} calls are allowed")
+              calls += 1
+              return function(*args, **kwargs)
+
+          return limited
+    hints:
+      - Count in a name of the outer function. You need `nonlocal`.
+      - '`*args` and `**kwargs` pass on any arguments.'
+    explanation: |
+      The returned function wraps the original one, and adds a rule. This is exactly what a decorator does, as the next chapter shows.
+    tests:
+      - name: allows only some calls
+        code: |
+          add = limit_calls(lambda a, b=1: a + b, 2)
+          assert add(1) == 2
+          assert add(1, b=5) == 6
+          try:
+              add(1)
+          except RuntimeError:
+              pass
+          else:
+              raise AssertionError("The third call was allowed")
+      - name: counts separately
+        code: |
+          first = limit_calls(abs, 1)
+          second = limit_calls(abs, 1)
+          assert first(-1) == 1 and second(-2) == 2
+
+  - id: class-to-closure
+    title: One method is enough
+    type: refactor
+    difficulty: medium
+    prompt: |
+      This class has only one action. Replace it with a function `make_tagger(tag)`, which returns a function. `make_tagger("b")("Hi")` gives `<b>Hi</b>`.
+    starter: |
+      class Tagger:
+          def __init__(self, tag):
+              self.tag = tag
+
+          def apply(self, text):
+              return f"<{self.tag}>{text}</{self.tag}>"
+    solution: |
+      def make_tagger(tag):
+          def apply(text):
+              return f"<{tag}>{text}</{tag}>"
+
+          return apply
+    hints:
+      - The argument of `__init__` becomes the argument of the outer function.
+    explanation: |
+      The result can be passed directly to other functions, for example `map(make_tagger("li"), items)`. If you later need a second action or must read the tag, a class is better again.
+    tests:
+      - { name: adds the tag, call: 'make_tagger("b")("Hi")', expected: '"<b>Hi</b>"' }
+      - { name: works with map, call: 'list(map(make_tagger("li"), ["a", "b"]))', expected: '["<li>a</li>", "<li>b</li>"]' }
+
+  - id: closure-question
+    title: What is a closure?
+    type: concept
+    difficulty: medium
+    prompt: |
+      An interviewer asks: "What is a closure? Does it store values or variables? And why does this matter?"
+    explanation: |
+      A closure is a function together with the names from the enclosing function that it uses. They stay alive after the enclosing function has ended.
+
+      It stores the connection to the **variable**, not a copy of the value. The value is read at the time of the call. This has two effects:
+
+      - With `nonlocal`, the function can change the variable, and other functions from the same call see the change.
+      - Functions that are created in a loop all see the last value. A default argument or a factory function solves this.
+
+      Good examples from practice are decorators, callbacks, and function factories.

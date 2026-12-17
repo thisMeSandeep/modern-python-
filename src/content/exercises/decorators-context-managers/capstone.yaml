@@ -1,0 +1,303 @@
+items:
+  - id: retry-decorator
+    title: A decorator for retries
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write `retry(attempts=3, delay=0, catch=Exception)` as a decorator.
+
+      - The function is called up to `attempts` times, until it succeeds.
+      - Between two attempts, the decorator waits with `time.sleep(delay)`. There is no waiting after the last one.
+      - After the last failure, the original exception goes to the caller.
+      - Exceptions of other types are not caught.
+      - The name of the function is kept.
+    starter: |
+      import time
+
+
+      def retry(attempts=3, delay=0, catch=Exception):
+          def decorator(function):
+              return function
+
+          return decorator
+    solution: |
+      import time
+      from functools import wraps
+
+
+      def retry(attempts=3, delay=0, catch=Exception):
+          def decorator(function):
+              @wraps(function)
+              def wrapper(*args, **kwargs):
+                  for attempt in range(1, attempts + 1):
+                      try:
+                          return function(*args, **kwargs)
+                      except catch:
+                          if attempt == attempts:
+                              raise
+                          time.sleep(delay)
+
+              return wrapper
+
+          return decorator
+    hints:
+      - You need three levels.
+      - '`raise` without anything passes on the present exception.'
+    explanation: |
+      This is the function `retry` from the practice of Section 6, as a decorator. In real programs, the delay usually grows with each attempt, for example 1, 2 and 4 seconds, so that a busy server can recover. The library `tenacity` offers this ready.
+    tests:
+      - name: succeeds later
+        code: |
+          calls = []
+          @retry(attempts=3, catch=ConnectionError)
+          def load(x):
+              """Load x."""
+              calls.append(x)
+              if len(calls) < 3:
+                  raise ConnectionError
+              return x * 2
+          assert load(5) == 10 and len(calls) == 3
+          assert load.__name__ == "load"
+      - name: gives up and waits between attempts
+        code: |
+          waits = []
+          time.sleep, original = waits.append, time.sleep
+          @retry(attempts=3, delay=2, catch=ConnectionError)
+          def fail():
+              raise ConnectionError("no answer")
+          try:
+              fail()
+          except ConnectionError as error:
+              assert str(error) == "no answer"
+          else:
+              raise AssertionError("The error was hidden")
+          finally:
+              time.sleep = original
+          assert waits == [2, 2], f"The delays were {waits}"
+      - name: does not repeat other errors
+        code: |
+          calls = []
+          @retry(catch=ConnectionError)
+          def bug():
+              calls.append(1)
+              raise TypeError
+          try:
+              bug()
+          except TypeError:
+              assert len(calls) == 1
+
+  - id: timer-both
+    title: A timer for blocks and functions
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write a context manager `timer(results, name)` with `contextmanager`. It measures the time with `time.perf_counter()`, and stores the seconds as a `float` in the dictionary `results[name]`, also after an error. If the name is used several times, the times are added.
+
+      It should also work as a decorator: `@timer(results, "work")`.
+    starter: |
+      import time
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def timer(results, name):
+          yield
+    solution: |
+      import time
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def timer(results, name):
+          start = time.perf_counter()
+          try:
+              yield
+          finally:
+              seconds = time.perf_counter() - start
+              results[name] = results.get(name, 0.0) + seconds
+    hints:
+      - The calculation belongs in `finally`.
+      - For the use as a decorator, you need nothing more. `contextmanager` supports it.
+    explanation: |
+      One short function serves both purposes. `perf_counter` is the right clock for measuring. `time.time()` can jump when the computer corrects its clock.
+    tests:
+      - name: adds the times
+        code: |
+          results = {}
+          with timer(results, "sum"):
+              sum(range(1000))
+          first = results["sum"]
+          assert isinstance(first, float) and first > 0
+          with timer(results, "sum"):
+              sum(range(100000))
+          assert results["sum"] > first, "The times were not added"
+      - name: works after an error
+        code: |
+          results = {}
+          try:
+              with timer(results, "bad"):
+                  raise ValueError
+          except ValueError:
+              pass
+          assert "bad" in results
+      - name: works as a decorator
+        code: |
+          results = {}
+          @timer(results, "work")
+          def work(x):
+              return x + 1
+          assert work(1) == 2 and "work" in results
+
+  - id: cache-limit
+    title: A cache with a limit
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write a decorator `cache(maxsize)`. It stores the results of a function for positional arguments. If there are more than `maxsize` results, the one that was **not used for the longest time** is removed. A stored result that is read counts as used.
+    starter: |
+      def cache(maxsize):
+          def decorator(function):
+              return function
+
+          return decorator
+    solution: |
+      from collections import OrderedDict
+      from functools import wraps
+
+
+      def cache(maxsize):
+          def decorator(function):
+              results = OrderedDict()
+
+              @wraps(function)
+              def wrapper(*args):
+                  if args in results:
+                      results.move_to_end(args)
+                      return results[args]
+                  result = function(*args)
+                  results[args] = result
+                  if len(results) > maxsize:
+                      results.popitem(last=False)
+                  return result
+
+              return wrapper
+
+          return decorator
+    hints:
+      - A dictionary keeps the order of insertion. The first entry is the oldest.
+      - '`OrderedDict` has `move_to_end(key)` and `popitem(last=False)`.'
+    explanation: |
+      This is the famous LRU cache, "least recently used". All operations take the same short time, whatever the size is. The results are created inside `decorator`, so each function has its own cache. In a program, use `functools.lru_cache(maxsize=...)`.
+    tests:
+      - name: removes the oldest
+        code: |
+          calls = []
+          @cache(2)
+          def double(x):
+              calls.append(x)
+              return x * 2
+          for x in [1, 2, 1, 3, 1, 2]:
+              assert double(x) == x * 2
+          assert calls == [1, 2, 3, 2], f"The function was called with {calls}"
+      - name: has a cache for each function
+        code: |
+          decorator = cache(5)
+          first, second = decorator(lambda x: x + 1), decorator(lambda x: x + 2)
+          assert (first(1), second(1)) == (2, 3)
+
+  - id: temporary-folder
+    title: A temporary folder
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write a context manager `working_folder(name)`. It creates the folder, gives its `Path`, and deletes it with all its content at the end, also after an error. If the folder already exists, raise a `FileExistsError`, and do **not** delete it.
+    starter: |
+      from contextlib import contextmanager
+      from pathlib import Path
+
+
+      @contextmanager
+      def working_folder(name):
+          path = Path(name)
+          path.mkdir(exist_ok=True)
+          yield path
+    solution: |
+      import shutil
+      from contextlib import contextmanager
+      from pathlib import Path
+
+
+      @contextmanager
+      def working_folder(name):
+          path = Path(name)
+          path.mkdir()
+          try:
+              yield path
+          finally:
+              shutil.rmtree(path)
+    hints:
+      - '`mkdir()` without options raises the right error.'
+      - Should `mkdir` be inside or outside the `try`?
+    explanation: |
+      `mkdir` must be **before** the `try`. Inside it, a `FileExistsError` would lead to `finally`, and `rmtree` would delete the folder of somebody else. Generally: begin the `try` directly after the resource is yours. In practice, use `tempfile.TemporaryDirectory()`, which also finds a free name.
+    tests:
+      - name: deletes the folder
+        code: |
+          with working_folder("work") as path:
+              (path / "a.txt").write_text("x", encoding="utf-8")
+              assert path.is_dir()
+          assert not Path("work").exists(), "The folder is still there"
+      - name: deletes it after an error
+        code: |
+          try:
+              with working_folder("work"):
+                  raise ValueError
+          except ValueError:
+              pass
+          assert not Path("work").exists(), "The folder is still there"
+      - name: protects an existing folder
+        code: |
+          Path("mine").mkdir()
+          try:
+              with working_folder("mine"):
+                  pass
+          except FileExistsError:
+              pass
+          else:
+              raise AssertionError("There was no FileExistsError")
+          assert Path("mine").exists(), "The existing folder was deleted"
+
+  - id: event-handlers
+    title: Every event has the same name
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program creates one handler for each event. But every handler writes `stop`. Correct `make_handlers`, and keep the dictionary.
+    starter: |
+      def make_handlers(names, log):
+          handlers = {}
+          for name in names:
+              handlers[name] = lambda value: log.append(f"{name}: {value}")
+          return handlers
+    solution: |
+      def make_handler(name, log):
+          def handle(value):
+              log.append(f"{name}: {value}")
+
+          return handle
+
+
+      def make_handlers(names, log):
+          return {name: make_handler(name, log) for name in names}
+    hints:
+      - All handlers share the name `name`. Which value has it after the loop?
+    explanation: |
+      This is late binding again. `lambda value, name=name: ...` is the short correction. The factory function is easier to read, and its functions have a real name in a traceback. `log` is also remembered, but it never changes, so it makes no problem.
+    tests:
+      - name: uses the right name
+        code: |
+          log = []
+          handlers = make_handlers(["start", "stop"], log)
+          handlers["start"](1)
+          handlers["stop"](2)
+          assert log == ["start: 1", "stop: 2"], log
