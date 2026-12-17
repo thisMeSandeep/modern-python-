@@ -1,0 +1,58 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={176}
+  label="orders.py imports customers.py, and customers.py imports orders.py. Below, both import a third file, prices.py, and there is no circle."
+  caption="Move the shared part into a third file, and the circle disappears."
+>
+  <defs>
+    <marker
+      id="circular-import-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="100" y="18" text-anchor="middle">
+    A circle
+  </text>
+  <rect class="d-box d-warn" x="35" y="32" width="130" height="36" rx="6"></rect>
+  <text class="d-code" x="100" y="55" text-anchor="middle">
+    orders.py
+  </text>
+  <rect class="d-box d-warn" x="35" y="126" width="130" height="36" rx="6"></rect>
+  <text class="d-code" x="100" y="149" text-anchor="middle">
+    customers.py
+  </text>
+  <path class="d-line" d="M80 72v50" marker-end="url(#circular-import-arrow)"></path>
+  <path class="d-line" d="M120 122V72" marker-end="url(#circular-import-arrow)"></path>
+
+  <path class="d-rule" d="M205 10v156"></path>
+
+  <text class="d-title" x="345" y="18" text-anchor="middle">
+    Without a circle
+  </text>
+  <rect class="d-box" x="225" y="32" width="115" height="36" rx="6"></rect>
+  <text class="d-code" x="282" y="55" text-anchor="middle">
+    orders.py
+  </text>
+  <rect class="d-box" x="355" y="32" width="122" height="36" rx="6"></rect>
+  <text class="d-code" x="416" y="55" text-anchor="middle">
+    customers.py
+  </text>
+  <rect class="d-box d-good" x="285" y="126" width="120" height="36" rx="6"></rect>
+  <text class="d-code" x="345" y="149" text-anchor="middle">
+    prices.py
+  </text>
+  <path class="d-line" d="M290 72L322 122" marker-end="url(#circular-import-arrow)"></path>
+  <path class="d-line" d="M408 72L372 122" marker-end="url(#circular-import-arrow)"></path>
+</Diagram>

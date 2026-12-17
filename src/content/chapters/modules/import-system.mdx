@@ -1,0 +1,281 @@
+---
+title: How Imports Are Found, and Common Import Problems
+summary: Learn where Python searches for a module, and solve the typical problems, such as missing modules, hidden standard modules and circular imports.
+runtime: partial
+outcomes:
+  - Explain where Python searches for a module.
+  - Find the reason for a ModuleNotFoundError.
+  - Recognise a file that hides a standard module.
+  - Remove a circular import.
+prerequisites:
+  - modules/packages
+concepts:
+  - { id: the-search, title: sys.path and the current directory }
+  - { id: the-memory-of-imports, title: sys.modules }
+  - { id: module-not-found, title: ModuleNotFoundError }
+  - { id: a-file-with-the-wrong-name, title: Shadowing a standard module }
+  - { id: circular-imports, title: Circular imports }
+  - { id: imports-inside-a-function, title: Lazy imports }
+  - { id: loading-a-module-again, title: importlib.reload }
+---
+
+import CircularImport from '~/components/diagrams/CircularImport.astro';
+
+Imports usually just work. When they do not, the message is often confusing: the file exists, but Python says that it does not. With a little knowledge about the search, you can solve such problems in a few minutes.
+
+## The search
+
+For `import shop`, Python looks in this order:
+
+1. Modules that are **already loaded**.
+2. Modules that are built into Python itself.
+3. Each folder in the list `sys.path`, from first to last. The first match wins.
+
+<Example title="Where Python searches" runtime="local">
+
+```python
+import sys
+
+for folder in sys.path:
+    print(folder)
+```
+
+```text
+/Users/asha/project
+/usr/lib/python314.zip
+/usr/lib/python3.14
+/usr/lib/python3.14/lib-dynload
+/Users/asha/project/.venv/lib/python3.14/site-packages
+```
+
+</Example>
+
+Your paths are different, but the parts are the same:
+
+- **The folder of your program** is first. With `python app/main.py`, it is the folder `app`, not the folder in which you are. With `python -m app.main`, it is the folder in which you are.
+- Then comes the **standard library**.
+- Last is **site-packages**, the place for installed packages.
+
+You can change `sys.path` in a program, and many answers on the internet suggest it. Avoid this. The program then works only in one place, and tools cannot follow it. Start the program with `python -m`, or turn your code into an [installable project](/learn/environment-packaging/pyproject-toml/).
+
+## The memory of imports
+
+The dictionary `sys.modules` contains all modules that are already loaded. For this reason, a module runs only once.
+
+<Example title="Already loaded?">
+
+```python
+import sys
+
+print("colorsys" in sys.modules)
+
+import colorsys
+
+print("colorsys" in sys.modules)
+print(sys.modules["colorsys"] is colorsys)
+```
+
+```text
+False
+True
+True
+```
+
+</Example>
+
+So all files of a program share the same module object. If one file changes `settings.theme`, all others see the change.
+
+## Module not found
+
+<Example title="A wrong name" raises="ModuleNotFoundError">
+
+```python
+import jsom
+```
+
+```text
+ModuleNotFoundError: No module named 'jsom'
+```
+
+</Example>
+
+Check these points, in this order:
+
+1. **Is the name right?** Look for spelling, and for small and capital letters. The name of a package can differ from the name that you install: you install `beautifulsoup4`, but import `bs4`.
+2. **Is the package installed for this Python?** A computer often has several. `python -m pip list` shows the packages of exactly this `python`. Very often, the [virtual environment](/learn/environment-packaging/virtual-environments/) is not active.
+3. **Is it your own module?** Then look at the start of the program. From which folder was it started, and was it started with `-m`?
+4. **Is the message `'shop' is not a package`?** Then Python found a file `shop.py` in place of the folder `shop`.
+
+Two commands help in the search:
+
+```bash
+python -c "import sys; print(sys.executable)"
+python -c "import shop; print(shop.__file__)"
+```
+
+The first shows which Python runs. The second shows which file was really loaded.
+
+An `ImportError` with `cannot import name` is different. The module was found, but the name inside it was not. It is misspelled, it exists only in another version, or there is a circular import.
+
+## A file with the wrong name
+
+You want to try the module `statistics`, and you name your file `statistics.py`. This is a trap:
+
+<Example title="The wrong statistics" raises="AttributeError">
+
+```python
+# file: statistics.py
+print("This is my own file")
+
+# file: main.py
+import statistics
+
+print(statistics.mean([1, 2, 3]))
+```
+
+```text
+This is my own file
+AttributeError: module 'statistics' has no attribute 'mean'
+```
+
+</Example>
+
+The folder of the program is searched first, so your file hides the standard module. It also affects **other** modules that need `statistics`, and the traceback then points to code that you have never seen. Newer Python versions recognise many of these cases and add a hint to the message.
+
+Frequent victims are `random.py`, `email.py`, `test.py`, `json.py`, and names of installed packages such as `requests.py`. Rename your file, for example to `try_random.py`.
+
+## Circular imports
+
+Two modules that import each other form a circle. One of them is always incomplete when the other needs it.
+
+<Example title="A circle" raises="ImportError">
+
+```python
+# file: orders.py
+from customers import tax_refund
+
+TAX = 18
+
+
+def order_total(price, customer):
+    return price * (100 + TAX) / 100 - tax_refund(price, customer)
+
+
+# file: customers.py
+from orders import TAX
+
+
+def tax_refund(price, customer):
+    return price * TAX / 100 if customer == "Embassy" else 0
+
+
+# file: main.py
+import orders
+```
+
+```text
+ImportError: cannot import name 'TAX' from partially initialized module 'orders' (most likely due to a circular import) (orders.py)
+```
+
+</Example>
+
+Follow the steps:
+
+1. `main.py` starts to load `orders.py`.
+2. The first line of `orders.py` needs `customers`, so Python starts to load `customers.py`.
+3. The first line of `customers.py` needs `TAX` from `orders`. But `orders.py` is still at its first line, and `TAX` does not exist yet.
+
+A circle usually shows that the modules are not divided well. These corrections are possible, beginning with the best:
+
+1. **Move the shared part** into a third module, which imports neither of the two.
+2. **Join the modules**, if they cannot live without each other.
+3. **Import the module, not the name**: `import orders`, and later `orders.TAX` inside a function. The name is then needed only when the function runs, and by this time everything is loaded.
+4. **Import inside the function.** This is the last choice.
+
+<CircularImport />
+
+<Example title="Without a circle">
+
+```python
+# file: prices.py
+TAX = 18
+
+# file: customers.py
+from prices import TAX
+
+
+def tax_refund(price, customer):
+    return price * TAX / 100 if customer == "Embassy" else 0
+
+
+# file: orders.py
+from customers import tax_refund
+from prices import TAX
+
+
+def order_total(price, customer):
+    return price * (100 + TAX) / 100 - tax_refund(price, customer)
+
+
+# file: main.py
+from orders import order_total
+
+print(order_total(100, "Asha"))
+print(order_total(100, "Embassy"))
+```
+
+```text
+118.0
+100.0
+```
+
+</Example>
+
+If the import is needed only for type hints, there is a special solution, which [Advanced Typing](/learn/typing/advanced-typing/) shows.
+
+## Imports inside a function
+
+An import can stand inside a function. It then runs when the function is called. This is called a **lazy import**.
+
+<Example title="Loaded only when needed">
+
+```python
+import sys
+
+
+def export(rows):
+    import csv
+
+    csv.writer(sys.stdout, lineterminator="\n").writerows(rows)
+
+
+print("The program has started")
+export([["pen", 10]])
+```
+
+```text
+The program has started
+pen,10
+```
+
+</Example>
+
+Normally, imports belong at the top of the file. A lazy import is reasonable in these cases:
+
+- The module is slow to load, and most users never need it. Command-line programs start faster this way.
+- The package is optional, and the function can show a helpful message when it is missing.
+- You must break a circle, and no better way is possible.
+
+## Loading a module again
+
+If you change a file while the interactive Python is open, `import shop` does not load the new version, because the module is already in `sys.modules`. `importlib.reload` runs the file again:
+
+```python
+import importlib
+
+import shop
+
+importlib.reload(shop)
+```
+
+Use this only for experiments. Names that were imported with `from shop import ...`, and objects that already exist, still use the old code. Starting Python again is the safe way.

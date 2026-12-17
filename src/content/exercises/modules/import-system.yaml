@@ -1,0 +1,224 @@
+items:
+  - id: shared-module
+    title: One module for all
+    type: predict-the-output
+    difficulty: medium
+    prompt: How many module objects of `counter` exist?
+    code: |
+      # file: counter.py
+      value = 0
+
+      # file: first.py
+      import counter
+
+      counter.value += 1
+
+      # file: second.py
+      import counter
+
+      counter.value += 10
+
+      # file: main.py
+      import first
+      import second
+      import first
+      import counter
+
+      print(counter.value)
+    output: |
+      11
+    explanation: |
+      All files share one module object, which is stored in `sys.modules`. The second `import first` does not run the file again, so 1 is added only once.
+
+  - id: hidden-module
+    title: The hidden module
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program stops with `module 'calendar' has no attribute 'isleap'`, although the standard module has this function. Find the reason and correct it. The program should print `True` and `3`.
+    starter: |
+      # file: calendar.py
+      def count_events(events):
+          return len(events)
+
+
+      # file: main.py
+      import calendar
+      from calendar import count_events
+
+      print(calendar.isleap(2028))
+      print(count_events(["a", "b", "c"]))
+    solution: |
+      # file: events.py
+      def count_events(events):
+          return len(events)
+
+
+      # file: main.py
+      import calendar
+
+      from events import count_events
+
+      print(calendar.isleap(2028))
+      print(count_events(["a", "b", "c"]))
+    hints:
+      - Which folder does Python search first?
+      - Give the own file another name.
+    explanation: |
+      The own file `calendar.py` was found before the standard module. After renaming, both can be used. Before you create a file, check that its name is not the name of a module that you need.
+    tests:
+      - name: uses both modules
+        stdout: |
+          True
+          3
+
+  - id: break-the-circle
+    title: Break the circle
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `users.py` and `messages.py` import each other. Remove the circle by moving the shared part into a third module. The program should print `Hello, ASHA`.
+    starter: |
+      # file: users.py
+      from messages import greeting
+
+
+      def clean(name):
+          return name.strip().upper()
+
+
+      def welcome(name):
+          return greeting(name)
+
+
+      # file: messages.py
+      from users import clean
+
+
+      def greeting(name):
+          return f"Hello, {clean(name)}"
+
+
+      # file: main.py
+      from users import welcome
+
+      print(welcome(" Asha "))
+    solution: |
+      # file: names.py
+      def clean(name):
+          return name.strip().upper()
+
+
+      # file: users.py
+      from messages import greeting
+
+
+      def welcome(name):
+          return greeting(name)
+
+
+      # file: messages.py
+      from names import clean
+
+
+      def greeting(name):
+          return f"Hello, {clean(name)}"
+
+
+      # file: main.py
+      from users import welcome
+
+      print(welcome(" Asha "))
+    hints:
+      - Which function does `messages.py` need from `users.py`?
+      - Does this function need anything else from `users.py`?
+    explanation: |
+      `clean` does not depend on users or messages. In its own module, everybody can use it. Now the imports go in one direction: `users`, then `messages`, then `names`.
+    tests:
+      - { name: prints the greeting, stdout: 'Hello, ASHA' }
+      - name: can import each module first
+        code: |
+          import importlib, sys
+          for name in ["messages", "users"]:
+              for loaded in ["messages", "users"]:
+                  sys.modules.pop(loaded, None)
+              importlib.import_module(name)
+
+  - id: optional-module
+    title: An optional package
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `load_or_explain(name)`. It imports the module with this name and returns it. If the module does not exist, it raises a `RuntimeError` with the message `please install 'name' first` (with the real name), and keeps the original error as the cause.
+
+      `importlib.import_module("json")` imports a module whose name is in a string.
+    starter: |
+      import importlib
+
+
+      def load_or_explain(name):
+          return importlib.import_module(name)
+    solution: |
+      import importlib
+
+
+      def load_or_explain(name):
+          try:
+              return importlib.import_module(name)
+          except ModuleNotFoundError as error:
+              raise RuntimeError(f"please install {name!r} first") from error
+    hints:
+      - Catch `ModuleNotFoundError`, and not every `Exception`.
+    explanation: |
+      Many programs use this for optional features. One detail is still open: if the module exists, but a module that **it** needs is missing, the message names the wrong package. `error.name` contains the name that was really missing.
+    tests:
+      - name: returns the module
+        code: |
+          import json
+          assert load_or_explain("json") is json
+      - name: explains a missing module
+        code: |
+          try:
+              load_or_explain("not_there")
+          except RuntimeError as error:
+              assert str(error) == "please install 'not_there' first", f"The message is: {error}"
+              assert isinstance(error.__cause__, ModuleNotFoundError), "The cause is missing"
+          else:
+              raise AssertionError("There was no RuntimeError")
+
+  - id: diagnose-not-found
+    title: The package is installed
+    type: concept
+    difficulty: medium
+    prompt: |
+      A colleague says: "I installed `requests` with `pip install requests`. But my program says `ModuleNotFoundError: No module named 'requests'`."
+
+      Which reasons are possible, and what would you check first?
+    explanation: |
+      The most likely reason is that `pip` and the program use **two different Pythons**. Check:
+
+      ```bash
+      python -c "import sys; print(sys.executable)"
+      python -m pip list
+      ```
+
+      - The first line shows which Python runs the program. The editor may use another one than the terminal.
+      - `python -m pip` always belongs to this `python`. A plain `pip` may belong to another.
+      - Is the virtual environment active? Perhaps the package was installed into it, and the program runs outside, or the other way round.
+
+      The solution is to activate the right environment, and install with `python -m pip install requests`.
+
+  - id: lazy-or-top
+    title: Where does the import belong?
+    type: concept
+    difficulty: easy
+    prompt: |
+      At the top of the file, or inside the function?
+
+      1. `import json` in a module that uses it in one small function.
+      2. A library for charts that needs two seconds to load, in a command-line tool where one of twenty commands draws a chart.
+      3. An import inside a function, with the comment "avoids circular import".
+    explanation: |
+      1. **At the top.** It loads fast, and the reader sees what the file needs.
+      2. **Inside the function.** Otherwise all twenty commands start two seconds later.
+      3. **First try to remove the circle.** Often a small function can move into a third module. If this is not possible, the lazy import is acceptable, and the comment is good.

@@ -1,0 +1,250 @@
+items:
+  - id: init-runs-first
+    title: Which file runs first?
+    type: predict-the-output
+    difficulty: easy
+    prompt: To reach a module in a package, Python must import the package first.
+    code: |
+      # file: zoo/__init__.py
+      print("zoo")
+
+      # file: zoo/birds.py
+      print("birds")
+      count = 4
+
+      # file: zoo/fish.py
+      print("fish")
+
+      # file: main.py
+      from zoo.birds import count
+      import zoo
+
+      print(count)
+    output: |
+      zoo
+      birds
+      4
+    explanation: |
+      `__init__.py` runs before the module `birds`. `fish.py` is never imported, so it does not run. `import zoo` in the second line uses the stored package.
+
+  - id: make-a-package
+    title: Make a package
+    type: implement
+    difficulty: easy
+    prompt: |
+      Create a package `bank` with two modules:
+
+      - `bank/interest.py` with a function `yearly(amount, percent)`, which returns `amount * percent / 100`
+      - `bank/report.py` with a function `line(amount, percent)`, which returns a text such as `Interest: 50.0`. It must use `yearly`.
+
+      Import `line` in `main.py`, and print `line(1000, 5)`.
+    starter: |
+      # file: bank/__init__.py
+
+      # file: main.py
+      print("Interest:")
+    solution: |
+      # file: bank/__init__.py
+
+      # file: bank/interest.py
+      def yearly(amount, percent):
+          return amount * percent / 100
+
+
+      # file: bank/report.py
+      from .interest import yearly
+
+
+      def line(amount, percent):
+          return f"Interest: {yearly(amount, percent)}"
+
+
+      # file: main.py
+      from bank.report import line
+
+      print(line(1000, 5))
+    hints:
+      - 'Each file begins with a line such as `# file: bank/interest.py`.'
+      - Inside the package, use `from .interest import yearly`.
+    explanation: |
+      `from bank.interest import yearly` is also correct in `report.py`. `from interest import yearly` would fail, because Python does not search in the folder of the module.
+    tests:
+      - { name: prints the line, stdout: 'Interest: 50.0' }
+      - name: has both modules
+        code: |
+          from bank.interest import yearly
+          from bank.report import line
+          assert yearly(200, 10) == 20.0
+          assert line(200, 10) == "Interest: 20.0"
+
+  - id: neighbour-import
+    title: The neighbour is not found
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program stops with `ModuleNotFoundError: No module named 'units'`, although the file exists. Correct the import.
+    starter: |
+      # file: recipe/__init__.py
+
+      # file: recipe/units.py
+      CUP_ML = 240
+
+      # file: recipe/convert.py
+      from units import CUP_ML
+
+
+      def cups_to_ml(cups):
+          return cups * CUP_ML
+
+
+      # file: main.py
+      from recipe.convert import cups_to_ml
+
+      print(cups_to_ml(2))
+    solution: |
+      # file: recipe/__init__.py
+
+      # file: recipe/units.py
+      CUP_ML = 240
+
+      # file: recipe/convert.py
+      from .units import CUP_ML
+
+
+      def cups_to_ml(cups):
+          return cups * CUP_ML
+
+
+      # file: main.py
+      from recipe.convert import cups_to_ml
+
+      print(cups_to_ml(2))
+    hints:
+      - In which folder does Python begin to search?
+      - One dot means "this package".
+    explanation: |
+      Python searches from the folder of `main.py`, and `units.py` is not there. Both `from .units import CUP_ML` and `from recipe.units import CUP_ML` give the right place.
+    tests:
+      - { name: converts the cups, stdout: '480' }
+
+  - id: entrance
+    title: A simple entrance
+    type: refactor
+    difficulty: medium
+    prompt: |
+      The users of the package `textkit` must know its inner files. Change `textkit/__init__.py`, so that `main.py` can use `from textkit import count_words, shout`. Also add the list `__all__` with these two names. Use the new import in `main.py`.
+    starter: |
+      # file: textkit/__init__.py
+
+      # file: textkit/counting.py
+      def count_words(text):
+          return len(text.split())
+
+
+      # file: textkit/style.py
+      def shout(text):
+          return text.upper() + "!"
+
+
+      # file: main.py
+      from textkit.counting import count_words
+      from textkit.style import shout
+
+      print(count_words("a b c"), shout("hi"))
+    solution: |
+      # file: textkit/__init__.py
+      from .counting import count_words
+      from .style import shout
+
+      __all__ = ["count_words", "shout"]
+
+      # file: textkit/counting.py
+      def count_words(text):
+          return len(text.split())
+
+
+      # file: textkit/style.py
+      def shout(text):
+          return text.upper() + "!"
+
+
+      # file: main.py
+      from textkit import count_words, shout
+
+      print(count_words("a b c"), shout("hi"))
+    hints:
+      - Names that are imported in `__init__.py` become names of the package.
+    explanation: |
+      The inner files are now a detail. You can rename or divide them, and the users notice nothing.
+    tests:
+      - { name: prints the same, stdout: '3 HI!' }
+      - name: offers both names
+        code: |
+          import textkit
+          assert sorted(getattr(textkit, "__all__", [])) == ["count_words", "shout"], "Check __all__"
+          assert textkit.shout("a") == "A!"
+      - name: uses the simple import
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "textkit.counting" not in source, "main.py still uses the inner file"
+
+  - id: main-file
+    title: Start the package
+    type: implement
+    difficulty: medium
+    prompt: |
+      The command `python -m hello` should print `Hello from the package`. The text comes from the function `message` in `hello/text.py`. Add the missing file. Do not change `main.py`, which does the same as the command.
+    starter: |
+      # file: hello/__init__.py
+
+      # file: hello/text.py
+      def message():
+          return "Hello from the package"
+
+
+      # file: main.py
+      import runpy
+
+      runpy.run_module("hello", run_name="__main__")
+    solution: |
+      # file: hello/__init__.py
+
+      # file: hello/text.py
+      def message():
+          return "Hello from the package"
+
+
+      # file: hello/__main__.py
+      from .text import message
+
+      if __name__ == "__main__":
+          print(message())
+
+      # file: main.py
+      import runpy
+
+      runpy.run_module("hello", run_name="__main__")
+    hints:
+      - Which file does Python run for `python -m package`?
+    explanation: |
+      `python -m hello` runs `hello/__main__.py`. With `-m`, Python knows the package, so the relative import works. `python hello/__main__.py` would fail with an `ImportError`.
+    tests:
+      - { name: prints the message, stdout: 'Hello from the package' }
+
+  - id: direct-start
+    title: Started directly
+    type: concept
+    difficulty: medium
+    prompt: |
+      A file `shop/report.py` begins with `from .prices import with_tax`. In the folder `project`, these commands give different results. Explain why.
+
+      1. `python shop/report.py`
+      2. `python -m shop.report`
+      3. `python -m shop/report.py`
+    explanation: |
+      1. **`ImportError: attempted relative import with no known parent package`.** Python starts the file as a single program. It does not know a package, so the dot has no meaning.
+      2. **Works.** Python looks for the module `shop.report`, so it knows that the parent package is `shop`. It also adds the current folder to the search.
+      3. **An error.** After `-m`, Python needs the name of a module, with dots and without `.py`. A path is not a module name.
+
+      So start modules of a package always with `-m`, from the folder above the package.

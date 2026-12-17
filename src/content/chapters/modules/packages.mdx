@@ -1,0 +1,264 @@
+---
+title: Packages
+summary: Group modules into a folder, import between them, offer a clear set of names to the outside, and start a package as a program.
+runtime: partial
+outcomes:
+  - Organise several modules in a package.
+  - Use absolute and relative imports correctly.
+  - Decide what belongs in __init__.py.
+  - Start a package with python -m.
+prerequisites:
+  - modules/modules-and-imports
+  - files/paths-and-filesystem
+concepts:
+  - { id: a-folder-of-modules, title: Folders as packages }
+  - { id: the-init-file, title: '__init__.py' }
+  - { id: imports-inside-a-package, title: Absolute and relative imports }
+  - { id: public-names, title: __all__ and private names }
+  - { id: starting-a-package, title: 'python -m and __main__.py' }
+  - { id: dividing-a-program, title: Organising a program }
+  - { id: folders-without-an-init-file, title: Namespace packages }
+---
+
+When a program has ten or more modules, one folder for all of them becomes unclear. A **package** is a folder that contains modules. You can also import from it with dots, such as `shop.prices`.
+
+## A folder of modules
+
+<Example title="A small package">
+
+```python
+# file: shop/__init__.py
+
+# file: shop/prices.py
+def with_tax(price):
+    return price * 118 / 100
+
+
+# file: shop/stock.py
+items = {"pen": 12, "bag": 3}
+
+# file: main.py
+import shop.prices
+from shop import stock
+from shop.prices import with_tax
+
+print(shop.prices.with_tax(100))
+print(with_tax(200))
+print(stock.items["bag"])
+```
+
+```text
+118.0
+236.0
+3
+```
+
+</Example>
+
+The folder looks like this:
+
+```text
+project/
+├── main.py
+└── shop/
+    ├── __init__.py
+    ├── prices.py
+    └── stock.py
+```
+
+`shop` is the package, and `prices` and `stock` are modules in it. A package can contain further packages, for example `shop/payments/cards.py`, which is `shop.payments.cards`. One or two levels are enough for most programs.
+
+## The init file
+
+The file `__init__.py` makes the folder a regular package. It runs once, when the package is imported for the first time. It is often empty, and this is fine.
+
+`import shop` alone does **not** load the modules in the folder:
+
+<Example title="The module is not loaded" raises="AttributeError">
+
+```python
+# file: shop/__init__.py
+
+# file: shop/prices.py
+pen = 10
+
+# file: main.py
+import shop
+
+print(shop.prices.pen)
+```
+
+```text
+AttributeError: module 'shop' has no attribute 'prices'
+```
+
+</Example>
+
+Write `import shop.prices`, or let `__init__.py` offer the important names. Then the user of the package does not have to know in which file a function is:
+
+<Example title="A simple entrance">
+
+```python
+# file: shop/__init__.py
+from shop.prices import with_tax
+
+__all__ = ["with_tax"]
+
+# file: shop/prices.py
+def with_tax(price):
+    return price * 118 / 100
+
+
+# file: main.py
+from shop import with_tax
+
+print(with_tax(50))
+```
+
+```text
+59.0
+```
+
+</Example>
+
+Later you can move `with_tax` into another file, and no user has to change anything. Keep `__init__.py` short. Everything in it runs at each start, even if only one small module is needed.
+
+## Imports inside a package
+
+A module can import another module of the same package in two ways.
+
+<Compare label="Two ways inside a package">
+
+| Kind     | Example in `shop/orders.py`          | Meaning                              |
+| -------- | ------------------------------------ | ------------------------------------ |
+| Absolute | `from shop.prices import with_tax`   | The full address from the top        |
+| Relative | `from .prices import with_tax`       | One dot means: this package          |
+| Relative | `from ..tools import clean`          | Two dots mean: the package above     |
+
+</Compare>
+
+<Example title="One module uses another">
+
+```python
+# file: shop/__init__.py
+
+# file: shop/prices.py
+def with_tax(price):
+    return price * 118 / 100
+
+
+# file: shop/orders.py
+from .prices import with_tax
+
+
+def order_total(prices):
+    return sum(with_tax(price) for price in prices)
+
+
+# file: main.py
+from shop.orders import order_total
+
+print(order_total([100, 200]))
+```
+
+```text
+354.0
+```
+
+</Example>
+
+Both kinds are correct. An absolute import is clear at every place. A relative import is shorter, and still works if you rename the package. Choose one kind for a project. Avoid more than two dots.
+
+<Callout type="mistake" title="import prices">
+Inside `shop/orders.py`, `import prices` does not find the neighbour. Python searches from the folder of the started program, not from the folder of the present file. You must write `from . import prices` or `from shop import prices`.
+</Callout>
+
+## Public names
+
+Python has no strict private area. There are two agreements instead:
+
+- A name with an underscore at the beginning, such as `_round_up`, is **internal**. Others should not use it, because it may change.
+- The list `__all__` in a module names everything that is public. `from module import *` takes only these names, and many tools read the list too.
+
+`__all__` does not block a direct import. It is documentation that tools understand.
+
+## Starting a package
+
+If you start a file **inside** a package directly, its relative imports fail:
+
+```text
+$ python shop/report.py
+Traceback (most recent call last):
+  File "/Users/asha/project/shop/report.py", line 1, in <module>
+    from .prices import with_tax
+ImportError: attempted relative import with no known parent package
+```
+
+Python treats the file as a single program, and does not know that it belongs to `shop`. Start it as a **module** instead, from the folder above the package. Use dots, and leave out `.py`:
+
+```bash
+python -m shop.report
+```
+
+To start the whole package with `python -m shop`, add a file `__main__.py`. Python runs this file.
+
+<Example title="The file __main__.py">
+
+```python
+# file: shop/__init__.py
+
+# file: shop/prices.py
+def with_tax(price):
+    return price * 118 / 100
+
+
+# file: shop/__main__.py
+from .prices import with_tax
+
+
+def main():
+    print("Welcome to the shop")
+    print("A pen costs", with_tax(10))
+
+
+if __name__ == "__main__":
+    main()
+
+# file: main.py
+import runpy
+
+# The same as "python -m shop" in a terminal.
+runpy.run_module("shop", run_name="__main__")
+```
+
+```text
+Welcome to the shop
+A pen costs 11.8
+```
+
+</Example>
+
+You already know this way of starting programs: `python -m pip` and `python -m venv` are packages of this kind.
+
+## Dividing a program
+
+Here is a useful structure for a small program:
+
+```text
+expenses/
+├── __init__.py
+├── __main__.py     starts the program
+├── storage.py      reads and writes the file
+├── reports.py      calculates the totals
+└── cli.py          asks the user and prints
+```
+
+Each module has one task. The imports go in one direction: `cli` uses `reports` and `storage`, but these two do not know `cli`. So you can use the calculations in a website later, without any change.
+
+Do not create a package too early. A program with 200 lines is often easier to read in one file. Divide it when you can name the parts clearly.
+
+## Folders without an init file
+
+A folder without `__init__.py` can also be imported. It is then called a **namespace package**. This feature exists for large organisations that spread one package over several folders.
+
+For your own packages, always add `__init__.py`. Some tools do not find a folder without it, and the reader cannot see whether it was forgotten.

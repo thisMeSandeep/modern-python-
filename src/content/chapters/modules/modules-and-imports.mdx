@@ -1,0 +1,270 @@
+---
+title: Modules and Imports
+summary: Divide a program into several files, import what you need, and write files that work both as a program and as a module.
+runtime: browser
+outcomes:
+  - Create your own module and import it.
+  - Choose between the different forms of import.
+  - Use the name check to separate a program from its functions.
+  - Explain what happens during an import.
+prerequisites:
+  - functions/defining-functions
+concepts:
+  - { id: using-a-module, title: import }
+  - { id: forms-of-import, title: 'from ... import and as' }
+  - { id: your-own-module, title: What a module is }
+  - { id: what-happens-during-an-import, title: Code runs once }
+  - { id: program-or-module, title: The __main__ check }
+  - { id: the-problem-with-a-star, title: 'import *' }
+  - { id: the-standard-library, title: The standard library }
+  - { id: where-to-write-imports, title: Order of imports }
+---
+
+A program with 2,000 lines in one file is hard to read. You need twenty minutes to find a function, and two people cannot easily work on it. So larger programs are divided into several files. Each Python file is a **module**, and `import` connects them.
+
+## Using a module
+
+Python comes with many ready modules. `math` contains mathematical functions.
+
+<Example title="A ready module">
+
+```python
+import math
+
+print(math.sqrt(81))
+print(math.pi)
+print(math.ceil(4.2))
+```
+
+```text
+9.0
+3.141592653589793
+5
+```
+
+</Example>
+
+`import math` creates the name `math` in your program. With a dot, you reach the names **inside** the module.
+
+A module has its own global names. So `math.pi` never disturbs a variable `pi` in your program. This is the same idea as the [scope](/learn/functions/scope/) of a function, but for a whole file.
+
+## Forms of import
+
+<Compare label="Forms of import">
+
+| Form                              | You write later     | Use it when                                    |
+| --------------------------------- | ------------------- | ---------------------------------------------- |
+| `import math`                     | `math.sqrt(9)`      | You use several names, or the origin should be visible |
+| `from math import sqrt`           | `sqrt(9)`           | You use a few names often                      |
+| `import statistics as stats`      | `stats.mean(x)`     | The name is long, or has a usual short form    |
+| `from math import sqrt as root`   | `root(9)`           | Two names would be the same                    |
+
+</Compare>
+
+<Example title="Four forms">
+
+```python
+import math
+import statistics as stats
+from math import floor, sqrt
+from pathlib import Path as FilePath
+
+print(math.floor(2.7), floor(2.7), sqrt(16))
+print(stats.mean([2, 4, 9]))
+print(FilePath("notes.txt").suffix)
+```
+
+```text
+2 2 4.0
+5
+.txt
+```
+
+</Example>
+
+Use `as` with care. Some short names are known to everybody, such as `import numpy as np`. Your own abbreviations only make the reader search.
+
+## Your own module
+
+Every file that ends with `.py` can be imported. This program has two files:
+
+<Example title="A program with two files">
+
+```python
+# file: shop.py
+GST_RATE = 18
+
+
+def with_tax(price):
+    return price * (100 + GST_RATE) / 100
+
+
+# file: main.py
+import shop
+
+print(shop.GST_RATE)
+print(shop.with_tax(200))
+```
+
+```text
+18
+236.0
+```
+
+</Example>
+
+<Callout type="note" title="several files on this website">
+A line such as `# file: shop.py` starts a new file. The website creates the files and runs `main.py`. On your computer, create two separate files in the same folder, without these lines, and run `python main.py`.
+</Callout>
+
+In the import, you write the name **without** `.py`. The name of the file becomes a name in Python, so it must follow the rules for variables: small letters, digits and underscores. A file named `my-shop.py` cannot be imported with a normal `import`.
+
+Put things together that belong together. A module `prices.py` with everything about prices is good. A module `utils.py` with thirty unrelated functions soon becomes a place where nobody finds anything.
+
+## What happens during an import
+
+At the **first** import of a module, Python does three things:
+
+1. It finds the file.
+2. It runs the **whole file** from top to bottom, and stores the resulting names in a module object.
+3. It connects the module object with a name in your file.
+
+At each later import, Python uses the stored module object. The file does not run again.
+
+<Example title="It runs only once">
+
+```python
+# file: settings.py
+print("settings.py is running")
+theme = "light"
+
+# file: main.py
+import settings
+import settings
+from settings import theme
+
+print(theme)
+
+settings.theme = "dark"
+print(settings.theme, theme)
+```
+
+```text
+settings.py is running
+light
+dark light
+```
+
+</Example>
+
+The second part shows a detail that often surprises. `from settings import theme` creates a **separate name** for the value at this moment. When `settings.theme` changes later, your name `theme` still refers to the old value. So for values that can change, use `settings.theme`.
+
+Since the whole file runs, a module should only define things at its top level: constants, functions and classes. Slow work, input or printing does not belong there. Otherwise it happens at every start, just because somebody needs one function.
+
+## Program or module
+
+You want to run `shop.py` directly to try it, and also import its functions somewhere else. The trial code must not run during the import.
+
+Python gives every module a variable `__name__`. In the file that you start, it is `"__main__"`. In an imported file, it is the name of the module.
+
+<Example title="The name of a module">
+
+```python
+# file: shop.py
+def total(prices):
+    return sum(prices)
+
+
+print("In shop.py:", __name__)
+
+if __name__ == "__main__":
+    print("Trial:", total([1, 2, 3]))
+
+# file: main.py
+import shop
+
+print("In main.py:", __name__)
+print(shop.total([10, 20]))
+```
+
+```text
+In shop.py: shop
+In main.py: __main__
+30
+```
+
+</Example>
+
+`Trial:` is not printed, because `shop.py` was imported. With `python shop.py`, it would be.
+
+This is the usual form of a program file:
+
+```python
+def main():
+    prices = [10, 20]
+    print(sum(prices))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+The function `main` keeps its variables local, and another file can import and call it. Use this form for every file that is meant to be started.
+
+## The problem with a star
+
+`from math import *` imports all public names of the module. Do not use it in programs, for two reasons:
+
+- The reader cannot see where a name comes from.
+- It can silently replace your names, or the names of another module.
+
+<Example title="A name is replaced">
+
+```python
+from math import *
+
+e = 5
+print(round(pow(2, 3)), pow(2, 3))
+
+from math import *
+
+print(e)
+```
+
+```text
+8 8.0
+2.718281828459045
+```
+
+</Example>
+
+The built-in `pow(2, 3)` gives `8`. After the star import, `pow` is the function of `math`, which gives `8.0`. The second import also replaced the variable `e`. The star is acceptable only for short experiments in the interactive Python.
+
+## The standard library
+
+The modules that come with Python are called the **standard library**. You need no installation for them. You have already met `json`, `csv`, `pathlib`, `copy` and `collections`.
+
+Before you write a general function, look at the [list of modules](https://docs.python.org/3/library/) in the official documentation. A ready function is tested and known to other developers. [Section 18](/learn/stdlib/stdlib-tour/) shows the most useful modules.
+
+To see what a module offers, use `dir(math)` for the names and `help(math.sqrt)` for an explanation.
+
+Modules from other people must be installed first. [pip](/learn/environment-packaging/pip/) shows how.
+
+## Where to write imports
+
+Write all imports at the top of the file, one module in each line. Divide them into three groups, with an empty line between them:
+
+```python
+import json
+from pathlib import Path
+
+import requests
+
+from shop import with_tax
+```
+
+1. Modules of the standard library
+2. Installed modules
+3. Your own modules
+
+The reader then sees immediately what the file needs. Tools such as Ruff can sort the lines for you. [How Imports Are Found](/learn/modules/import-system/) describes the rare cases in which an import belongs inside a function.

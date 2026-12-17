@@ -1,0 +1,204 @@
+items:
+  - id: script-to-package
+    title: From a script to a package
+    type: refactor
+    difficulty: hard
+    prompt: |
+      This program reads expenses, calculates and prints, all in one file. Divide it into the package `expenses`, with these files:
+
+      - `expenses/__init__.py`
+      - `expenses/parsing.py` with `parse_line(line)` and `parse_all(text)`
+      - `expenses/reports.py` with `total(items)` and `by_category(items)`
+      - `expenses/cli.py` with `show(text)`, which prints the report
+      - `main.py`, which contains the text and calls `show`
+
+      Only `cli.py` may print. The output must stay the same.
+    starter: |
+      TEXT = """
+      food, lunch, 120
+      travel, bus, 30
+      food, tea, 20
+      """
+
+
+      def parse_line(line):
+          category, name, amount = [part.strip() for part in line.split(",")]
+          return {"category": category, "name": name, "amount": int(amount)}
+
+
+      items = []
+      for line in TEXT.splitlines():
+          if line.strip():
+              items.append(parse_line(line))
+
+      total = 0
+      for item in items:
+          total += item["amount"]
+
+      categories = {}
+      for item in items:
+          name = item["category"]
+          categories[name] = categories.get(name, 0) + item["amount"]
+
+      print(f"{len(items)} expenses, total {total}")
+      for name, amount in sorted(categories.items()):
+          print(f"{name}: {amount}")
+    solution: |
+      # file: expenses/__init__.py
+
+      # file: expenses/parsing.py
+      def parse_line(line):
+          category, name, amount = [part.strip() for part in line.split(",")]
+          return {"category": category, "name": name, "amount": int(amount)}
+
+
+      def parse_all(text):
+          return [parse_line(line) for line in text.splitlines() if line.strip()]
+
+
+      # file: expenses/reports.py
+      def total(items):
+          return sum(item["amount"] for item in items)
+
+
+      def by_category(items):
+          categories = {}
+          for item in items:
+              name = item["category"]
+              categories[name] = categories.get(name, 0) + item["amount"]
+          return categories
+
+
+      # file: expenses/cli.py
+      from .parsing import parse_all
+      from .reports import by_category, total
+
+
+      def show(text):
+          items = parse_all(text)
+          print(f"{len(items)} expenses, total {total(items)}")
+          for name, amount in sorted(by_category(items).items()):
+              print(f"{name}: {amount}")
+
+
+      # file: main.py
+      from expenses.cli import show
+
+      TEXT = """
+      food, lunch, 120
+      travel, bus, 30
+      food, tea, 20
+      """
+
+      if __name__ == "__main__":
+          show(TEXT)
+    hints:
+      - Begin with `parsing.py`, because it needs no other module.
+      - The functions in `reports.py` receive the items and return a result.
+      - Inside the package, use relative imports, such as `from .parsing import parse_all`.
+    explanation: |
+      The imports go in one direction: `main` uses `cli`, and `cli` uses the other two. `parsing` and `reports` do not know each other, and do not print. So you can check them with simple values, and use them in another program.
+    tests:
+      - name: prints the same report
+        stdout: |
+          3 expenses, total 170
+          food: 140
+          travel: 30
+      - name: has a module for parsing
+        code: |
+          from expenses.parsing import parse_all, parse_line
+          item = {"category": "food", "name": "tea", "amount": 5}
+          assert parse_line("food, tea, 5") == item
+          assert parse_all("food, tea, 5\n\n") == [item]
+      - name: has a module for reports
+        code: |
+          from expenses.reports import by_category, total
+          items = [{"category": "a", "name": "x", "amount": 1}, {"category": "a", "name": "y", "amount": 2}]
+          assert total(items) == 3
+          assert by_category(items) == {"a": 3}
+      - name: prints only in cli.py
+        code: |
+          from pathlib import Path
+          for name in ["parsing", "reports"]:
+              source = Path(f"expenses/{name}.py").read_text(encoding="utf-8")
+              assert "print(" not in source, f"{name}.py prints something"
+
+  - id: circular-package
+    title: A circle in a package
+    type: fix-the-bug
+    difficulty: hard
+    prompt: |
+      The program stops with an `ImportError` because of a circular import. Correct the package. The functions `add_order` in `library/orders.py` and `describe` in `library/books.py` must stay there. The program should print:
+
+      ```text
+      Ordered: Python Basics (350)
+      ```
+    starter: |
+      # file: library/__init__.py
+
+      # file: library/books.py
+      from .orders import CURRENCY_DIGITS
+
+      BOOKS = {1: ("Python Basics", 350.0)}
+
+
+      def describe(book_id):
+          title, price = BOOKS[book_id]
+          return f"{title} ({price:.{CURRENCY_DIGITS}f})"
+
+
+      # file: library/orders.py
+      from .books import describe
+
+      CURRENCY_DIGITS = 0
+
+
+      def add_order(book_id):
+          return f"Ordered: {describe(book_id)}"
+
+
+      # file: main.py
+      from library.orders import add_order
+
+      print(add_order(1))
+    solution: |
+      # file: library/__init__.py
+
+      # file: library/settings.py
+      CURRENCY_DIGITS = 0
+
+      # file: library/books.py
+      from .settings import CURRENCY_DIGITS
+
+      BOOKS = {1: ("Python Basics", 350.0)}
+
+
+      def describe(book_id):
+          title, price = BOOKS[book_id]
+          return f"{title} ({price:.{CURRENCY_DIGITS}f})"
+
+
+      # file: library/orders.py
+      from .books import describe
+
+
+      def add_order(book_id):
+          return f"Ordered: {describe(book_id)}"
+
+
+      # file: main.py
+      from library.orders import add_order
+
+      print(add_order(1))
+    hints:
+      - What does `books.py` need from `orders.py`? Does it really belong there?
+      - A module for settings should not import any other module of the package.
+    explanation: |
+      The constant was in the wrong place. Moving the line `CURRENCY_DIGITS = 0` above the import in `orders.py` would also remove the error, but only by luck. The circle would remain, and the next person who sorts the imports would bring the error back.
+    tests:
+      - { name: prints the order, stdout: 'Ordered: Python Basics (350)' }
+      - name: has no circle
+        code: |
+          from pathlib import Path
+          source = Path("library/books.py").read_text(encoding="utf-8")
+          assert "orders" not in source, "books.py still imports from orders.py"

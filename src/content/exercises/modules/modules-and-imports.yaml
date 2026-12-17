@@ -1,0 +1,225 @@
+items:
+  - id: order-of-execution
+    title: What runs first?
+    type: predict-the-output
+    difficulty: easy
+    prompt: The file `tools.py` runs during the first import.
+    code: |
+      # file: tools.py
+      print("loading", __name__)
+
+
+      def double(x):
+          return x * 2
+
+
+      # file: main.py
+      print("start")
+      import tools
+      from tools import double
+
+      print(tools.double(2) + double(3))
+    output: |
+      start
+      loading tools
+      10
+    explanation: |
+      The whole file runs at the first import. The second import uses the stored module, so `loading` appears only once.
+
+  - id: create-a-module
+    title: Create a module
+    type: implement
+    difficulty: easy
+    prompt: |
+      Move the function `area` into a separate file `shapes.py`, and import it in `main.py`. The program should still print `12`.
+    starter: |
+      def area(width, height):
+          return width * height
+
+
+      print(area(3, 4))
+    solution: |
+      # file: shapes.py
+      def area(width, height):
+          return width * height
+
+
+      # file: main.py
+      from shapes import area
+
+      print(area(3, 4))
+    hints:
+      - 'The program must begin with the line `# file: shapes.py`.'
+      - 'The last part begins with `# file: main.py`.'
+      - Both `import shapes` and `from shapes import area` are right.
+    explanation: |
+      `shapes.py` now contains only a definition, so every program can import it without a side effect. The printing stays in `main.py`.
+    tests:
+      - { name: prints the same result, stdout: '12' }
+      - name: defines the function in shapes.py
+        code: |
+          import importlib.util
+          assert importlib.util.find_spec("shapes"), "There is no file shapes.py"
+          import shapes
+          assert shapes.area(2, 5) == 10
+
+  - id: unwanted-output
+    title: Unwanted output
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `main.py` needs only the function `average`. But the import also runs the trial code of `marks.py`. Change `marks.py`, so that the trial runs only when the file is started directly. The program should print only `15.0`.
+    starter: |
+      # file: marks.py
+      def average(marks):
+          return sum(marks) / len(marks)
+
+
+      print("Trial:", average([1, 2, 3]))
+
+      # file: main.py
+      from marks import average
+
+      print(average([10, 20]))
+    solution: |
+      # file: marks.py
+      def average(marks):
+          return sum(marks) / len(marks)
+
+
+      if __name__ == "__main__":
+          print("Trial:", average([1, 2, 3]))
+
+      # file: main.py
+      from marks import average
+
+      print(average([10, 20]))
+    hints:
+      - What is the value of `__name__` in an imported file?
+    explanation: |
+      During the import, `__name__` is `"marks"`, so the block is skipped. With `python marks.py`, it is `"__main__"`, and the trial runs.
+    tests:
+      - { name: prints only the average, stdout: '15.0' }
+      - name: keeps the trial
+        code: |
+          import contextlib, io, runpy
+          output = io.StringIO()
+          with contextlib.redirect_stdout(output):
+              runpy.run_path("marks.py", run_name="__main__")
+          assert "Trial: 2.0" in output.getvalue(), "The trial does not run when marks.py is started"
+
+  - id: old-value
+    title: The old price
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      After `set_rate(10)`, the program should print `10`. It prints `5`. Correct `main.py`. Do not change `rates.py`.
+    starter: |
+      # file: rates.py
+      rate = 5
+
+
+      def set_rate(value):
+          global rate
+          rate = value
+
+
+      # file: main.py
+      from rates import rate, set_rate
+
+      set_rate(10)
+      print(rate)
+    solution: |
+      # file: rates.py
+      rate = 5
+
+
+      def set_rate(value):
+          global rate
+          rate = value
+
+
+      # file: main.py
+      import rates
+
+      rates.set_rate(10)
+      print(rates.rate)
+    hints:
+      - '`from rates import rate` creates a second name. When?'
+    explanation: |
+      The `from` form connects your name with the value at the time of the import. `set_rate` changes the name inside the module `rates`, and yours stays the same. With `rates.rate`, you always read the present value. It is even better to avoid such changing global values.
+    tests:
+      - { name: prints the new rate, stdout: '10' }
+
+  - id: script-to-program
+    title: A clean program file
+    type: refactor
+    difficulty: medium
+    prompt: |
+      This file works when you start it. But another file that imports `to_celsius` would also ask for input. Bring the file into the usual form: a function `main()` for the program, called only when the file is started.
+    starter: |
+      def to_celsius(fahrenheit):
+          return round((fahrenheit - 32) * 5 / 9, 1)
+
+
+      value = float(input())
+      print(to_celsius(value))
+    solution: |
+      def to_celsius(fahrenheit):
+          return round((fahrenheit - 32) * 5 / 9, 1)
+
+
+      def main():
+          value = float(input())
+          print(to_celsius(value))
+
+
+      if __name__ == "__main__":
+          main()
+    hints:
+      - Put the last two lines into `main()`.
+    explanation: |
+      Now the file is a program and a module at the same time. `value` is also no longer global.
+    tests:
+      - { name: still works as a program, stdin: '212', stdout: '100.0' }
+      - name: can be imported without asking
+        stdin: '0'
+        code: |
+          import contextlib, io, linecache
+          from pathlib import Path
+          Path("convert.py").write_text("".join(linecache.getlines("main.py")), encoding="utf-8")
+          output = io.StringIO()
+          with contextlib.redirect_stdout(output):
+              import convert
+          assert output.getvalue() == "", "The import prints something"
+          assert convert.to_celsius(32) == 0.0
+          assert callable(convert.main), "There is no function main"
+
+  - id: star-review
+    title: Where does it come from?
+    type: concept
+    difficulty: easy
+    prompt: |
+      A file begins like this:
+
+      ```python
+      from math import *
+      from statistics import *
+      from our_tools import *
+
+      print(mode(data), floor(limit), clean(text))
+      ```
+
+      What problems do you see? How would you write it?
+    explanation: |
+      - Nobody can see which module contains `mode` or `clean`. You must open all three.
+      - If two modules have the same name, the last import wins, without a warning.
+      - If `our_tools` gets a new function `floor` next month, this file suddenly uses it.
+      - Editors and checking tools cannot find misspelled names reliably.
+
+      ```python
+      from math import floor
+      from statistics import mode
+
+      from our_tools import clean
+      ```
