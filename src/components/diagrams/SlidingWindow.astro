@@ -1,0 +1,43 @@
+---
+import Diagram from '../Diagram.astro';
+
+const letters = [...'abbacd'];
+const rows = [
+  { left: 0, right: 3, note: '2 letters' },
+  { left: 3, right: 4, note: '2 letters' },
+  { left: 4, right: 5, note: '2 letters' },
+];
+---
+
+<Diagram
+  width={480}
+  height={190}
+  label="The text abbacd. The window first covers abba, then moves to ac, and then to cd."
+  caption="At most 2 different letters: the right end takes a letter in, and the left end follows."
+>
+  {rows.map(({ left, right, note }, row) => (
+    <>
+      <rect
+        class="d-box d-good"
+        x={60 + left * 46}
+        y={12 + row * 60}
+        width={(right - left + 1) * 46}
+        height="42"
+        rx="6"
+      />
+      {letters.map((letter, index) => (
+        <text
+          class={index >= left && index <= right ? 'd-code' : 'd-title'}
+          x={83 + index * 46}
+          y={38 + row * 60}
+          text-anchor="middle"
+        >
+          {letter}
+        </text>
+      ))}
+      <text class="d-note" x="356" y={38 + row * 60}>
+        {note}
+      </text>
+    </>
+  ))}
+</Diagram>

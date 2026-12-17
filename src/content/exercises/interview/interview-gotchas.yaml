@@ -1,0 +1,791 @@
+items:
+  - id: default-list
+    title: 'Three calls'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      def add(item, items=[]):
+          items.append(item)
+          return items
+
+
+      print(add("tea"))
+      print(add("milk", []))
+      print(add("salt"))
+    output: |
+      ['tea']
+      ['milk']
+      ['tea', 'salt']
+    explanation: |
+      The default list is created once, when `def` runs. The second call uses its own list. The third call uses the default again, which still contains `tea`.
+
+  - id: default-value
+    title: 'When is the price read?'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      price = 10
+
+
+      def cost(count, unit=price):
+          return count * unit
+
+
+      price = 50
+      print(cost(2))
+    output: |
+      20
+    explanation: |
+      The default value is calculated at the definition. At that moment, `price` was 10. The later change has no effect.
+
+  - id: two-names
+    title: 'Two names'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      a = [1, 2]
+      b = a
+      b += [3]
+      a = a + [4]
+      print(a)
+      print(b)
+    output: |
+      [1, 2, 3, 4]
+      [1, 2, 3]
+    explanation: |
+      For a list, `+=` changes the same object, so both names see the 3. `a + [4]` creates a new list, and only `a` refers to it.
+
+  - id: tuple-plus
+    title: 'The same with a tuple'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      a = (1, 2)
+      b = a
+      b += (3,)
+      print(a, b)
+    output: |
+      (1, 2) (1, 2, 3)
+    explanation: |
+      A tuple cannot change. So `+=` creates a new tuple for `b`, and `a` keeps the old one.
+
+  - id: chained
+    title: 'A chain of comparisons'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      print(1 < 3 < 2)
+      print((1 < 3) < 2)
+      print(5 > 3 == 3)
+    output: |
+      False
+      True
+      True
+    explanation: |
+      `1 < 3 < 2` means `1 < 3 and 3 < 2`. In the second line, `True < 2` is compared, and `True` counts as 1. The third line means `5 > 3 and 3 == 3`.
+
+  - id: round-half
+    title: 'Rounding'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      print(round(0.5), round(1.5), round(2.5))
+      print(int(-2.7), -7 // 2, -7 % 3)
+    output: |
+      0 2 2
+      -2 -4 2
+    explanation: |
+      `round` goes to the nearest **even** number when the value is exactly in the middle. `int` cuts off the decimals, `//` rounds down, and `%` has the sign of the second number.
+
+  - id: bool-sum
+    title: 'Adding truth values'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      print(True + True)
+      print(sum(n > 2 for n in [1, 2, 3, 4]))
+      print(isinstance(True, int), True == 1.0)
+    output: |
+      2
+      2
+      True True
+    explanation: |
+      `bool` is a subclass of `int`. `True` has the value 1, and `False` the value 0. This is useful for counting.
+
+  - id: or-and
+    title: 'What comes back?'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      print(0 or "empty")
+      print("a" and "b")
+      print([] and 1 / 0)
+      print(None or 0 or "")
+    output: |+
+      empty
+      b
+      []
+
+    explanation: |
+      `and` and `or` return one of the operands. `1 / 0` is never calculated, because the empty list already decides. If all operands of `or` count as false, the last one is returned. It is an empty text here, so the last line is empty.
+
+  - id: sort-none
+    title: 'The sorted list'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      numbers = [3, 1, 2]
+      result = numbers.sort()
+      print(result, numbers)
+      print(sorted("bca"))
+    output: |
+      None [1, 2, 3]
+      ['a', 'b', 'c']
+    explanation: |
+      `sort` changes the list, and returns `None`. `sorted` always returns a list, also for a text.
+
+  - id: text-true
+    title: 'A word that means no'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      answers = ["False", "0", "", " "]
+      print([bool(answer) for answer in answers])
+    output: |
+      [True, True, False, True]
+    explanation: |
+      Only the empty text counts as false. The content is not important, so `"False"` is true. A space is also a character.
+
+  - id: strip-chars
+    title: 'Remove the ending'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      print("report.txt".rstrip(".txt"))
+      print("report.txt".removesuffix(".txt"))
+    output: |
+      repor
+      report
+    explanation: |
+      `rstrip` removes **characters**, and not a word. It removes `t`, `x`, `t` and `.`, and then also the `t` of `report`. `removesuffix` removes exactly the given ending.
+
+  - id: slice-end
+    title: 'Outside the list'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      letters = ["a", "b", "c"]
+      print(letters[1:100])
+      print(letters[5:])
+      print(letters[::-1][0])
+    output: |
+      ['b', 'c']
+      []
+      c
+    explanation: |
+      A slice outside the list gives no error, only fewer items. `letters[5]` alone would raise an `IndexError`.
+
+  - id: loop-else
+    title: 'What was found?'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      for number in [3, 5, 7]:
+          if number % 2 == 0:
+              break
+      else:
+          print("no even number")
+      print(number)
+    output: |
+      no even number
+      7
+    explanation: |
+      The `else` of a loop runs if there was no `break`. The name `number` still exists after the loop, with its last value.
+
+  - id: star
+    title: 'Catch the rest'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      first, *middle, last = "tea"
+      print(first, middle, last)
+      first, *rest = [1]
+      print(rest)
+    output: |
+      t ['e'] a
+      []
+    explanation: |
+      The name with the star always gets a **list**, which can be empty. A text is unpacked into its characters.
+
+  - id: zip-short
+    title: 'Not everything fits'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      names = ["Asha", "Ravi", "Meera"]
+      marks = [80, 90]
+      print(list(zip(names, marks)))
+      pairs = zip(names, marks)
+      print(len(list(pairs)), len(list(pairs)))
+    output: |
+      [('Asha', 80), ('Ravi', 90)]
+      2 0
+    explanation: |
+      `zip` stops at the shortest input, without an error. It is also an iterator, so the second `list` gets nothing. `strict=True` raises an error for different lengths.
+
+  - id: string-concat
+    title: 'A missing comma'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print?
+    code: |
+      cities = ["Pune", "Goa" "Delhi", "Agra"]
+      print(len(cities), cities[1])
+    output: |
+      3 GoaDelhi
+    explanation: |
+      Two texts next to each other are joined to one. The comma after `"Goa"` is missing, and Python gives no error.
+
+  - id: dict-keys
+    title: 'How many entries?'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      data = {1: "a", True: "b", 1.0: "c"}
+      print(data)
+      print(len({0, False, 0.0}))
+    output: |
+      {1: 'c'}
+      1
+    explanation: |
+      `1`, `True` and `1.0` are equal, and have the same hash. So they are the same key. The first key stays, and the value is replaced.
+
+  - id: late-binding
+    title: 'Three functions'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      functions = [lambda x: x * n for n in range(3)]
+      print([function(10) for function in functions])
+      functions = [lambda x, n=n: x * n for n in range(3)]
+      print([function(10) for function in functions])
+    output: |
+      [20, 20, 20]
+      [0, 10, 20]
+    explanation: |
+      The functions read `n` only when they are called. Then it is 2 for all of them. A default value stores the number at the definition.
+
+  - id: comprehension-scope
+    title: 'The name outside'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      x = "outside"
+      squares = [x * x for x in range(4)]
+      print(squares, x)
+      for x in range(4):
+          pass
+      print(x)
+    output: |
+      [0, 1, 4, 9] outside
+      3
+    explanation: |
+      A comprehension has its own scope, so the outer `x` is not touched. A `for` loop has no scope of its own, and overwrites `x`.
+
+  - id: grid
+    title: 'The seat plan'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      grid = [[0] * 3] * 2
+      grid[0][1] = 5
+      print(grid)
+      grid = [[0] * 3 for _ in range(2)]
+      grid[0][1] = 5
+      print(grid)
+    output: |
+      [[0, 5, 0], [0, 5, 0]]
+      [[0, 5, 0], [0, 0, 0]]
+    explanation: |
+      `* 2` repeats the reference to **one** inner list. The comprehension creates a new inner list each time. `[0] * 3` is no problem, because numbers cannot change.
+
+  - id: shallow
+    title: 'Only the surface'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      original = {"name": "Asha", "marks": [80]}
+      copy = original.copy()
+      copy["name"] = "Ravi"
+      copy["marks"].append(90)
+      print(original)
+    output: |
+      {'name': 'Asha', 'marks': [80, 90]}
+    explanation: |
+      `copy` is shallow. The assignment changes only the new dictionary. But both dictionaries refer to the same list of marks.
+
+  - id: remove-loop
+    title: 'Remove the small numbers'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      numbers = [1, 2, 3, 10, 4]
+      for number in numbers:
+          if number < 5:
+              numbers.remove(number)
+      print(numbers)
+    output: |
+      [2, 10]
+    explanation: |
+      After each `remove`, the other items move one place to the left, and the loop goes one place to the right. So the next item is skipped. Build a new list: `[n for n in numbers if n >= 5]`.
+
+  - id: generator-twice
+    title: 'Used up'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      squares = (n * n for n in range(4))
+      print(4 in squares)
+      print(list(squares))
+      print(sum(squares))
+    output: |
+      True
+      [9]
+      0
+    explanation: |
+      `in` takes values from the generator until it finds 4, so 0, 1 and 4 are gone. `list` takes the 9, and for `sum` nothing is left.
+
+  - id: lazy-source
+    title: 'The list changes later'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      numbers = [1, 2]
+      doubled = (n * 2 for n in numbers)
+      numbers.append(3)
+      numbers = [100]
+      print(list(doubled))
+    output: |
+      [2, 4, 6]
+    explanation: |
+      The generator got the list object when it was created. It sees the later `append`, because the object is the same. The new assignment changes only the name `numbers`.
+
+  - id: class-list
+    title: 'Shared members'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      class Team:
+          members = []
+          size = 0
+
+          def add(self, name):
+              self.members.append(name)
+              self.size += 1
+
+
+      a, b = Team(), Team()
+      a.add("Asha")
+      print(b.members, b.size, a.size, Team.size)
+    output: |
+      ['Asha'] 0 1 0
+    explanation: |
+      `append` changes the one list of the class. `self.size += 1` reads the class attribute, and then creates an **instance** attribute in `a`. So `b.size` and `Team.size` stay 0.
+
+  - id: class-attribute
+    title: 'Change the class'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      class Shop:
+          tax = 5
+
+
+      a, b = Shop(), Shop()
+      a.tax = 12
+      Shop.tax = 18
+      print(a.tax, b.tax)
+      del a.tax
+      print(a.tax)
+    output: |
+      12 18
+      18
+    explanation: |
+      `a.tax = 12` creates an attribute in the object, which hides the one of the class. `b` has none, so it sees the new value of the class. After `del`, `a` sees it too.
+
+  - id: finally-order
+    title: 'In which order?'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      def work():
+          try:
+              print("try")
+              return "result"
+          except ValueError:
+              print("except")
+          else:
+              print("else")
+          finally:
+              print("finally")
+
+
+      print(work())
+    output: |
+      try
+      finally
+      result
+    explanation: |
+      `else` runs only if the block reaches its **end**. The `return` leaves it before. `finally` runs in every case, before the result reaches the caller.
+
+  - id: finally-value
+    title: 'Too late'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      def count():
+          number = 1
+          try:
+              return number
+          finally:
+              number = 99
+
+
+      def names():
+          items = ["a"]
+          try:
+              return items
+          finally:
+              items.append("b")
+
+
+      print(count(), names())
+    output: |
+      1 ['a', 'b']
+    explanation: |
+      The value of `return` is fixed before `finally` runs. A new assignment changes nothing. But the list is the same object, and the change in it is visible.
+
+  - id: except-order
+    title: 'Which handler?'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      for value in ["x", None]:
+          try:
+              int(value)
+          except (ValueError, TypeError) as error:
+              print(type(error).__name__)
+          except Exception:
+              print("other")
+          else:
+              print("fine")
+    output: |
+      ValueError
+      TypeError
+    explanation: |
+      `int("x")` has the right type but a wrong value, so it is a `ValueError`. `int(None)` has the wrong type, so it is a `TypeError`. Only the first suitable handler runs.
+
+  - id: unbound
+    title: 'Read before assignment'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      count = 5
+
+
+      def show():
+          try:
+              print(count)
+          except UnboundLocalError:
+              print("no value")
+          count = 1
+
+
+      show()
+      print(count)
+    output: |
+      no value
+      5
+    explanation: |
+      Because `count` is assigned somewhere in the function, it is a local name in the whole body. At the `print`, it has no value yet. The global `count` is not touched.
+
+  - id: method-call
+    title: 'self or not'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      class Calculator:
+          def add(self, a, b):
+              return a + b
+
+
+      calculator = Calculator()
+      add = calculator.add
+      print(add(2, 3))
+      print(Calculator.add(calculator, 2, 3))
+      print(calculator.add is calculator.add)
+    output: |
+      5
+      5
+      False
+    explanation: |
+      `calculator.add` creates a bound method, which remembers its object. It is a new object at each access, so `is` gives `False`. `==` would give `True`.
+
+  - id: equality-hash
+    title: 'Equal dates in a set'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Point:
+          x: int
+
+
+      @dataclass(frozen=True)
+      class Place:
+          x: int
+
+
+      print(Point(1) == Point(1), len({Place(1), Place(1)}))
+      try:
+          {Point(1)}
+      except TypeError:
+          print("not hashable")
+    output: |
+      True 1
+      not hashable
+    explanation: |
+      A dataclass gets `__eq__`. Without `frozen=True`, it has no hash, because its fields can change. So it cannot be in a set.
+
+  - id: all-empty
+    title: 'Nothing at all'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      print(all([]), any([]))
+      print(sum([]), max([], default="none"))
+      print("".join([]) == "", [] == ())
+    output: |
+      True False
+      0 none
+      True False
+    explanation: |
+      `all([])` is true, because no item breaks the rule. `max([])` without a default would raise a `ValueError`. A list and a tuple are never equal, also when both are empty.
+
+  - id: nested-yield
+    title: 'When does the check run?'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      def read(size):
+          print("checking")
+          if size < 1:
+              raise ValueError("too small")
+          yield size
+
+
+      reader = read(0)
+      print("created")
+      try:
+          next(reader)
+      except ValueError as error:
+          print(error)
+    output: |
+      created
+      checking
+      too small
+    explanation: |
+      The call of a generator function runs nothing. `checking` is printed only at the first `next`, after `created`.
+
+  - id: decorator-time
+    title: 'Decorated'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      def log(function):
+          print("decorating")
+
+          def wrapper(*args):
+              print("calling")
+              return function(*args)
+
+          return wrapper
+
+
+      @log
+      def double(x):
+          return x * 2
+
+
+      print("start")
+      print(double(4))
+      print(double.__name__)
+    output: |
+      decorating
+      start
+      calling
+      8
+      wrapper
+    explanation: |
+      The decorator runs once, at the definition, so before `start`. Without `functools.wraps`, the function has the name of its wrapper.
+
+  - id: is-numbers
+    title: 'The same number?'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print?
+    code: |
+      a = int("500")
+      b = int("500")
+      c = a
+      print(a == b, a is c)
+      print([1] is [1], [1] == [1])
+    output: |
+      True True
+      False True
+    explanation: |
+      Both values are equal. `c` is a second name for the same object, so `is` is true. Each `[1]` creates a new list. Do not ask what `a is b` gives: the answer depends on the implementation, and no program should need it.
+
+  - id: tuple-list
+    title: 'A list inside a tuple'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What does this program print?
+    code: |
+      data = (1, [2])
+      try:
+          data[1] += [3]
+      except TypeError:
+          print("error")
+      print(data)
+    output: |
+      error
+      (1, [2, 3])
+    explanation: |
+      Both happen. First, `+=` extends the list, and this works. Then Python tries to store the result in the tuple, which is not allowed. `data[1].append(3)` would work without an error.
+
+  - id: except-name
+    title: 'The name disappears'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What does this program print?
+    code: |
+      error = "nothing"
+      try:
+          int("x")
+      except ValueError as error:
+          print("caught")
+
+      try:
+          print(error)
+      except NameError:
+          print("the name is gone")
+    output: |
+      caught
+      the name is gone
+    explanation: |
+      At the end of an `except ... as error` block, Python deletes the name `error`, so that the traceback does not stay in memory. The old value is lost too. Use a different name, or store the error in another variable.
+
+  - id: mro
+    title: 'Who speaks?'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What does this program print?
+    code: |
+      class A:
+          def name(self):
+              return "A"
+
+
+      class B(A):
+          def name(self):
+              return "B" + super().name()
+
+
+      class C(A):
+          def name(self):
+              return "C" + super().name()
+
+
+      class D(B, C):
+          pass
+
+
+      print(D().name())
+      print([cls.__name__ for cls in D.__mro__])
+    output: |
+      BCA
+      ['D', 'B', 'C', 'A', 'object']
+    explanation: |
+      `super()` means the next class in the MRO of the **object**. For a `D`, the class after `B` is `C`, although `B` does not know it.
+
+  - id: match-name
+    title: 'Which case?'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What does this program print?
+    code: |
+      OPEN = 1
+      status = 2
+      match status:
+          case OPEN:
+              print("open")
+      print(OPEN)
+    output: |
+      open
+      2
+    explanation: |
+      A simple name in a pattern does not compare. It **captures** the value, and always matches. So `OPEN` gets the value 2. Use a name with a dot, such as `Status.OPEN` from an enum, or write the value itself.
+
+  - id: recursion-list
+    title: 'A list in itself'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What does this program print?
+    code: |
+      items = [1, 2]
+      items.append(items)
+      print(len(items), items[2][2][0])
+      print(items)
+    output: |
+      3 1
+      [1, 2, [...]]
+    explanation: |
+      The third item is the list itself, so you can go in as often as you like. `print` recognises the circle, and shows `[...]`.

@@ -1,0 +1,359 @@
+---
+title: 'Problem Patterns: Arrays, Strings and Hashing'
+summary: Recognise the pattern behind a coding question, solve it in clear Python, and explain how long your solution takes.
+runtime: browser
+outcomes:
+  - Work through a coding question in clear steps.
+  - Recognise when to use counting, two pointers, a sliding window or prefix sums.
+  - Use deque, sort keys and bisect in a solution.
+  - State the time and memory of a solution.
+prerequisites:
+  - data-structures/collections-and-choosing
+  - data-structures/sorting-and-searching
+  - performance/faster-python
+concepts:
+  - { id: five-steps-for-every-question, title: Solving a question aloud }
+  - { id: complexity, title: Complexity }
+  - { id: remember-and-count, title: 'Dictionary, set and Counter' }
+  - { id: two-pointers, title: Two pointers }
+  - { id: sliding-window, title: Sliding window }
+  - { id: prefix-sums, title: Prefix sums }
+  - { id: stack, title: Stack }
+  - { id: queue, title: deque }
+  - { id: sort-first, title: Sorting with a key }
+  - { id: binary-search, title: bisect }
+  - { id: which-pattern, title: Choosing a pattern }
+---
+
+import SlidingWindow from '~/components/diagrams/SlidingWindow.astro';
+
+Coding questions look very different, but most of them use one of about fifteen patterns. If you recognise the pattern, the code is short. This chapter covers the patterns for lists and texts. The [next one](/learn/interview/interview-patterns-2/) covers trees, graphs and dynamic programming.
+
+## Five steps for every question
+
+1. **Repeat the question** in your own words, and ask about the limits. How large is the input? Can it be empty? Are there repeated or negative numbers?
+2. **Work through a small example** by hand.
+3. **Say the simple solution first**, and how long it takes. "I could compare every pair. That is O(n²)."
+4. **Improve it, and write the code.** Ask yourself what the simple solution calculates again and again.
+5. **Test with the example and the special cases**, line by line, before the interviewer does it.
+
+Do not be silent for five minutes. The interviewer can only help if they know what you are thinking.
+
+## Complexity
+
+The complexity says how the work grows with the size `n` of the input. [Writing Faster Python](/learn/performance/faster-python/) explains the idea.
+
+<Compare label="Growth and typical code">
+
+| Name         | Typical code                                        | Possible for about   |
+| ------------ | --------------------------------------------------- | -------------------- |
+| `O(1)`       | Dictionary access, `append`, `items[i]`             | Any size             |
+| `O(log n)`   | Binary search, one step in a heap                   | Any size             |
+| `O(n)`       | One loop, `sum`, `max`, `x in a_list`               | 10,000,000           |
+| `O(n log n)` | Sorting                                             | 1,000,000            |
+| `O(n²)`      | Two nested loops                                    | 5,000                |
+| `O(2ⁿ)`      | All subsets                                         | 20                   |
+
+</Compare>
+
+The last column is a rough guide for pure Python and a few seconds. It also works the other way: if the question says "up to 100,000 numbers", O(n²) is too slow, and you should look for O(n log n) or O(n).
+
+Watch for **hidden loops**. `x in a_list`, `items[1:]`, `items.pop(0)` and `text += part` can each take O(n). Inside a loop, they give O(n²).
+
+## Remember and count
+
+**Recognise it:** "Have I seen this before?", "How often?", "Which belong together?"
+
+A dictionary or a set gives an answer in O(1). So the inner loop disappears.
+
+<Example title="The first character that appears only once">
+
+```python
+from collections import Counter
+
+
+def first_unique(text):
+    counts = Counter(text)
+    for letter in text:
+        if counts[letter] == 1:
+            return letter
+    return None
+
+
+print(first_unique("swiss"), first_unique("aabb"))
+```
+
+```text
+w None
+```
+
+</Example>
+
+**Aloud:** "One pass for counting and one for searching. Time O(n). The memory is O(k) for k different characters."
+
+## Two pointers
+
+**Recognise it:** a **sorted** list and a pair, or a comparison from both ends.
+
+Two positions move towards each other. Each step excludes one item for ever, so one pass is enough.
+
+<Example title="Two numbers with a given sum, in a sorted list">
+
+```python
+def find_pair(numbers, target):
+    left, right = 0, len(numbers) - 1
+    while left < right:
+        total = numbers[left] + numbers[right]
+        if total == target:
+            return numbers[left], numbers[right]
+        if total < target:
+            left += 1
+        else:
+            right -= 1
+    return None
+
+
+print(find_pair([1, 3, 4, 8, 11], 12))
+print(find_pair([1, 3, 4], 100))
+```
+
+```text
+(1, 11)
+None
+```
+
+</Example>
+
+Why is this right? If the sum is too small, the left number is too small even with the largest partner that is left. So it can be dropped.
+
+**Aloud:** "Time O(n), memory O(1). If the list were not sorted, I would use a set, with O(n) memory."
+
+## Sliding window
+
+**Recognise it:** the longest, shortest or best **connected** part of a list or a text.
+
+Two positions move in the same direction. The right one takes a new item in. The left one follows when a rule is broken.
+
+<SlidingWindow />
+
+<Example title="The longest part with at most k different letters">
+
+```python
+from collections import Counter
+
+
+def longest_part(text, k):
+    counts = Counter()
+    left = best = 0
+    for right, letter in enumerate(text):
+        counts[letter] += 1
+        while len(counts) > k:
+            counts[text[left]] -= 1
+            if counts[text[left]] == 0:
+                del counts[text[left]]
+            left += 1
+        best = max(best, right - left + 1)
+    return best
+
+
+print(longest_part("abbacd", 2), longest_part("", 2))
+```
+
+```text
+4 0
+```
+
+</Example>
+
+The inner `while` does not make this O(n²). `left` only moves forward, so each letter enters once and leaves at most once. Interviewers like to ask about this.
+
+For a window with a **fixed** size, add the new item and subtract the one that leaves. Do not calculate the whole sum again.
+
+## Prefix sums
+
+**Recognise it:** the sum of a part of the list, asked many times or for all parts.
+
+Store the total up to each position. The sum of any part is then one subtraction.
+
+<Example title="Many questions about sums">
+
+```python
+from itertools import accumulate
+
+sales = [5, 2, 7, 1, 4]
+totals = list(accumulate(sales, initial=0))
+print(totals)
+
+
+def between(start, stop):
+    return totals[stop] - totals[start]
+
+
+print(between(1, 4), sum(sales[1:4]))
+```
+
+```text
+[0, 5, 7, 14, 15, 19]
+10 10
+```
+
+</Example>
+
+**Aloud:** "O(n) once for the preparation, and then O(1) for each question."
+
+Together with a dictionary, this idea solves "How many parts have the sum k?", also with negative numbers, where a sliding window fails. It is one of the exercises.
+
+## Stack
+
+**Recognise it:** nested things, or "the next larger item".
+
+A stack gives back the newest item first. In Python, it is a list with `append` and `pop`.
+
+<Example title="The next higher price">
+
+```python
+def next_higher(prices):
+    result = [None] * len(prices)
+    waiting = []
+    for day, price in enumerate(prices):
+        while waiting and prices[waiting[-1]] < price:
+            result[waiting.pop()] = price
+        waiting.append(day)
+    return result
+
+
+print(next_higher([20, 18, 19, 25, 10]))
+```
+
+```text
+[25, 19, 25, None, None]
+```
+
+</Example>
+
+`waiting` contains the days that have not found a higher price yet. Each day goes in once and out at most once, so the time is O(n).
+
+## Queue
+
+**Recognise it:** "in the order of arrival", or "the last k events".
+
+A [`deque`](/learn/data-structures/collections-and-choosing/) adds and removes at both ends in O(1).
+
+<Example title="Calls in the last 60 seconds">
+
+```python
+from collections import deque
+
+
+class RecentCalls:
+    def __init__(self):
+        self.times = deque()
+
+    def add(self, now):
+        self.times.append(now)
+        while self.times[0] <= now - 60:
+            self.times.popleft()
+        return len(self.times)
+
+
+recent = RecentCalls()
+print([recent.add(time) for time in [0, 30, 60, 100]])
+```
+
+```text
+[1, 2, 2, 2]
+```
+
+</Example>
+
+## Sort first
+
+**Recognise it:** the order of the input does not matter, and equal or near items should be neighbours.
+
+Sorting costs O(n log n), but then one loop is often enough. With a `key`, you decide by what is sorted.
+
+<Example title="How many meetings can one room take?">
+
+```python
+def most_meetings(meetings):
+    count = 0
+    free_from = 0
+    for start, end in sorted(meetings, key=lambda meeting: meeting[1]):
+        if start >= free_from:
+            count += 1
+            free_from = end
+    return count
+
+
+print(most_meetings([(9, 12), (9, 10), (10, 11), (11, 13)]))
+```
+
+```text
+3
+```
+
+</Example>
+
+This is a **greedy** solution: always take the meeting that ends first, because it leaves the most time for the others. Say the reason aloud. Greedy ideas often sound right, and are wrong. Sorting by the start time, for example, fails for `[(8, 17), (9, 10), (10, 11)]`: the long meeting blocks the other two.
+
+## Binary search
+
+**Recognise it:** a sorted list, or a question such as "what is the smallest value that is enough?"
+
+<Example title="With bisect, and by hand">
+
+```python
+from bisect import bisect_left
+
+
+def position(numbers, target):
+    index = bisect_left(numbers, target)
+    return index if index < len(numbers) and numbers[index] == target else None
+
+
+def smallest_speed(distances, hours):
+    """Return the lowest speed that finishes all the trips. Each trip takes full hours."""
+    low, high = 1, max(distances)
+    while low < high:
+        middle = (low + high) // 2
+        needed = sum(-(-distance // middle) for distance in distances)
+        if needed <= hours:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+print(position([2, 5, 9], 5), position([2, 5, 9], 6))
+print(smallest_speed([30, 11, 23], 6))
+```
+
+```text
+1 None
+12
+```
+
+</Example>
+
+The second function searches in the **possible answers**, and not in a list. This works because a higher speed never needs more time. `-(-a // b)` is a division that rounds up.
+
+Mistakes are easy in a hand-written binary search. Check it with a list of one item, and with a target at each end.
+
+## Which pattern?
+
+<Compare label="From the words of the question to the pattern">
+
+| The question says                              | Try first                       |
+| ---------------------------------------------- | ------------------------------- |
+| "Find a pair", "seen before", "how often"      | Dictionary, set, `Counter`      |
+| "Sorted list", "from both ends"                | Two pointers                    |
+| "Longest or shortest part that ..."            | Sliding window                  |
+| "Sum from here to there"                       | Prefix sums                     |
+| "Next larger", "brackets"                      | Stack                           |
+| "Overlap", "intervals", "meetings"             | Sort first                      |
+| "Sorted" together with "fast"                  | Binary search                   |
+| "The k largest"                                | [Heap](/learn/interview/interview-patterns-2/#heap) |
+
+</Compare>
+
+In an interview, you may use `Counter`, `sorted` and `bisect`. Be ready to explain what they do inside, and how long they take.

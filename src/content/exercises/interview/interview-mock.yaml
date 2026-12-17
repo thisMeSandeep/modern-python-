@@ -1,0 +1,657 @@
+items:
+  - id: junior-1
+    title: 'Junior: lists and tuples'
+    type: concept
+    difficulty: easy
+    prompt: |
+      What is the difference between a list and a tuple? When do you use which one? Can a tuple "change" in any way?
+    explanation: |
+      **For full points:** A list can change, and a tuple cannot. A list is for several items of one kind, and a tuple for a fixed record, for example the result of a function with two values. A tuple can be a dictionary key, if all its items are hashable. The tuple itself always refers to the same objects, but a **list inside** it can still change.
+
+      **Half:** "A tuple is an immutable list", without a use or the limit.
+
+  - id: junior-2
+    title: 'Junior: dictionary access'
+    type: concept
+    difficulty: easy
+    prompt: |
+      Explain the difference between `data["x"]`, `data.get("x")` and `data.setdefault("x", [])`. When do you use each one?
+    explanation: |
+      **For full points:** `data["x"]` raises a `KeyError` for a missing key. This is right if the key **must** exist, because the mistake becomes visible. `data.get("x")` gives `None`, or a default as the second argument, and changes nothing. `data.setdefault("x", [])` returns the value, and **stores** the default first if the key is missing. It is useful for grouping, and `defaultdict(list)` is an alternative.
+
+      **Half:** the first two are right, but `setdefault` or the effect on the dictionary is missing.
+
+  - id: junior-3
+    title: 'Junior: handling an error'
+    type: concept
+    difficulty: medium
+    prompt: |
+      What is wrong with this code? How would you write it?
+
+      ```python
+      def read_age(text):
+          try:
+              return int(text)
+          except:
+              pass
+      ```
+    explanation: |
+      **For full points:**
+
+      - `except:` catches everything, even `KeyboardInterrupt` and a misspelled name. Catch only `ValueError`.
+      - `pass` hides the problem. The function silently returns `None`, and the program fails later at another place.
+      - Better: let the `ValueError` reach the caller, or raise an error with a clear message, with `raise ValueError(f"invalid age: {text!r}") from error`. If `None` is really wanted, write `return None` and document it.
+
+      **Half:** "One should not use a bare `except`", without the silent `None`.
+
+  - id: junior-4
+    title: 'Junior: two lists'
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does this program print? Give the reason too.
+    code: |
+      def add(item, basket=[]):
+          basket.append(item)
+          return basket
+
+
+      first = add("pen")
+      second = add("ink")
+      third = add("bag", [])
+      print(first)
+      print(second is first)
+      print(third)
+    output: |
+      ['pen', 'ink']
+      True
+      ['bag']
+    explanation: |
+      The default list is created once, at the definition. The first two calls return the same object. Only the third call gets its own list. The better code uses `basket=None`, and creates the list in the body.
+
+  - id: junior-5
+    title: 'Junior: how often?'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print? Give the reason too.
+    code: |
+      words = ["tea", "milk", "salt"]
+      lengths = map(len, words)
+      print(max(lengths))
+      print(list(lengths))
+      for index, word in enumerate(words, start=1):
+          if word == "milk":
+              continue
+          print(index, word)
+    output: |
+      4
+      []
+      1 tea
+      3 salt
+    explanation: |
+      `map` returns an iterator, and `max` uses all its items. `continue` goes on with the next word, but `enumerate` still counts the one that was left out.
+
+  - id: junior-6
+    title: 'Junior: items in both lists'
+    type: interview
+    difficulty: easy
+    prompt: |
+      Write `common_items(a, b)`. It returns the items that appear in **both** lists, in the order of `a`, and each only once. Aim for O(n + m).
+    starter: |
+      def common_items(a, b):
+          return []
+    solution: |
+      def common_items(a, b):
+          rest = set(b)
+          result = []
+          for item in a:
+              if item in rest:
+                  result.append(item)
+                  rest.remove(item)
+          return result
+    hints:
+      - A set answers "is it in `b`?" quickly.
+      - How do you make sure that an item is added only once?
+    explanation: |
+      Removing the item from the set after the first hit saves a second set. `set(a) & set(b)` is shorter, but loses the order. Time O(n + m), memory O(m). The items must be hashable.
+    tests:
+      - { name: keeps the order, call: "common_items([3, 1, 2, 3], [2, 3, 5])", expected: '[3, 2]' }
+      - { name: nothing in common, call: '(common_items([1], [2]), common_items([], []))', expected: '([], [])' }
+      - { name: is fast, call: 'len(common_items(list(range(30000)), list(range(30000))))', expected: '30000' }
+
+  - id: junior-7
+    title: 'Junior: clean a path'
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `simplify(path)` for a path that begins with `/`. `.` means "here", `..` goes one folder up, and several `/` count as one. `"/home//asha/./docs/../music/"` becomes `"/home/asha/music"`. Above the root, `..` does nothing. Do not use `os` or `pathlib`.
+    starter: |
+      def simplify(path):
+          return path.replace("//", "/").replace("/./", "/")
+    solution: |
+      def simplify(path):
+          folders = []
+          for part in path.split("/"):
+              if part == "..":
+                  if folders:
+                      folders.pop()
+              elif part and part != ".":
+                  folders.append(part)
+          return "/" + "/".join(folders)
+    hints:
+      - '`path.split("/")` gives the parts. Some of them are empty.'
+      - Which data structure helps you to go back one step?
+    explanation: |
+      `..` removes the newest folder, so this is a stack. Time and memory are O(n). Good special cases to name: only `/`, a `..` at the beginning, and a folder with the name `...`, which is a normal name.
+    tests:
+      - { name: a normal path, call: "simplify('/home//asha/./docs/../music/')", expected: "'/home/asha/music'" }
+      - { name: above the root, call: "(simplify('/../a'), simplify('/'), simplify('/a/..'))", expected: "('/a', '/', '/')" }
+      - { name: three dots are a name, call: "simplify('/.../a')", expected: "'/.../a'" }
+
+  - id: mid-1
+    title: 'Mid-level: what is a decorator?'
+    type: concept
+    difficulty: medium
+    prompt: |
+      Explain a decorator to a colleague who knows functions, but has never seen one. Name two uses, one common mistake, and say when you would not use a decorator.
+    explanation: |
+      **For full points:** A decorator takes a function and returns a replacement. `@log` above `def pay()` means `pay = log(pay)`. The replacement is usually a closure, which does something before or after the original call. Uses: timing, caching, retries, access checks.
+
+      Common mistakes are a wrapper that does not return the result, and a missing `functools.wraps`. Do not use one if only a single function needs the addition, or if it changes the meaning of the function in a surprising way.
+
+      **Half:** a correct definition, without mistakes or limits.
+
+  - id: mid-2
+    title: 'Mid-level: equal objects'
+    type: concept
+    difficulty: medium
+    prompt: |
+      You have a class `Product` with `code` and `price`. Two products with the same code should be the same product, also in a set. What do you write, and what must you be careful about?
+    explanation: |
+      **For full points:** `__eq__` compares the codes, and returns `NotImplemented` for other types. Because a class with its own `__eq__` loses its hash, `__hash__` is also needed, and returns `hash(self.code)`. Equal objects must have equal hashes. The **code must not change** while the product is in a set, so make it read-only.
+
+      A short way is `@dataclass(frozen=True)` with `price: int = field(compare=False)`. Then only the code counts, for equality and for the hash.
+
+      **Half:** `__eq__` alone, or both methods without the danger of a changing code.
+
+  - id: mid-3
+    title: 'Mid-level: a file that is too large'
+    type: concept
+    difficulty: medium
+    prompt: |
+      A script reads a log file of 20 GB and shows the ten most frequent error messages. It is stopped, because the memory is full. How do you solve this? What could still go wrong?
+    explanation: |
+      **For full points:** Do not use `read()` or `readlines()`. A `for` loop over the file gives one line at a time. A generator can select the error messages, and a `Counter` counts them: `Counter(errors(file)).most_common(10)`. The memory now depends on the number of **different** messages, and not on the size of the file.
+
+      This can still go wrong if every message contains a time or a number, because then all are different. Remove such parts before counting. Also mention the encoding: a single damaged byte can stop the program, so decide about `errors="replace"`.
+
+      **Half:** "Read line by line", without the question of how large the `Counter` becomes.
+
+  - id: mid-4
+    title: 'Mid-level: functions in a list'
+    type: predict-the-output
+    difficulty: medium
+    prompt: What does this program print? Give the reason too.
+    code: |
+      def make():
+          functions = []
+          for n in (1, 2, 3):
+              def show(extra=n):
+                  return n, extra
+              functions.append(show)
+          n = 10
+          return functions
+
+
+      print([function() for function in make()])
+    output: |
+      [(10, 1), (10, 2), (10, 3)]
+    explanation: |
+      `extra=n` is calculated at each definition, so it stores 1, 2 and 3. The name `n` in the body is read only at the call. All three functions share this name, and its last value is 10, not 3.
+
+  - id: mid-5
+    title: 'Mid-level: the order of the calls'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What does this program print? Give the reason too.
+    code: |
+      class Base:
+          items = []
+
+          def __init__(self):
+              self.setup()
+
+          def setup(self):
+              self.items.append("base")
+
+
+      class Child(Base):
+          def setup(self):
+              self.items = ["child"]
+              super().setup()
+
+
+      child = Child()
+      print(child.items)
+      print(Base.items)
+      base = Base()
+      print(Child.items)
+    output: |
+      ['child', 'base']
+      []
+      ['base']
+    explanation: |
+      `self.setup()` in `Base` calls the version of the **object**, so `Child.setup`. There, the assignment creates an attribute of the object, and `append` changes this new list. The list of the class stays empty. Then `Base()` has no list of its own, and changes the shared one, which `Child.items` also shows.
+
+  - id: mid-6
+    title: 'Mid-level: shortest part'
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `shortest_part(numbers, target)` for **positive** numbers. It returns the length of the shortest connected part with a sum of at least `target`, or 0 if there is none. For `[2, 3, 1, 2, 4, 3]` and 7, it is 2. Aim for O(n).
+    starter: |
+      def shortest_part(numbers, target):
+          return 0
+    solution: |
+      def shortest_part(numbers, target):
+          best = None
+          left = total = 0
+          for right, number in enumerate(numbers):
+              total += number
+              while total >= target:
+                  length = right - left + 1
+                  best = length if best is None else min(best, length)
+                  total -= numbers[left]
+                  left += 1
+          return best or 0
+    hints:
+      - Use a sliding window, and make it smaller while the sum is large enough.
+      - Why are positive numbers important here?
+    explanation: |
+      Because all the numbers are positive, a larger window always has a larger sum. With negative numbers, this is not true, and the method fails. Say this in the interview. Time O(n), because `left` only moves forward. Memory O(1). The task assumes a target of at least 1.
+    tests:
+      - { name: normal numbers, call: 'shortest_part([2, 3, 1, 2, 4, 3], 7)', expected: '2' }
+      - { name: not possible, call: '(shortest_part([1, 1], 5), shortest_part([], 1))', expected: '(0, 0)' }
+      - { name: one number is enough, call: 'shortest_part([1, 9, 1], 9)', expected: '1' }
+      - { name: is fast, call: 'shortest_part([1] * 50000, 25000)', expected: '25000' }
+
+  - id: mid-7
+    title: 'Mid-level: a cache with a time limit'
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write a decorator `cache_for(seconds, clock=time.monotonic)`. It stores the result for each combination of arguments, also for keyword arguments. A result that is `seconds` old or older is calculated again. Exceptions are not stored. The name of the function is kept.
+    starter: |
+      import time
+      from functools import wraps
+
+
+      def cache_for(seconds, clock=time.monotonic):
+          def decorator(function):
+              @wraps(function)
+              def wrapper(*args, **kwargs):
+                  return function(*args, **kwargs)
+
+              return wrapper
+
+          return decorator
+    solution: |
+      import time
+      from functools import wraps
+
+
+      def cache_for(seconds, clock=time.monotonic):
+          def decorator(function):
+              stored = {}
+
+              @wraps(function)
+              def wrapper(*args, **kwargs):
+                  key = (args, frozenset(kwargs.items()))
+                  now = clock()
+                  if key in stored:
+                      created, result = stored[key]
+                      if now - created < seconds:
+                          return result
+                  result = function(*args, **kwargs)
+                  stored[key] = (now, result)
+                  return result
+
+              return wrapper
+
+          return decorator
+    hints:
+      - The key needs the positional and the keyword arguments. A dictionary is not hashable.
+      - Store the time together with the result.
+    explanation: |
+      `frozenset(kwargs.items())` does not depend on the order of the names. Weak points to mention: old entries are never removed, so the memory grows with the number of different arguments. `f(1)` and `f(x=1)` are two different keys. With several threads, the same result can be calculated twice.
+    tests:
+      - name: stores and forgets
+        code: |
+          now, calls = [0], []
+          @cache_for(10, clock=lambda: now[0])
+          def price(name, tax=0):
+              calls.append(name)
+              return len(calls)
+          assert [price("a"), price("a"), price("b")] == [1, 1, 2]
+          now[0] = 9
+          assert price("a") == 1
+          now[0] = 10
+          assert price("a") == 3
+          assert price.__name__ == "price"
+      - name: keyword arguments
+        code: |
+          calls = []
+          @cache_for(10, clock=lambda: 0)
+          def price(name, tax=0, extra=0):
+              calls.append(name)
+              return tax
+          assert [price("a", tax=1), price("a", tax=2), price("a", tax=1)] == [1, 2, 1]
+          price("a", tax=1, extra=2); price("a", extra=2, tax=1)
+          assert len(calls) == 3, f"{len(calls)} calls"
+      - name: does not store exceptions
+        code: |
+          calls = []
+          @cache_for(10, clock=lambda: 0)
+          def load():
+              calls.append(1)
+              if len(calls) == 1:
+                  raise ConnectionError
+              return None
+          try:
+              load()
+          except ConnectionError:
+              pass
+          assert load() is None and load() is None
+          assert len(calls) == 2, "The result None was not stored"
+
+  - id: senior-1
+    title: 'Senior: choose a concurrency model'
+    type: concept
+    difficulty: hard
+    prompt: |
+      A service receives a document, asks three other services for data (about 300 ms each), and then calculates a report (about 2 seconds of pure Python). It should handle 50 documents at the same time. How do you design it?
+    explanation: |
+      **For full points:** Divide the work into two kinds.
+
+      - The three requests are **waiting**. Run them at the same time, with asyncio or threads. This takes about 300 ms in place of 900. Each needs a time limit, and a plan for a failure.
+      - The calculation is **work for the processor**. Threads do not make pure Python faster in a normal CPython build, and in an event loop, it would block everything. Use a pool of processes, with about as many workers as cores.
+
+      Then **calculate**: 50 documents × 2 seconds = 100 seconds of work. With 8 cores, the last document is ready after about 13 seconds. If this is too slow, more workers on other computers are needed, with a queue between the parts. So ask: "How long may it take?" Measure the calculation first. Perhaps a better algorithm saves more than any pool.
+
+      **Half:** the right tools, but without the calculation or the limits.
+
+  - id: senior-2
+    title: 'Senior: the memory grows'
+    type: concept
+    difficulty: hard
+    prompt: |
+      A server process begins with 200 MB. After a week, it uses 3 GB, and is stopped. How do you find the reason? What are the usual suspects in Python?
+    explanation: |
+      **For full points:** First describe the growth. Is it constant, or does it follow the number of requests, or one kind of request? Then compare two snapshots of `tracemalloc`, some hours apart, and look for the line whose memory has grown most. Reproduce it with a small test, correct it, and measure again.
+
+      Usual suspects:
+
+      - a dictionary or a list at module level that is only filled
+      - `@cache` without a limit, or on a method, where it keeps `self`
+      - callbacks that are registered and never removed
+      - a closure or a stored exception that keeps large objects alive
+      - a C library, which `tracemalloc` does not see
+
+      Say also that a circle of references is **not** a leak by itself, because the garbage collector frees it. A regular restart is an emergency measure, and not a solution.
+
+      **Half:** some suspects, but no method.
+
+  - id: senior-3
+    title: 'Senior: short links'
+    type: concept
+    difficulty: hard
+    prompt: |
+      Design a service that turns long web addresses into short ones. Speak for ten minutes: requirements, interface, data, and what happens with 100 times more users.
+    explanation: |
+      **For full points,** your answer contains most of these:
+
+      - **Questions:** How many links per day? How many clicks for each link? Do links expire? Are own names allowed? Are statistics needed?
+      - **Interface:** `POST /links` returns a code, and `GET /{code}` redirects.
+      - **Code:** 7 characters from 62 letters and digits give about 3.5 trillion codes. Either random, with a check for an existing code, or from a running number, which is simple but easy to guess.
+      - **Data:** one table with `code` as the primary key, the address, the time and the owner.
+      - **Growth:** reading is much more frequent than writing. So first a cache for popular links, then copies of the database for reading, and several identical servers.
+      - **Statistics:** do not write to the database during the redirect. Put the click into a queue.
+      - **Dangers:** links to harmful pages, users who create millions of links (a rate limiter), and what happens if the cache is not available.
+
+      Most important: begin with the simple version, and add each part only for a reason.
+
+      **Half:** a list of technologies without the numbers and reasons.
+
+  - id: senior-4
+    title: 'Senior: leaving the block'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What does this program print? Give the reason too.
+    code: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def step(name, hide=False):
+          print("start", name)
+          try:
+              yield name
+          except ValueError:
+              print("error in", name)
+              if not hide:
+                  raise
+          finally:
+              print("stop", name)
+
+
+      with step("a", hide=True), step("b"):
+          raise ValueError
+      print("done")
+    output: |
+      start a
+      start b
+      error in b
+      stop b
+      error in a
+      stop a
+      done
+    explanation: |
+      The inner manager `b` sees the exception first. It raises it again, and cleans up. Then `a` gets it, and does not raise it again. For a `contextmanager`, this means that the exception is swallowed, so the program continues after the block.
+
+  - id: senior-5
+    title: 'Senior: two tasks'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What does this program print? Give the reason too.
+    code: |
+      import asyncio
+
+
+      async def work(name):
+          print(name, "begins")
+          await asyncio.sleep(0)
+          print(name, "ends")
+          return name
+
+
+      async def main():
+          task = asyncio.create_task(work("task"))
+          print("created")
+          print(await work("direct"))
+          print(await task)
+
+
+      await main()  # in a file: asyncio.run(main())
+    output: |
+      created
+      direct begins
+      task begins
+      direct ends
+      direct
+      task ends
+      task
+    explanation: |
+      `create_task` only plans the task. It cannot begin before `main` reaches an `await` that really waits. `await work("direct")` runs the function directly, like a normal call, until `sleep(0)` gives the control to the event loop. Now the task begins, and also pauses. Then `main` continues first, because it was waiting first.
+
+  - id: senior-6
+    title: 'Senior: build order'
+    type: interview
+    difficulty: hard
+    prompt: |
+      `needs` maps each package to a list of the packages that must be built before it. Write `build_rounds(needs)`. It returns a list of rounds. Each round is a sorted list of all the packages that can be built at the same time. If there is a circle, raise a `ValueError`. Packages that appear only as a requirement need nothing themselves.
+    starter: |
+      def build_rounds(needs):
+          return [sorted(needs)]
+    solution: |
+      def build_rounds(needs):
+          waiting = {package: set(before) for package, before in needs.items()}
+          for before in needs.values():
+              for package in before:
+                  waiting.setdefault(package, set())
+
+          rounds = []
+          while waiting:
+              ready = {package for package, before in waiting.items() if not before}
+              if not ready:
+                  raise ValueError(f"circle between {sorted(waiting)}")
+              rounds.append(sorted(ready))
+              waiting = {
+                  package: before - ready
+                  for package, before in waiting.items()
+                  if package not in ready
+              }
+          return rounds
+    hints:
+      - In each round, take all packages that wait for nothing.
+      - If nothing is ready, but something is left, there is a circle.
+    explanation: |
+      This is a topological order in rounds. The solution is easy to read, and goes through all the remaining packages in each round. For a long chain, this is O(n²). With a counter for each package and a queue, it becomes O(V + E). Name this, and ask whether it matters for the expected size. The standard library has `graphlib.TopologicalSorter`, whose `get_ready()` gives exactly these rounds.
+    tests:
+      - { name: several rounds, call: "build_rounds({'app': ['web', 'db'], 'web': ['core'], 'db': ['core']})", expected: "[['core'], ['db', 'web'], ['app']]" }
+      - { name: a circle, call: "build_rounds({'a': ['b'], 'b': ['a'], 'c': []})", raises: ValueError }
+      - { name: nothing to do, call: 'build_rounds({})', expected: '[]' }
+      - name: does not change the input
+        code: |
+          needs = {"a": ["b"]}
+          build_rounds(needs)
+          assert needs == {"a": ["b"]}, needs
+
+  - id: senior-7
+    title: 'Senior: a store with transactions'
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write a class `Store` with `set(key, value)`, `get(key)` (`None` if it is missing) and `delete(key)`. Add transactions:
+
+      - `begin()` starts a transaction. Transactions can be nested.
+      - `rollback()` undoes everything since the last `begin()`.
+      - `commit()` keeps the changes of the innermost transaction. They then belong to the transaction around it, if there is one.
+      - `rollback()` and `commit()` without a transaction raise a `RuntimeError`.
+
+      `begin()` must not copy the whole data.
+    starter: |
+      class Store:
+          def __init__(self):
+              self._data = {}
+
+          def set(self, key, value):
+              self._data[key] = value
+
+          def get(self, key):
+              return self._data.get(key)
+
+          def delete(self, key):
+              self._data.pop(key, None)
+    solution: |
+      _MISSING = object()
+
+
+      class Store:
+          def __init__(self):
+              self._data = {}
+              # For each open transaction: the old values of the changed keys.
+              self._logs = []
+
+          def _remember(self, key):
+              if self._logs:
+                  self._logs[-1].setdefault(key, self._data.get(key, _MISSING))
+
+          def set(self, key, value):
+              self._remember(key)
+              self._data[key] = value
+
+          def get(self, key):
+              return self._data.get(key)
+
+          def delete(self, key):
+              self._remember(key)
+              self._data.pop(key, None)
+
+          def begin(self):
+              self._logs.append({})
+
+          def _last_log(self):
+              if not self._logs:
+                  raise RuntimeError("there is no transaction")
+              return self._logs.pop()
+
+          def rollback(self):
+              for key, value in self._last_log().items():
+                  if value is _MISSING:
+                      self._data.pop(key, None)
+                  else:
+                      self._data[key] = value
+
+          def commit(self):
+              log = self._last_log()
+              if self._logs:
+                  self._logs[-1] = log | self._logs[-1]
+    hints:
+      - For each transaction, remember the **old** value of each changed key, but only at the first change.
+      - How do you remember that a key did not exist?
+      - At a nested `commit`, the outer transaction must be able to undo the inner changes. If both know an old value, which one is right?
+    explanation: |
+      Only changed keys are stored, so `begin()` is O(1), and `rollback()` is O(changes). At a nested `commit`, the older value of the outer transaction wins: in `log | outer`, the right side has priority.
+
+      The other design stores the **new** values in layers, and `get` searches from the top to the bottom. Then `rollback` is trivial, but reading becomes slower with each level. Explaining this trade-off is worth as much as the code.
+    tests:
+      - name: rollback
+        code: |
+          store = Store()
+          store.set("a", 1)
+          store.begin()
+          store.set("a", 2); store.set("b", 5); store.delete("a")
+          assert store.get("a") is None and store.get("b") == 5
+          store.rollback()
+          assert store.get("a") == 1 and store.get("b") is None
+      - name: nested commit and outer rollback
+        code: |
+          store = Store()
+          store.set("a", 1)
+          store.begin()
+          store.set("a", 2)
+          store.begin()
+          store.set("a", 3); store.set("c", 9)
+          store.commit()
+          assert store.get("a") == 3
+          store.rollback()
+          assert store.get("a") == 1 and store.get("c") is None, (store.get("a"), store.get("c"))
+      - name: inner rollback and outer commit
+        code: |
+          store = Store()
+          store.begin()
+          store.set("a", 2)
+          store.begin()
+          store.delete("a")
+          store.rollback()
+          store.commit()
+          assert store.get("a") == 2
+      - name: errors without a transaction
+        code: |
+          store = Store()
+          for action in (store.rollback, store.commit):
+              try:
+                  action()
+              except RuntimeError:
+                  pass
+              else:
+                  raise AssertionError("There was no RuntimeError")

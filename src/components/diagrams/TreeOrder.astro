@@ -1,0 +1,55 @@
+---
+import Diagram from '../Diagram.astro';
+
+const nodes = [
+  { value: 8, x: 120, y: 26 },
+  { value: 3, x: 66, y: 86 },
+  { value: 10, x: 174, y: 86 },
+  { value: 1, x: 36, y: 146 },
+  { value: 6, x: 96, y: 146 },
+  { value: 14, x: 204, y: 146 },
+];
+const edges = [
+  [0, 1],
+  [0, 2],
+  [1, 3],
+  [1, 4],
+  [2, 5],
+];
+const orders = [
+  { name: 'Depth first, in order', order: '1 3 6 8 10 14' },
+  { name: 'Breadth first, by level', order: '8 3 10 1 6 14' },
+];
+---
+
+<Diagram
+  width={480}
+  height={172}
+  label="A tree with 8 at the top, 3 and 10 below it, and 1, 6 and 14 at the bottom. Depth first in order gives 1, 3, 6, 8, 10, 14. Breadth first gives 8, 3, 10, 1, 6, 14."
+  caption="The same search tree, visited in two ways. In order, its values are sorted."
+>
+  {edges.map(([from, to]) => (
+    <path
+      class="d-line"
+      d={`M${nodes[from!]!.x} ${nodes[from!]!.y}L${nodes[to!]!.x} ${nodes[to!]!.y}`}
+    />
+  ))}
+  {nodes.map(({ value, x, y }) => (
+    <>
+      <circle class="d-box d-good" cx={x} cy={y} r="18" />
+      <text class="d-code" x={x} y={y + 5} text-anchor="middle">
+        {value}
+      </text>
+    </>
+  ))}
+  {orders.map(({ name, order }, index) => (
+    <>
+      <text class="d-note" x="270" y={48 + index * 62}>
+        {name}
+      </text>
+      <text class="d-code" x="270" y={70 + index * 62}>
+        {order}
+      </text>
+    </>
+  ))}
+</Diagram>

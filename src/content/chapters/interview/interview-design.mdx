@@ -1,0 +1,302 @@
+---
+title: Class, API and System Design Problems
+summary: Design small components such as a cache or a rate limiter, test them without waiting, and explain the trade-offs behind them.
+runtime: browser
+outcomes:
+  - Begin a design question with the right questions.
+  - Design an interface before you write the code.
+  - Build and test an LRU cache, a rate limiter and a key-value store.
+  - Answer questions about threads, races and deadlocks.
+prerequisites:
+  - oop/classes-and-objects
+  - decorators-context-managers/decorators
+  - concurrency/concurrency-overview
+  - interview/interview-patterns-1
+concepts:
+  - { id: what-is-tested-here, title: The aim of design questions }
+  - { id: the-interface-first, title: Requirements and interface }
+  - { id: an-lru-cache, title: LRU cache }
+  - { id: a-rate-limiter, title: Rate limiter }
+  - { id: passing-in-the-clock, title: Testing with a false clock }
+  - { id: a-thread-safe-counter, title: Thread safety }
+  - { id: questions-about-concurrency, title: 'Races, deadlocks and asyncio' }
+  - { id: explaining-trade-offs, title: Trade-offs }
+  - { id: larger-systems, title: System design }
+---
+
+"Implement a cache." "Design a rate limiter." Such questions have no single right answer. You write a small class, and then the interviewer changes the requirements. How easily your code accepts the change is a part of the test.
+
+## What is tested here
+
+- Do you **ask** before you write?
+- Are the names and the methods clear for another person?
+- Do you choose the right data structure, and can you say why?
+- Do you **test** your own code, and think of the special cases?
+- Can you name the weak points of your solution?
+
+A complete and simple solution is better than a clever half one. Say aloud what you leave out: "I do not handle several threads yet. I will come back to this."
+
+## The interface first
+
+Spend the first minutes without code. For a cache, good questions are:
+
+1. How many entries may it have? What happens when it is full?
+2. Do entries become old after some time?
+3. What does a missing key give: `None`, a default, or an error?
+4. Is it used by several threads?
+
+Then write how the class will be **used**, and agree on this with the interviewer:
+
+```python
+cache = LRUCache(capacity=2)
+cache.put("a", 1)
+cache.get("a")  # 1
+cache.get("x")  # None
+```
+
+Only then write the body. This order prevents that you solve the wrong problem for twenty minutes.
+
+## An LRU cache
+
+**Task:** `get` and `put` in O(1). If the cache is full, remove the entry that was not used for the longest time.
+
+**Idea:** a dictionary finds a key fast, but we also need the order of use. `OrderedDict` has both, with `move_to_end` and `popitem(last=False)`.
+
+<Example title="With OrderedDict">
+
+```python
+from collections import OrderedDict
+
+
+class LRUCache:
+    def __init__(self, capacity):
+        if capacity < 1:
+            raise ValueError("capacity must be at least 1")
+        self.capacity = capacity
+        self._items = OrderedDict()
+
+    def get(self, key, default=None):
+        if key not in self._items:
+            return default
+        self._items.move_to_end(key)
+        return self._items[key]
+
+    def put(self, key, value):
+        self._items[key] = value
+        self._items.move_to_end(key)
+        if len(self._items) > self.capacity:
+            self._items.popitem(last=False)
+
+
+cache = LRUCache(2)
+cache.put("a", 1)
+cache.put("b", 2)
+cache.get("a")
+cache.put("c", 3)
+print(cache.get("a"), cache.get("b"), cache.get("c"))
+```
+
+```text
+1 None 3
+```
+
+</Example>
+
+`b` is removed, because `a` was read in between. A typical mistake is to forget `move_to_end` in `get`.
+
+**The usual follow-up:** "And without `OrderedDict`?" Then you combine a dictionary with a **doubly linked list**. The dictionary leads to the list node, and the list keeps the order. Moving a node changes only a few references. This is the last exercise of the chapter.
+
+In a real program, [`functools.lru_cache`](/learn/functional/functools-and-operator/) is the answer for functions. Mention it first.
+
+## A rate limiter
+
+**Task:** each user may make at most `limit` requests in `period` seconds.
+
+**Idea:** store the times of the last requests for each user, and remove the old ones. This is a [queue](/learn/interview/interview-patterns-1/#queue).
+
+<Example title="A moving window for each user">
+
+```python
+import time
+from collections import defaultdict, deque
+
+
+class RateLimiter:
+    def __init__(self, limit, period, clock=time.monotonic):
+        self.limit = limit
+        self.period = period
+        self._clock = clock
+        self._requests = defaultdict(deque)
+
+    def allow(self, user):
+        now = self._clock()
+        times = self._requests[user]
+        while times and times[0] <= now - self.period:
+            times.popleft()
+        if len(times) >= self.limit:
+            return False
+        times.append(now)
+        return True
+
+
+now = 0
+limiter = RateLimiter(limit=2, period=10, clock=lambda: now)
+print(limiter.allow("asha"), limiter.allow("asha"), limiter.allow("asha"))
+print(limiter.allow("ravi"))
+now = 10
+print(limiter.allow("asha"))
+```
+
+```text
+True True False
+True
+True
+```
+
+</Example>
+
+**Weak points that you should name yourself:** the memory is O(limit) for each user. Users who never come back stay in the dictionary. And with several servers, each one would count alone, so the numbers would have to be in a shared store such as Redis.
+
+## Passing in the clock
+
+Look at the parameter `clock`. The limiter never calls `time.monotonic()` directly. So the test above can move the time from 0 to 10 without waiting.
+
+This is a general idea: everything that comes from outside, such as time, random numbers or the network, is [passed in as an argument](/learn/patterns/clean-code/#passing-in-a-dependency). Interviewers notice it, because the question "How would you test this?" is already answered.
+
+Say which tests you would write:
+
+- the normal case, and exactly the limit
+- one step above the limit, and exactly the end of the period
+- two independent users
+- wrong settings, such as `limit=0`
+
+`time.monotonic` is the right clock for durations. `time.time` can jump when the computer corrects its clock.
+
+## A thread-safe counter
+
+`self.value += 1` consists of several steps: read, add, write. If two threads do this at the same time, one of the changes can be lost. A [lock](/learn/concurrency/threading/) makes the steps inseparable.
+
+<Example title="Every change is counted" runtime="local">
+
+```python
+import threading
+
+
+class Counter:
+    def __init__(self):
+        self._value = 0
+        self._lock = threading.Lock()
+
+    def add(self, amount=1):
+        with self._lock:
+            self._value += amount
+            return self._value
+
+    @property
+    def value(self):
+        with self._lock:
+            return self._value
+
+
+def work(counter):
+    for _ in range(10_000):
+        counter.add()
+
+
+counter = Counter()
+threads = [threading.Thread(target=work, args=(counter,)) for _ in range(4)]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+print(counter.value)
+```
+
+```text
+40000
+```
+
+</Example>
+
+`add` returns the new value from inside the lock. If a caller first used `add()` and then read `value`, another thread could change it in between.
+
+To make the LRU cache or the rate limiter safe for threads, use one lock around each public method. Keep slow work, such as a network request, **outside** the lock.
+
+## Questions about concurrency
+
+<details>
+<summary>What is a race condition?</summary>
+
+The result depends on which thread is faster. A typical form is "check, then act": `if seats > 0: seats -= 1`. Between the two steps, another thread can take the last seat. The check **and** the change must be inside the same lock.
+
+Review: [Threading](/learn/concurrency/threading/)
+
+</details>
+
+<details>
+<summary>What is a deadlock, and how do you prevent it?</summary>
+
+Two threads wait for each other for ever. A holds lock 1 and wants lock 2, and B holds lock 2 and wants lock 1. Always take several locks in the **same order**, hold them for a short time, or use one lock only. `lock.acquire(timeout=...)` at least makes the problem visible.
+
+Review: [Threading](/learn/concurrency/threading/)
+
+</details>
+
+<details>
+<summary>Do you need locks with asyncio?</summary>
+
+Less often. All the tasks run in one thread, and can change only at an `await`. Code without an `await` in between cannot be interrupted by another task. But if there is an `await` between the check and the change, the same race is possible. Then use `asyncio.Lock`.
+
+Review: [asyncio in Practice](/learn/concurrency/asyncio-in-practice/)
+
+</details>
+
+<details>
+<summary>You must download 10,000 pages. How do you do it?</summary>
+
+This is waiting, and not calculating, so asyncio with an asynchronous HTTP library fits, or a pool of threads. More important is the **limit** of simultaneous requests, for example 20, with a semaphore. Add a time limit for each request, a few retries with growing pauses, and store the results as they arrive.
+
+Review: [concurrent.futures](/learn/concurrency/concurrent-futures/)
+
+</details>
+
+<details>
+<summary>And to change the size of 10,000 pictures?</summary>
+
+This is calculation, so use a pool of processes, with about as many workers as the computer has cores. Pass the file **names** to the workers, and not the pictures, because everything that is passed must be copied. A library that does its work in C and releases the GIL can also be fast with threads.
+
+Review: [Multiprocessing](/learn/concurrency/multiprocessing/)
+
+</details>
+
+## Explaining trade-offs
+
+Every decision has a price. A good sentence has this form: "I choose **A**, because **reason**. The price is **B**. If **condition**, I would change it."
+
+<Compare label="Decisions that come up often">
+
+| Decision                              | One side                          | The other side                              |
+| ------------------------------------- | --------------------------------- | ------------------------------------------- |
+| Store results, or calculate again     | Fast reading                      | Memory, and old values                      |
+| Remove old entries at once, or later  | Little memory                     | Simple and fast methods                     |
+| An error, or `None` for a missing key | Mistakes are visible              | Short code for the caller                   |
+| A class, or a closure                 | Several methods, visible state    | Less code for one action                    |
+| One lock, or many                     | Simple and safe                   | Less waiting with many threads              |
+| In memory, or in a database           | Fast, and no other system         | Survives a restart, and several servers     |
+
+</Compare>
+
+For example: "I delete expired entries only when they are read. This keeps `get` simple. The price is that forgotten entries use memory. If this matters, I would add a cleaning step to `put`."
+
+## Larger systems
+
+For junior positions, large systems are seldom asked. For senior ones, they nearly always are: "Design a service for short links." Use the same order:
+
+1. **Requirements.** What must it do? How many users, and how much reading compared with writing?
+2. **Interface.** `POST /links` creates a short link, and `GET /{code}` leads to the long address.
+3. **Data.** Which tables are needed, and by what do you search?
+4. **The simple version.** One server and one database. For many real projects, this is enough.
+5. **The bottleneck.** What fails first with ten times more users? Solve this one point: a cache for reading, an index, a queue for slow work, or more servers.
+6. **Failures.** What happens if the cache, the database or another service is not available?
+
+Draw a small picture while you talk, and calculate roughly: 10 million links with 500 bytes each are only 5 GB. Such numbers often show that the simple version is good enough. This is a strong answer, too.

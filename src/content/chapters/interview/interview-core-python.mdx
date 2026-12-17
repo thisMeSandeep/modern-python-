@@ -1,0 +1,621 @@
+---
+title: Core Python Questions
+summary: More than sixty common interview questions with short model answers, and a link to the chapter that explains each one.
+runtime: browser
+outcomes:
+  - Answer common Python questions in two or three clear sentences.
+  - Support an answer with a small example or a trade-off.
+  - Find the chapter that you should read again.
+prerequisites:
+  - functions/function-arguments
+  - data-structures/mutability-and-copying
+  - oop/inheritance
+  - memory/object-model
+concepts:
+  - { id: how-to-answer, title: How to answer }
+  - { id: objects-and-values, title: Objects and values }
+  - { id: collections, title: Collections }
+  - { id: functions, title: Functions }
+  - { id: iterators-decorators-and-context-managers, title: 'Iterators, decorators and context managers' }
+  - { id: classes, title: Classes }
+  - { id: errors-and-modules, title: Errors and modules }
+  - { id: memory-and-speed, title: Memory and speed }
+  - { id: concurrency, title: Concurrency }
+---
+
+This chapter is for revision. Read a question, say your answer **aloud**, and only then open the model answer. Speaking shows you very quickly what you only half understand.
+
+## How to answer
+
+A good answer has three parts, and takes less than a minute:
+
+1. **The rule**, in one sentence.
+2. **An example** or a use from your own work.
+3. **A limit or a trade-off**, if there is one.
+
+For "What is the difference between a list and a tuple?", the rule is "a list can change, and a tuple cannot". The example is "I return a tuple for a fixed pair such as a position". The limit is "a list inside a tuple can still change".
+
+If you do not know something, say so, and say how you would find out. Interviewers often ask further until they reach this point, so it is not a failure.
+
+## Objects and values
+
+<details>
+<summary>1. What is the difference between a mutable and an immutable object?</summary>
+
+A mutable object can change after it has been created: lists, dictionaries, sets and most objects of your own classes. An immutable one cannot: numbers, strings, tuples and `frozenset`. The difference matters when two names refer to the same object, because a change through one name is visible through the other.
+
+Review: [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/)
+
+</details>
+
+<details>
+<summary>2. What is the difference between `is` and `==`?</summary>
+
+`==` asks whether two objects have equal values. `is` asks whether they are the same object. Use `is` for `None`, as in `if x is None`, and `==` for almost everything else.
+
+Review: [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/)
+
+</details>
+
+<details>
+<summary>3. What is a variable in Python?</summary>
+
+A name that refers to an object. It is not a box that contains a value. An assignment such as `b = a` copies nothing, and gives the same object a second name. The type belongs to the object, and not to the name.
+
+Review: [Variables and Names](/learn/data-types/variables-and-names/)
+
+</details>
+
+<details>
+<summary>4. Are arguments passed by value or by reference?</summary>
+
+Neither of the two describes it well. The parameter becomes a new name for the **same object**. If the function changes the object, the caller sees it. If the function assigns a new object to the parameter, the caller sees nothing. This is called "pass by assignment" or "call by sharing".
+
+Review: [Arguments in Depth](/learn/functions/function-arguments/)
+
+</details>
+
+<details>
+<summary>5. Which values count as false?</summary>
+
+`None`, `False`, every zero such as `0` and `0.0`, and everything that is empty: `""`, `[]`, `{}`, `set()`, `range(0)`. All other values count as true, also `"0"` and `[0]`. So `if not x` does not tell a missing value from zero. Write `if x is None` when the difference matters.
+
+Review: [None, Truthiness and Type Conversion](/learn/data-types/none-truthiness-conversion/)
+
+</details>
+
+<details>
+<summary>6. Why is `0.1 + 0.2 == 0.3` false?</summary>
+
+A `float` stores binary fractions, and 0.1 has no exact binary form. So very small errors appear. Compare with `math.isclose`, and use `Decimal` or whole paise for money. This is not special to Python. Most languages use the same format.
+
+Review: [Numbers and Booleans](/learn/data-types/numbers/)
+
+</details>
+
+<details>
+<summary>7. What is the difference between `/` and `//`?</summary>
+
+`/` always gives a `float`. `//` rounds **down**, so `-7 // 2` is `-4`, and not `-3`. `%` fits to it, so `-7 % 2` is `1`.
+
+Review: [Operators and Expressions](/learn/data-types/operators/)
+
+</details>
+
+<details>
+<summary>8. What do `and` and `or` return?</summary>
+
+One of their two operands, and not always `True` or `False`. `a or b` gives `a` if it counts as true, and otherwise `b`. The second operand is evaluated only if it is needed. `name or "guest"` is a common use, but it also replaces an empty text or a zero.
+
+Review: [Operators and Expressions](/learn/data-types/operators/)
+
+</details>
+
+<details>
+<summary>9. Why are strings immutable, and what follows from this?</summary>
+
+An immutable string can be a dictionary key, and can be shared without danger. The consequence is that every "change" creates a new string. To build a long text from many parts, collect them in a list and use `"".join(parts)`.
+
+Review: [Strings](/learn/data-types/strings/)
+
+</details>
+
+<details>
+<summary>10. Is Python interpreted or compiled?</summary>
+
+Both. CPython, the usual implementation, compiles the source to **bytecode**, and a virtual machine then runs the bytecode. For imported modules, it stores the bytecode in `__pycache__`. Python has dynamic types, but it is strict about them: `"1" + 1` is an error.
+
+Review: [How Python Works](/learn/getting-started/how-python-works/)
+
+</details>
+
+## Collections
+
+<details>
+<summary>11. When do you use a list, and when a tuple?</summary>
+
+A list for several items of the same kind, whose number can change. A tuple for a fixed record, where each position has a meaning. A tuple can also be a dictionary key, if all its items are hashable.
+
+Review: [Tuples and Unpacking](/learn/data-structures/tuples-and-unpacking/)
+
+</details>
+
+<details>
+<summary>12. How does a dictionary work inside?</summary>
+
+It is a hash table. Python calculates `hash(key)`, and finds the place for the entry from it. If two keys lead to the same place, `==` decides whether they are the same key, and otherwise another place is tried. So reading, adding and deleting take the same short time on average, whatever the size is.
+
+Review: [Dictionaries](/learn/data-structures/dictionaries/)
+
+</details>
+
+<details>
+<summary>13. What does "hashable" mean?</summary>
+
+An object is hashable if it has a hash value that never changes, and equal objects have the same hash. Only such objects can be dictionary keys or members of a set. A list is not hashable. A tuple is, if all its items are.
+
+Review: [Sets and Frozensets](/learn/data-structures/sets/)
+
+</details>
+
+<details>
+<summary>14. Does a dictionary keep an order?</summary>
+
+Yes, the order of insertion, guaranteed since Python 3.7. If you give an existing key a new value, its position does not change. For equality, the order does not matter: `{"a": 1, "b": 2} == {"b": 2, "a": 1}` is true.
+
+Review: [Dictionaries](/learn/data-structures/dictionaries/)
+
+</details>
+
+<details>
+<summary>15. Why is `x in a_set` faster than `x in a_list`?</summary>
+
+A list is searched from the beginning, so the time grows with its length: O(n). A set goes directly to the right place with the hash: O(1) on average. If you test many values, convert the list to a set **once**, before the loop.
+
+Review: [Writing Faster Python](/learn/performance/faster-python/)
+
+</details>
+
+<details>
+<summary>16. What is the difference between `sort()` and `sorted()`?</summary>
+
+`list.sort()` changes the list and returns `None`. `sorted(x)` takes any iterable and returns a new list. Both accept `key` and `reverse`. Both are **stable**: equal items keep their order.
+
+Review: [Sorting and Searching](/learn/data-structures/sorting-and-searching/)
+
+</details>
+
+<details>
+<summary>17. What is the difference between a shallow and a deep copy?</summary>
+
+A shallow copy, such as `list(x)`, `x[:]` or `copy.copy(x)`, creates a new outer object, but its items are the same objects as before. `copy.deepcopy(x)` also copies everything inside. Deep copies are slow, so it is often better to create only the part that you really change.
+
+Review: [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/)
+
+</details>
+
+<details>
+<summary>18. When is a comprehension better than a loop?</summary>
+
+When it creates one collection, with one simple expression and at most one condition. Use a loop for side effects, for several steps, or for error handling. A comprehension is usually a little faster, but readability is the more important reason.
+
+Review: [Comprehensions](/learn/data-structures/comprehensions/)
+
+</details>
+
+<details>
+<summary>19. Why do you use a `deque` for a queue?</summary>
+
+`list.pop(0)` must move all the other items, so it takes O(n). `deque.popleft()` takes O(1). In the middle of a `deque`, access by index is slow. For a stack, a normal list with `append` and `pop` is right.
+
+Review: [The collections Module and Choosing a Structure](/learn/data-structures/collections-and-choosing/)
+
+</details>
+
+<details>
+<summary>20. What happens if you change a collection while you loop over it?</summary>
+
+With a dictionary or a set, adding or removing raises a `RuntimeError`. With a list, there is no error, but items are skipped, because the positions move. Loop over a copy, or better, build a new collection.
+
+Review: [Loops](/learn/control-flow/loops/)
+
+</details>
+
+## Functions
+
+<details>
+<summary>21. What do `*args` and `**kwargs` mean?</summary>
+
+In a definition, `*args` collects the extra positional arguments in a tuple, and `**kwargs` the extra keyword arguments in a dictionary. In a call, the stars do the opposite, and unpack a sequence or a dictionary. The names are only a convention. The stars are what counts.
+
+Review: [Arguments in Depth](/learn/functions/function-arguments/)
+
+</details>
+
+<details>
+<summary>22. Why is `def f(items=[])` dangerous?</summary>
+
+The default value is created **once**, when `def` runs. All calls without the argument share this one list, so it keeps old items. Use `items=None`, and create the list in the body.
+
+Review: [Arguments in Depth](/learn/functions/function-arguments/)
+
+</details>
+
+<details>
+<summary>23. What do `/` and `*` mean in a parameter list?</summary>
+
+Parameters before `/` can only be passed by position. Parameters after `*` can only be passed by name. In `def connect(host, /, *, timeout=5)`, the call must be `connect("x", timeout=3)`. This makes calls clearer, and lets you rename `host` later.
+
+Review: [Arguments in Depth](/learn/functions/function-arguments/)
+
+</details>
+
+<details>
+<summary>24. In which order does Python look for a name?</summary>
+
+Local, enclosing functions, global, built-in. This is the LEGB rule. If a function assigns to a name anywhere in its body, the name is local in the **whole** body. This is why a read before the assignment gives an `UnboundLocalError`.
+
+Review: [Scope and Namespaces](/learn/functions/scope/)
+
+</details>
+
+<details>
+<summary>25. What is the difference between `global` and `nonlocal`?</summary>
+
+`global x` lets a function assign to a name of the module. `nonlocal x` lets an inner function assign to a name of the function around it. Both are needed only for assignment, and not for reading. Often, a return value or a class is the better design.
+
+Review: [Scope and Namespaces](/learn/functions/scope/)
+
+</details>
+
+<details>
+<summary>26. What is a closure?</summary>
+
+An inner function together with the names of the outer function that it uses. These names stay alive after the outer function has ended. The closure remembers the **name**, and not the value. So functions created in a loop all see the last value.
+
+Review: [Closures](/learn/decorators-context-managers/closures/)
+
+</details>
+
+<details>
+<summary>27. What does "functions are first-class objects" mean?</summary>
+
+A function is a normal object. You can store it in a variable or a dictionary, pass it as an argument, and return it from another function. Sort keys, callbacks and decorators all depend on this.
+
+Review: [First-Class Functions and Lambda](/learn/functions/first-class-functions/)
+
+</details>
+
+<details>
+<summary>28. What are the limits of a `lambda`?</summary>
+
+It contains exactly one expression: no statements, no assignment with `=`, no type hints. Its name in a traceback is only `<lambda>`. It is good as a short `key`. If it needs a name or an explanation, use `def`.
+
+Review: [First-Class Functions and Lambda](/learn/functions/first-class-functions/)
+
+</details>
+
+<details>
+<summary>29. When would you use recursion in Python?</summary>
+
+For nested data, such as folders, trees and JSON, when the depth is small. Python has a limit of about 1000 nested calls, and does not optimise tail calls. For a simple repetition, a loop is better.
+
+Review: [Recursion](/learn/functions/recursion/)
+
+</details>
+
+<details>
+<summary>30. Does Python check type hints?</summary>
+
+No. Hints are ignored when the program runs. Tools such as mypy, pyright and your editor check them before. Some libraries, such as Pydantic, read them at run time in order to validate data.
+
+Review: [Type Hint Basics](/learn/typing/type-hints-basics/)
+
+</details>
+
+## Iterators, decorators and context managers
+
+<details>
+<summary>31. What is the difference between an iterable and an iterator?</summary>
+
+An iterable can give an iterator, with `iter(x)`. Lists, strings and dictionaries are iterables. An iterator gives the next item with `next(x)`, and remembers its position. It can be used only once, and at the end it raises `StopIteration`.
+
+Review: [Iterables and Iterators](/learn/iterators-generators/iterators/)
+
+</details>
+
+<details>
+<summary>32. What is a generator, and when do you use it?</summary>
+
+A function with `yield`. It gives its values one at a time, and pauses in between. It needs little memory, so it is right for large files, pipelines and endless sequences. It can be used only once, and it has no length. If you need the data several times, use a list.
+
+Review: [Generators](/learn/iterators-generators/generators/)
+
+</details>
+
+<details>
+<summary>33. What does `yield from` do?</summary>
+
+It passes on all values of another iterable, one by one. It replaces `for x in other: yield x`, and is useful for recursive generators.
+
+Review: [Generators](/learn/iterators-generators/generators/)
+
+</details>
+
+<details>
+<summary>34. What is a decorator?</summary>
+
+A function that takes a function and returns a replacement, usually a wrapper with some additional behaviour. `@timer` above `def work()` means `work = timer(work)`. Typical uses are logging, caching, retries and access checks.
+
+Review: [Decorators](/learn/decorators-context-managers/decorators/)
+
+</details>
+
+<details>
+<summary>35. Why do you use `functools.wraps`?</summary>
+
+Without it, the decorated function has the name and the docstring of the wrapper. `wraps` copies them from the original, so that tracebacks, `help` and other tools show the right function.
+
+Review: [Decorators](/learn/decorators-context-managers/decorators/)
+
+</details>
+
+<details>
+<summary>36. How do you write a decorator with arguments?</summary>
+
+With one more level. `@retry(3)` first calls `retry(3)`, which returns the real decorator. This one takes the function, and returns the wrapper.
+
+Review: [Decorators](/learn/decorators-context-managers/decorators/)
+
+</details>
+
+<details>
+<summary>37. What does the `with` statement guarantee?</summary>
+
+That the end part of a context manager runs when the block ends, also after a `return` or an exception. Files, locks and database transactions use it. The object has `__enter__` and `__exit__`, or is made with `contextlib.contextmanager`.
+
+Review: [Context Managers](/learn/decorators-context-managers/context-managers/)
+
+</details>
+
+<details>
+<summary>38. What happens if `__exit__` returns `True`?</summary>
+
+An exception from the block is swallowed, and the program continues after the `with`. This is rarely what you want. Normally, `__exit__` returns nothing, and the exception continues.
+
+Review: [Context Managers](/learn/decorators-context-managers/context-managers/)
+
+</details>
+
+## Classes
+
+<details>
+<summary>39. What is the difference between `__new__` and `__init__`?</summary>
+
+`__new__` **creates** the object and returns it. `__init__` gets the finished object as `self`, and sets its attributes. You almost always write only `__init__`. `__new__` is needed for subclasses of immutable types, such as `int` or `tuple`.
+
+Review: [Classes and Objects](/learn/oop/classes-and-objects/)
+
+</details>
+
+<details>
+<summary>40. What is the difference between a class attribute and an instance attribute?</summary>
+
+A class attribute exists once, and all objects share it. An instance attribute belongs to one object, and is normally set in `__init__`. A list as a class attribute is a typical bug, because all objects change the same list.
+
+Review: [Attributes and Methods](/learn/oop/attributes-and-methods/)
+
+</details>
+
+<details>
+<summary>41. When do you use `@classmethod` and `@staticmethod`?</summary>
+
+A class method gets the class as `cls`. It is used for other ways to create an object, such as `date.fromisoformat(...)`, and it also works for subclasses. A static method gets neither the object nor the class. It is a normal function that stands in the class because it belongs to the topic.
+
+Review: [Attributes and Methods](/learn/oop/attributes-and-methods/)
+
+</details>
+
+<details>
+<summary>42. What is the MRO?</summary>
+
+The method resolution order is the list of classes in which Python looks for an attribute. `Class.__mro__` shows it. With multiple inheritance, every class appears only once, and a subclass always comes before its base classes.
+
+Review: [Inheritance and super()](/learn/oop/inheritance/)
+
+</details>
+
+<details>
+<summary>43. What does `super()` really call?</summary>
+
+The **next class in the MRO** of the object, which is not always the direct parent. With multiple inheritance, it can be a class beside it. So all the classes should call `super()`, if they are used together.
+
+Review: [Inheritance and super()](/learn/oop/inheritance/)
+
+</details>
+
+<details>
+<summary>44. What is the difference between `__str__` and `__repr__`?</summary>
+
+`__str__` is for users, and `print` uses it. `__repr__` is for developers. The REPL and lists show it, and it should be exact. If there is only `__repr__`, `str()` uses it too. So write `__repr__` first.
+
+Review: [Special (Dunder) Methods](/learn/oop/special-methods/)
+
+</details>
+
+<details>
+<summary>45. What must you consider when you write `__eq__`?</summary>
+
+Return `NotImplemented` for other types. And Python removes the hash of a class that defines only `__eq__`, so its objects cannot be dictionary keys. If you need this, also write `__hash__`, from attributes that never change. A frozen dataclass does all of it for you.
+
+Review: [Special (Dunder) Methods](/learn/oop/special-methods/)
+
+</details>
+
+<details>
+<summary>46. Does Python have private attributes?</summary>
+
+Not really. `_name` is an agreement: "please do not use this from outside". `__name` is changed by Python to `_Class__name`, which prevents accidental conflicts in subclasses. Both can still be reached.
+
+Review: [Attributes and Methods](/learn/oop/attributes-and-methods/)
+
+</details>
+
+<details>
+<summary>47. When do you use a property?</summary>
+
+When an attribute should be calculated or checked, but look like a normal attribute. You can begin with a simple attribute and change it to a property later, without changing the callers. So getters and setters are not needed in advance.
+
+Review: [Properties and Attribute Access](/learn/oop/properties/)
+
+</details>
+
+<details>
+<summary>48. What does `@dataclass` do?</summary>
+
+It writes `__init__`, `__repr__` and `__eq__` from the annotated fields. With `frozen=True`, the fields cannot be assigned again. A list as a default needs `field(default_factory=list)`. It does not check the types.
+
+Review: [Dataclasses](/learn/oop/dataclasses/)
+
+</details>
+
+<details>
+<summary>49. What is duck typing, and what is a protocol?</summary>
+
+With duck typing, only the methods of an object count, and not its class. A `Protocol` writes down which methods are needed, so that a type checker can test it, without inheritance. An abstract class is different: the subclasses must inherit from it, and cannot be created while a method is missing.
+
+Review: [Abstract Classes and Protocols](/learn/oop/abstract-classes-and-protocols/)
+
+</details>
+
+<details>
+<summary>50. Inheritance or composition?</summary>
+
+Inheritance if the new class really **is** a special kind of the other, and can replace it everywhere. Composition if it only **has** or **uses** it. In case of doubt, composition is easier to change, because the two classes know less about each other.
+
+Review: [Clean Code and Design Principles](/learn/patterns/clean-code/)
+
+</details>
+
+## Errors and modules
+
+<details>
+<summary>51. When do `else` and `finally` run in a `try` statement?</summary>
+
+`else` runs if the `try` block ended without an exception. `finally` runs in every case. Do not write `return` in `finally`: it hides an exception and replaces an earlier result. Python 3.14 shows a `SyntaxWarning` for it.
+
+Review: [try, except, else and finally](/learn/exceptions/try-except/)
+
+</details>
+
+<details>
+<summary>52. What is wrong with `except:` without a type?</summary>
+
+It catches everything, also a misspelled name, and even `KeyboardInterrupt` and `SystemExit`. Real bugs then disappear silently. Catch the one type that you expect, and keep the `try` block short.
+
+Review: [Exception Practices and Pitfalls](/learn/exceptions/exception-practices/)
+
+</details>
+
+<details>
+<summary>53. What does `raise ... from ...` do?</summary>
+
+It connects a new exception with its original cause. The traceback shows both. So you can raise an error that fits your program, such as `ConfigError`, and still see the `KeyError` behind it.
+
+Review: [Raising and Custom Exceptions](/learn/exceptions/raising-exceptions/)
+
+</details>
+
+<details>
+<summary>54. What does `if __name__ == "__main__":` do?</summary>
+
+The block runs only if the file is started directly, and not if it is imported. So a file can be a program and a module at the same time. With `multiprocessing`, it is also necessary on many systems, because each child process imports the file.
+
+Review: [Modules and Imports](/learn/modules/modules-and-imports/)
+
+</details>
+
+<details>
+<summary>55. What happens when you import a module twice?</summary>
+
+Its code runs only the first time. Python stores the module in `sys.modules`, and every later import gets the same object. So a module is also a simple way to share one object in the whole program.
+
+Review: [How Imports Are Found, and Common Import Problems](/learn/modules/import-system/)
+
+</details>
+
+## Memory and speed
+
+<details>
+<summary>56. How does Python free memory?</summary>
+
+CPython counts the references to each object, and frees it when the count reaches zero. Objects that refer to each other in a circle never reach zero, so a second part, the cyclic garbage collector, finds them. `del x` removes a name, and not necessarily the object.
+
+Review: [Objects, Reference Counting and Interning](/learn/memory/object-model/)
+
+</details>
+
+<details>
+<summary>57. Can a Python program have a memory leak?</summary>
+
+Yes, if something still refers to objects that nobody needs: a global list, a cache without a limit, or registered callbacks. The garbage collector cannot know that you do not need them. `tracemalloc` shows where the memory was requested.
+
+Review: [Garbage Collection and Weak References](/learn/memory/garbage-collection/)
+
+</details>
+
+<details>
+<summary>58. What does `__slots__` do?</summary>
+
+It fixes the list of the allowed instance attributes, so that the objects need no `__dict__`. This saves memory if there are very many objects. In return, you cannot add other attributes. With `@dataclass(slots=True)`, it is written for you.
+
+Review: [Memory Usage](/learn/performance/memory-usage/)
+
+</details>
+
+<details>
+<summary>59. How do you make a slow program faster?</summary>
+
+Measure first, with `cProfile` for the whole program and `timeit` for a small part. Then improve the algorithm or the data structure, for example with a set in place of a list. Only after that think about NumPy, several processes or compiled code. And measure again.
+
+Review: [Measuring Performance](/learn/performance/measuring-performance/)
+
+</details>
+
+## Concurrency
+
+<details>
+<summary>60. What is the GIL?</summary>
+
+The global interpreter lock of CPython. It allows only one thread at a time to run Python bytecode in a process. While a thread waits for a file or the network, the lock is free, so threads still help there. Since Python 3.13, there is also an optional build without the GIL.
+
+Review: [Concurrency Overview](/learn/concurrency/concurrency-overview/)
+
+</details>
+
+<details>
+<summary>61. Threads, processes or asyncio?</summary>
+
+**Processes** for long calculations, because they use several cores. **Threads** for a moderate number of waiting tasks, especially with normal blocking libraries. **asyncio** for very many waiting tasks, if all the libraries support it.
+
+Review: [Concurrency Overview](/learn/concurrency/concurrency-overview/)
+
+</details>
+
+<details>
+<summary>62. If there is a GIL, why do you still need locks?</summary>
+
+Python can switch between threads between two steps of one operation. `count += 1` reads, adds and writes. If another thread runs in between, one change is lost. This is a race condition, and a `Lock` around the whole change prevents it.
+
+Review: [Threading](/learn/concurrency/threading/)
+
+</details>
+
+<details>
+<summary>63. What happens if you call `time.sleep(5)` in an `async` function?</summary>
+
+The whole event loop stops for five seconds, and no other task can run. Use `await asyncio.sleep(5)`. A blocking library function belongs in a thread, with `await asyncio.to_thread(...)`.
+
+Review: [asyncio Fundamentals](/learn/concurrency/asyncio-fundamentals/)
+
+</details>

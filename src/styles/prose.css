@@ -212,6 +212,18 @@
   color: var(--accent);
   font-size: 0.95rem;
 }
+
+/* Interview questions */
+.prose > details:not(.toc-inline) {
+  border-bottom: 1px solid var(--border);
+}
+.prose > details:not(.toc-inline) > summary {
+  padding: var(--space-2) 0;
+  color: var(--heading);
+}
+.prose > details:not(.toc-inline) > summary:hover {
+  color: var(--accent);
+}
 .predict textarea {
   display: block;
   width: 100%;

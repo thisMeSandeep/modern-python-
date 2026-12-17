@@ -1,0 +1,155 @@
+---
+title: Predict-the-Output and Gotchas
+summary: Learn the seven rules behind most surprising Python results, and then test yourself with more than forty short puzzles.
+runtime: browser
+outcomes:
+  - Trace a short program line by line and predict its output.
+  - Name the rule behind a surprising result.
+  - Explain how you would write the code without the trap.
+prerequisites:
+  - functions/function-arguments
+  - decorators-context-managers/closures
+  - iterators-generators/generators
+  - oop/inheritance
+concepts:
+  - { id: how-to-trace-a-puzzle, title: Tracing a program }
+  - { id: one-object-with-several-names, title: Shared objects }
+  - { id: when-is-it-evaluated, title: Time of evaluation }
+  - { id: where-does-the-name-live, title: Scope }
+  - { id: used-only-once, title: Exhausted iterators }
+  - { id: operators-with-surprises, title: 'Comparison, rounding and truth' }
+  - { id: class-or-object, title: Class attributes and MRO }
+  - { id: the-way-out-of-a-block, title: 'else and finally' }
+  - { id: what-the-interviewer-wants-to-hear, title: Giving the answer }
+---
+
+"What does this program print?" is a popular interview question, because the code is short and the discussion can be long. You do not need to learn hundreds of puzzles. Almost all of them use one of seven rules. This chapter repeats the rules, and the practice contains the puzzles.
+
+## How to trace a puzzle
+
+Read such a program slowly, like the interpreter:
+
+1. Go through the **definitions** first. A `def` runs nothing from its body, but its decorators and default values are evaluated.
+2. Write down each name, and the **object** to which it refers. If two names refer to the same object, draw one object with two arrows.
+3. For each line, ask: does it **change an object**, or does it give a name a **new object**?
+4. Think about the type before the value. Is the result a list, an iterator or `None`?
+5. Say what you think while you do this. The way to the answer counts more than the answer.
+
+## One object with several names
+
+Copying does not happen by itself. This is the reason for most puzzles.
+
+<Example title="Change or replace?">
+
+```python
+def change(items):
+    items.append("new")
+    items = ["other"]
+    return items
+
+
+basket = ["pen"]
+print(change(basket), basket)
+```
+
+```text
+['other'] ['pen', 'new']
+```
+
+</Example>
+
+`append` changes the caller's list. The next line gives the local name a new list, and the caller does not notice. The same rule explains `+=` on lists, `[[0] * 3] * 2`, and [shallow copies](/learn/data-structures/mutability-and-copying/).
+
+## When is it evaluated?
+
+- **At the definition, once:** default values and decorators.
+- **At the call:** the body of a function, and all the outer names that it reads.
+- **At the first `next`:** the body of a [generator](/learn/iterators-generators/generators/).
+
+<Example title="Two different moments">
+
+```python
+number = 1
+
+
+def show(early=number):
+    return early, number
+
+
+number = 2
+print(show())
+```
+
+```text
+(1, 2)
+```
+
+</Example>
+
+This explains [mutable defaults](/learn/functions/function-arguments/), which are created only once, and [late binding](/learn/decorators-context-managers/closures/), where all functions from a loop see the last value.
+
+## Where does the name live?
+
+- A name that is **assigned** anywhere in a function is local in the whole function.
+- A comprehension has its own scope. A `for` loop and an `if` do not.
+- The name after `except ... as` is deleted at the end of the block.
+
+Review: [Scope and Namespaces](/learn/functions/scope/)
+
+## Used only once
+
+`zip`, `map`, `filter`, `enumerate`, files and generators are iterators. After the first pass, they are empty, without an error. Watch for a second `list(...)`, for `sum` after `max`, and for `in`, which also takes items away.
+
+Review: [Iterables and Iterators](/learn/iterators-generators/iterators/)
+
+## Operators with surprises
+
+<Compare label="Operators that often appear in puzzles">
+
+| Code                 | Result       | Rule                                                        |
+| -------------------- | ------------ | ----------------------------------------------------------- |
+| `1 < 3 < 2`          | `False`      | Means `1 < 3 and 3 < 2`                                     |
+| `-7 // 2`            | `-4`         | Rounds down, and not towards zero                           |
+| `round(2.5)`         | `2`          | A value in the middle goes to the even number               |
+| `0.1 + 0.2 == 0.3`   | `False`      | Floats are binary approximations                            |
+| `[] or "x"`          | `'x'`        | `or` returns an operand                                     |
+| `True + True`        | `2`          | `bool` is a subclass of `int`                               |
+| `not 1 == 2`         | `True`       | `not` is weaker than `==`, so it means `not (1 == 2)`       |
+
+</Compare>
+
+**`is` with numbers.** CPython stores small integers only once, so `is` may be true for them, and false for larger ones. The result can even depend on how the code is run. The right answer in an interview is: "I do not rely on this. For values, I use `==`."
+
+## Class or object?
+
+Reading `self.x` looks first in the object, then in its class, and then in the base classes. Assigning to `self.x` always writes into the **object**. So `self.items.append(...)` changes a shared list of the class, while `self.count += 1` creates a new attribute in the object.
+
+`super()` goes to the next class in the MRO of the object, and not always to the parent that you see in the code.
+
+Review: [Attributes and Methods](/learn/oop/attributes-and-methods/), [Inheritance and super()](/learn/oop/inheritance/)
+
+## The way out of a block
+
+- `else` after a **loop** runs if there was no `break`.
+- `else` after a **`try`** runs if the block reached its end without an exception, and without a `return`.
+- `finally` always runs. The value of an earlier `return` has already been fixed.
+
+One puzzle is famous, but you should never write it:
+
+```python
+def broken():
+    try:
+        return int("x")
+    finally:
+        return "finally wins"
+```
+
+The call gives `'finally wins'`, and the `ValueError` disappears without a trace. From Python 3.14, the compiler shows a `SyntaxWarning` for a `return` in `finally`.
+
+Review: [try, except, else and finally](/learn/exceptions/try-except/)
+
+## What the interviewer wants to hear
+
+Give three sentences: the **output**, the **rule**, and the **better code**. For example: "It prints both items, because the default list is created only once, at the definition. I would use `None` as the default, and create the list in the body."
+
+If your prediction is wrong, do not worry. Run the program, look for the line where your picture was wrong, and correct the picture. The puzzles below are sorted from easy to hard.

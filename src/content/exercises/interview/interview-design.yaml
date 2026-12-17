@@ -1,0 +1,544 @@
+items:
+  - id: questions-first
+    title: Ask before you write
+    type: concept
+    difficulty: easy
+    prompt: |
+      The interviewer says: "Write a class for a parking area." Which questions do you ask before the first line of code? Name at least five.
+    explanation: |
+      Good questions change your design:
+
+      1. Are there different sizes of vehicles and of places? May a small car use a large place?
+      2. What must the class do: only park and leave, or also calculate prices?
+      3. How is a vehicle found again: by the number plate or by a ticket?
+      4. What happens when the area is full?
+      5. Are there several floors, and should the nearest place be chosen?
+      6. Do several entrances work at the same time?
+      7. Must the data survive a restart?
+
+      Then choose a small first version, and say so: "I begin with one floor and two sizes, without prices." The interviewer will tell you what is important to them.
+
+  - id: peekable
+    title: Look at the next item
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write an iterator class `Peekable(items)`. It works like a normal iterator, and has the method `peek(default=None)`. This shows the next item **without** taking it. At the end, `peek` returns the default. `None` can be a normal item.
+    starter: |
+      class Peekable:
+          def __init__(self, items):
+              self._items = iter(items)
+
+          def __iter__(self):
+              return self
+
+          def __next__(self):
+              return next(self._items)
+
+          def peek(self, default=None):
+              return next(self._items, default)
+    solution: |
+      _EMPTY = object()
+
+
+      class Peekable:
+          def __init__(self, items):
+              self._items = iter(items)
+              self._next = _EMPTY
+
+          def __iter__(self):
+              return self
+
+          def __next__(self):
+              if self._next is not _EMPTY:
+                  value, self._next = self._next, _EMPTY
+                  return value
+              return next(self._items)
+
+          def peek(self, default=None):
+              if self._next is _EMPTY:
+                  self._next = next(self._items, _EMPTY)
+              return default if self._next is _EMPTY else self._next
+    hints:
+      - Store the item that `peek` has read, and give it out at the next `next`.
+      - How do you mark "nothing stored", if `None` is a normal item? A new `object()` is equal to nothing else.
+    explanation: |
+      The item is read only when somebody looks, so the class stays lazy. The private object `_EMPTY` is called a sentinel. Programs that read text piece by piece, such as a calculator or a JSON reader, need exactly this.
+    tests:
+      - name: looks without taking
+        code: |
+          items = Peekable([1, 2])
+          assert [items.peek(), items.peek(), next(items)] == [1, 1, 1]
+          assert next(items) == 2
+          assert items.peek("end") == "end"
+          assert list(items) == []
+      - name: accepts None as an item
+        code: |
+          items = Peekable([None, 1])
+          assert items.peek("end") is None
+          assert list(items) == [None, 1]
+      - name: reads nothing in advance
+        code: |
+          source = iter([1, 2, 3])
+          items = Peekable(source)
+          items.peek()
+          assert next(source) == 2, "Too many items were read"
+
+  - id: event-emitter
+    title: An event emitter
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write a class `Events`:
+
+      - `on(name, handler)` registers a function, and returns a function that removes it again.
+      - `once(name, handler)` registers a function for **one** call only.
+      - `emit(name, *args)` calls all the handlers in the order of registration, and returns their number. An unknown name gives 0.
+
+      A handler may remove itself or others while `emit` is running. All the handlers that were registered at the beginning of `emit` are still called.
+    starter: |
+      class Events:
+          def __init__(self):
+              self._handlers = {}
+
+          def on(self, name, handler):
+              self._handlers.setdefault(name, []).append(handler)
+
+          def emit(self, name, *args):
+              for handler in self._handlers[name]:
+                  handler(*args)
+    solution: |
+      from collections import defaultdict
+      from itertools import count
+
+
+      class Events:
+          def __init__(self):
+              self._handlers = defaultdict(dict)
+              self._numbers = count()
+
+          def on(self, name, handler):
+              number = next(self._numbers)
+              self._handlers[name][number] = handler
+
+              def remove():
+                  self._handlers[name].pop(number, None)
+
+              return remove
+
+          def once(self, name, handler):
+              def call_once(*args):
+                  remove()
+                  handler(*args)
+
+              remove = self.on(name, call_once)
+              return remove
+
+          def emit(self, name, *args):
+              handlers = list(self._handlers.get(name, {}).values())
+              for handler in handlers:
+                  handler(*args)
+              return len(handlers)
+    hints:
+      - Go through a **copy** of the handlers in `emit`.
+      - Give each registration a number. Then the same function can be registered twice, and each can be removed alone.
+      - '`once` can use `on`, with a small function that first removes itself.'
+    explanation: |
+      Returning a `remove` function is easier for the caller than `off(name, handler)`, which does not work with a `lambda`. Expect the follow-up: "What happens if a handler raises an exception?" Here, the others are not called. You could collect the errors and raise them together in an `ExceptionGroup` at the end.
+    tests:
+      - name: calls in order and removes
+        code: |
+          events, log = Events(), []
+          remove = events.on("save", lambda x: log.append(("a", x)))
+          events.on("save", lambda x: log.append(("b", x)))
+          assert events.emit("save", 1) == 2
+          remove()
+          remove()
+          assert events.emit("save", 2) == 1
+          assert log == [("a", 1), ("b", 1), ("b", 2)], log
+          assert events.emit("other") == 0
+      - name: once is called only once
+        code: |
+          events, log = Events(), []
+          events.once("save", log.append)
+          events.on("save", log.append)
+          events.emit("save", 1)
+          events.emit("save", 2)
+          assert log == [1, 1, 2], log
+      - name: the same function twice
+        code: |
+          events, log = Events(), []
+          remove = events.on("x", log.append)
+          events.on("x", log.append)
+          remove()
+          assert events.emit("x", 1) == 1
+
+  - id: expiring-store
+    title: Values with an end date
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write a key-value store `Store(clock)`. `clock()` gives the present time in seconds.
+
+      - `set(key, value, ttl=None)` stores a value. After `ttl` seconds, it is gone. Without `ttl`, it stays.
+      - `get(key, default=None)` reads a value.
+      - `delete(key)` returns `True` if the key existed and was not expired.
+      - `len(store)` counts only valid entries.
+
+      At exactly `ttl` seconds, the value is already gone.
+    starter: |
+      class Store:
+          def __init__(self, clock):
+              self._clock = clock
+              self._data = {}
+
+          def set(self, key, value, ttl=None):
+              self._data[key] = value
+
+          def get(self, key, default=None):
+              return self._data.get(key, default)
+    solution: |
+      from math import inf
+
+
+      class Store:
+          def __init__(self, clock):
+              self._clock = clock
+              self._data = {}
+
+          def set(self, key, value, ttl=None):
+              end = inf if ttl is None else self._clock() + ttl
+              self._data[key] = (value, end)
+
+          def _is_valid(self, key):
+              if key not in self._data:
+                  return False
+              if self._data[key][1] <= self._clock():
+                  del self._data[key]
+                  return False
+              return True
+
+          def get(self, key, default=None):
+              return self._data[key][0] if self._is_valid(key) else default
+
+          def delete(self, key):
+              if not self._is_valid(key):
+                  return False
+              del self._data[key]
+              return True
+
+          def __len__(self):
+              return sum(self._is_valid(key) for key in list(self._data))
+    hints:
+      - Store the value together with its end time.
+      - One helper method that checks a key can be used by all the others.
+      - '`math.inf` is larger than every time.'
+    explanation: |
+      Expired entries are removed when somebody looks at them. This is called **lazy** expiry. The price: an entry that nobody reads again stays in memory, until `len` runs. Redis combines this with a regular cleaning of some random keys. A heap with the end times would be another solution.
+    tests:
+      - name: values expire
+        code: |
+          now = [0]
+          store = Store(lambda: now[0])
+          store.set("a", 1, ttl=10)
+          store.set("b", None)
+          now[0] = 9
+          assert store.get("a") == 1 and len(store) == 2
+          now[0] = 10
+          assert store.get("a", "gone") == "gone" and len(store) == 1
+          assert store.get("b", "gone") is None
+      - name: a new value gets a new time
+        code: |
+          now = [0]
+          store = Store(lambda: now[0])
+          store.set("a", 1, ttl=5)
+          now[0] = 4
+          store.set("a", 2, ttl=5)
+          now[0] = 8
+          assert store.get("a") == 2
+          store.set("a", 3)
+          now[0] = 100
+          assert store.get("a") == 3
+      - name: deletes
+        code: |
+          now = [0]
+          store = Store(lambda: now[0])
+          store.set("a", 1, ttl=5)
+          store.set("b", 1)
+          now[0] = 5
+          assert [store.delete("a"), store.delete("b"), store.delete("b")] == [False, True, False]
+
+  - id: token-bucket
+    title: Allow short bursts
+    type: interview
+    difficulty: hard
+    prompt: |
+      Another rate limiter is the **token bucket**. The bucket contains at most `capacity` tokens, and is full at the beginning. `rate` tokens are added per second, continuously. A request takes tokens.
+
+      Write `TokenBucket(capacity, rate, clock)` with `allow(cost=1)`. It returns `True` and takes `cost` tokens if there are enough. Otherwise, it returns `False` and takes nothing. Do not use a loop, a thread or a timer.
+    starter: |
+      class TokenBucket:
+          def __init__(self, capacity, rate, clock):
+              self.capacity = capacity
+              self.rate = rate
+              self._clock = clock
+              self._tokens = capacity
+
+          def allow(self, cost=1):
+              self._tokens -= cost
+              return self._tokens >= 0
+    solution: |
+      class TokenBucket:
+          def __init__(self, capacity, rate, clock):
+              self.capacity = capacity
+              self.rate = rate
+              self._clock = clock
+              self._tokens = capacity
+              self._updated = clock()
+
+          def allow(self, cost=1):
+              now = self._clock()
+              new_tokens = (now - self._updated) * self.rate
+              self._tokens = min(self.capacity, self._tokens + new_tokens)
+              self._updated = now
+              if cost > self._tokens:
+                  return False
+              self._tokens -= cost
+              return True
+    hints:
+      - Nobody sees the bucket between two calls. So calculate at each call how many tokens have been added since the last one.
+      - The bucket never contains more than `capacity`.
+    explanation: |
+      Compared with the moving window, this limiter needs only two numbers for each user, whatever the limit is. After a quiet time, it allows a short burst of up to `capacity` requests. The moving window is more exact for "at most 100 in any 60 seconds". Name this trade-off in the interview.
+    tests:
+      - name: a burst and new tokens
+        code: |
+          now = [0]
+          bucket = TokenBucket(3, 1, lambda: now[0])
+          assert [bucket.allow() for _ in range(4)] == [True, True, True, False]
+          now[0] = 2
+          assert [bucket.allow() for _ in range(3)] == [True, True, False]
+      - name: never more than the capacity
+        code: |
+          now = [0]
+          bucket = TokenBucket(2, 1, lambda: now[0])
+          now[0] = 1000
+          assert [bucket.allow() for _ in range(3)] == [True, True, False]
+      - name: parts of a token and larger costs
+        code: |
+          now = [0]
+          bucket = TokenBucket(4, 0.5, lambda: now[0])
+          assert bucket.allow(4) and not bucket.allow()
+          now[0] = 1
+          assert not bucket.allow()
+          now[0] = 2
+          assert bucket.allow()
+
+  - id: undo-history
+    title: Undo and redo
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write a class `Editor` for a text:
+
+      - `write(text)` adds something at the end.
+      - `delete(count)` removes the last `count` characters.
+      - `undo()` takes back the last change, and `redo()` brings it back. With nothing to do, nothing happens.
+      - After a new change, `redo` is not possible any more.
+      - The attribute `text` contains the present text.
+    starter: |
+      class Editor:
+          def __init__(self):
+              self.text = ""
+
+          def write(self, text):
+              self.text += text
+
+          def delete(self, count):
+              self.text = self.text[:-count]
+    solution: |
+      class Editor:
+          def __init__(self):
+              self.text = ""
+              self._undo = []
+              self._redo = []
+
+          def _change(self, new_text):
+              self._undo.append(self.text)
+              self._redo.clear()
+              self.text = new_text
+
+          def write(self, text):
+              self._change(self.text + text)
+
+          def delete(self, count):
+              self._change(self.text[: max(0, len(self.text) - count)])
+
+          def undo(self):
+              if self._undo:
+                  self._redo.append(self.text)
+                  self.text = self._undo.pop()
+
+          def redo(self):
+              if self._redo:
+                  self._undo.append(self.text)
+                  self.text = self._redo.pop()
+    hints:
+      - Use two stacks, one for `undo` and one for `redo`.
+      - What does `text[:-0]` give?
+    explanation: |
+      Storing the whole text at each change is simple and safe. For a large document, it needs too much memory. Then you store only the change, for example "5 characters added", and how to reverse it. This is the [command pattern](/learn/patterns/behavioural-patterns/). The trap in `delete` is `text[:-0]`, which is an empty text.
+    tests:
+      - name: undo and redo
+        code: |
+          editor = Editor()
+          editor.write("tea")
+          editor.write(" shop")
+          editor.delete(4)
+          assert editor.text == "tea ", repr(editor.text)
+          editor.undo(); editor.undo()
+          assert editor.text == "tea", repr(editor.text)
+          editor.redo()
+          assert editor.text == "tea shop", repr(editor.text)
+      - name: a new change ends redo
+        code: |
+          editor = Editor()
+          editor.write("a")
+          editor.undo()
+          editor.write("b")
+          editor.redo()
+          assert editor.text == "b"
+          editor.undo(); editor.undo(); editor.undo()
+          assert editor.text == ""
+      - name: special numbers
+        code: |
+          editor = Editor()
+          editor.write("abc")
+          editor.delete(0)
+          assert editor.text == "abc", repr(editor.text)
+          editor.delete(10)
+          assert editor.text == ""
+
+  - id: deadlock-transfer
+    title: Two transfers at the same time
+    type: concept
+    difficulty: hard
+    prompt: |
+      Each account has its own lock. What can go wrong here, and how do you correct it?
+
+      ```python
+      def transfer(source, target, amount):
+          with source.lock:
+              with target.lock:
+                  if source.balance >= amount:
+                      source.balance -= amount
+                      target.balance += amount
+      ```
+    explanation: |
+      Thread 1 runs `transfer(a, b, 10)`, and thread 2 runs `transfer(b, a, 20)`. Each takes its first lock, and then waits for the other one. This is a **deadlock**: both wait for ever.
+
+      The correction is a fixed order for all threads, for example by the account number:
+
+      ```python
+      first, second = sorted((source, target), key=lambda account: account.number)
+      with first.lock, second.lock:
+          ...
+      ```
+
+      Two more points show experience. If `source` and `target` are the **same** account, a normal `Lock` blocks itself, so check this case first. And the function says nothing when the balance is too low. It should raise an error, or return a result.
+
+      A single lock for all accounts is also correct, and much simpler. The price is that only one transfer runs at a time. In a real bank, the database does this work with a transaction.
+
+  - id: lru-linked-list
+    title: An LRU cache without OrderedDict
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `LRUCache(capacity)` with `get(key)` and `put(key, value)`, both in O(1). `get` returns `None` for a missing key. Use a normal dictionary and a **doubly linked list**. Do not use `OrderedDict`, and do not depend on the order of the dictionary.
+    starter: |
+      class LRUCache:
+          def __init__(self, capacity):
+              self.capacity = capacity
+              self.items = {}
+
+          def get(self, key):
+              return self.items.get(key)
+
+          def put(self, key, value):
+              self.items[key] = value
+    solution: |
+      class _Node:
+          def __init__(self, key=None, value=None):
+              self.key = key
+              self.value = value
+              self.before = self.after = self
+
+
+      class LRUCache:
+          def __init__(self, capacity):
+              self.capacity = capacity
+              self.nodes = {}
+              # The ring begins and ends here. After it comes the oldest node.
+              self.ring = _Node()
+
+          def _remove(self, node):
+              node.before.after = node.after
+              node.after.before = node.before
+
+          def _add_newest(self, node):
+              node.before, node.after = self.ring.before, self.ring
+              self.ring.before.after = node
+              self.ring.before = node
+
+          def get(self, key):
+              node = self.nodes.get(key)
+              if node is None:
+                  return None
+              self._remove(node)
+              self._add_newest(node)
+              return node.value
+
+          def put(self, key, value):
+              if key in self.nodes:
+                  self._remove(self.nodes[key])
+              elif len(self.nodes) == self.capacity:
+                  oldest = self.ring.after
+                  self._remove(oldest)
+                  del self.nodes[oldest.key]
+              node = self.nodes[key] = _Node(key, value)
+              self._add_newest(node)
+    hints:
+      - The dictionary maps each key to its **node**.
+      - Write two small helpers first. One removes a node, and one adds a node as the newest.
+      - One empty node that closes the list to a ring saves all the checks for `None` at the ends.
+      - The node must contain its key. Why?
+    explanation: |
+      When the oldest node is removed, its entry in the dictionary must disappear too. For this, the node needs its key. The ring with one empty node is the trick that keeps the code short: each node always has a neighbour on both sides. Draw the list on paper in an interview, before you write the four assignments.
+    tests:
+      - name: removes the oldest
+        code: |
+          cache = LRUCache(2)
+          cache.put("a", 1)
+          cache.put("b", 2)
+          assert cache.get("a") == 1
+          cache.put("c", 3)
+          assert [cache.get(key) for key in "abc"] == [1, None, 3]
+      - name: a new value counts as used
+        code: |
+          cache = LRUCache(2)
+          cache.put("a", 1)
+          cache.put("b", 2)
+          cache.put("a", 10)
+          cache.put("c", 3)
+          assert [cache.get(key) for key in "abc"] == [10, None, 3]
+      - name: works with one place
+        code: |
+          cache = LRUCache(1)
+          for n in range(1000):
+              cache.put(n, n)
+              assert cache.get(n) == n
+          assert cache.get(998) is None
+      - name: uses no OrderedDict
+        code: |
+          import linecache
+          assert "OrderedDict" not in "".join(linecache.getlines("main.py"))

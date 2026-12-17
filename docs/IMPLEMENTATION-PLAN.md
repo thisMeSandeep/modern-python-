@@ -99,7 +99,7 @@ Write the chapters in curriculum order.
 - [x] 18. Important Standard Library Modules (6)
 - [x] 19. Environment, Dependencies and Packaging (5)
 - [ ] 20. Popular Third-Party Libraries (1)
-- [ ] 21. Interview Preparation (6)
+- [x] 21. Interview Preparation (6)
 
 Write the section capstone together with the last chapter of each section. Section 20 has no capstone.
 

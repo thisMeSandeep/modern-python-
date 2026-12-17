@@ -1,0 +1,339 @@
+items:
+  - id: complexity-aloud
+    title: How long does it take?
+    type: concept
+    difficulty: easy
+    prompt: |
+      State the time of each function for a list with `n` numbers.
+
+      ```python
+      def a(numbers):
+          return len(set(numbers)) == len(numbers)
+
+      def b(numbers):
+          return [n for n in numbers if numbers.count(n) == 1]
+
+      def c(numbers):
+          return sorted(numbers)[:3]
+
+      def d(numbers):
+          while numbers:
+              numbers.pop(0)
+      ```
+    explanation: |
+      - **a:** O(n). Each number is put into the set once.
+      - **b:** O(n²). `count` goes through the whole list, and it is called n times. A `Counter` makes it O(n).
+      - **c:** O(n log n), because of the sorting. `heapq.nsmallest(3, numbers)` needs only O(n) for a fixed small number.
+      - **d:** O(n²). `pop(0)` moves all the other items. `pop()` or a `deque` makes it O(n).
+
+  - id: best-day
+    title: Buy and sell once
+    type: interview
+    difficulty: easy
+    prompt: |
+      `prices` contains the price of each day. You may buy on one day and sell on a **later** day. Write `best_profit(prices)`, which returns the largest profit, or 0 if none is possible. Use one loop.
+    starter: |
+      def best_profit(prices):
+          return max(prices) - min(prices)
+    solution: |
+      def best_profit(prices):
+          best = 0
+          lowest = float("inf")
+          for price in prices:
+              lowest = min(lowest, price)
+              best = max(best, price - lowest)
+          return best
+    hints:
+      - If you sell today, which day was the best one for buying?
+      - Remember the lowest price so far.
+    explanation: |
+      The simple solution compares all pairs of days, O(n²). But for each day, only the lowest price before it matters, and you can carry it along. Time O(n), memory O(1). The starter forgets that the lowest price can come after the highest.
+    tests:
+      - { name: normal prices, call: 'best_profit([7, 1, 5, 3, 6, 4])', expected: '5' }
+      - { name: falling prices, call: 'best_profit([7, 6, 4])', expected: '0' }
+      - { name: no prices, call: 'best_profit([])', expected: '0' }
+
+  - id: merge-sorted
+    title: Merge two sorted lists
+    type: interview
+    difficulty: easy
+    prompt: |
+      Write `merge(a, b)` for two sorted lists. Return one new sorted list, in O(n + m). Do not use `sorted`, and do not change the inputs.
+    starter: |
+      def merge(a, b):
+          return a + b
+    solution: |
+      def merge(a, b):
+          result = []
+          i = j = 0
+          while i < len(a) and j < len(b):
+              if a[i] <= b[j]:
+                  result.append(a[i])
+                  i += 1
+              else:
+                  result.append(b[j])
+                  j += 1
+          return result + a[i:] + b[j:]
+    hints:
+      - Use one position for each list, and take the smaller item.
+      - What is left when one list is finished?
+    explanation: |
+      At the end, at least one of the two rests is empty. This is the central step of merge sort. In a project, `heapq.merge(a, b)` does it, also for more than two lists.
+    tests:
+      - { name: merges, call: 'merge([1, 4, 6], [2, 4, 9, 10])', expected: '[1, 2, 4, 4, 6, 9, 10]' }
+      - { name: accepts empty lists, call: '(merge([], [1]), merge([], []))', expected: '([1], [])' }
+
+  - id: longest-unique
+    title: Longest part without a repetition
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `longest_unique(text)`. It returns the length of the longest connected part in which no character appears twice. For `"abcabcbb"`, the answer is 3.
+    starter: |
+      def longest_unique(text):
+          return len(set(text))
+    solution: |
+      def longest_unique(text):
+          last_seen = {}
+          left = best = 0
+          for right, letter in enumerate(text):
+              if letter in last_seen and last_seen[letter] >= left:
+                  left = last_seen[letter] + 1
+              last_seen[letter] = right
+              best = max(best, right - left + 1)
+          return best
+    hints:
+      - Use a sliding window.
+      - If a letter is already in the window, the window must begin behind its old position.
+      - 'An old position can be outside the window. Test with `"abba"`.'
+    explanation: |
+      `last_seen` lets the left end jump directly, without an inner loop. The check `>= left` is the typical trap: for `"abba"`, the old `a` is no longer in the window. Time O(n). The memory depends on the number of different characters.
+    tests:
+      - { name: normal text, call: "longest_unique('abcabcbb')", expected: '3' }
+      - { name: old position outside, call: "longest_unique('abba')", expected: '2' }
+      - { name: parts must be connected, call: "longest_unique('pwwkew')", expected: '3' }
+      - { name: empty text, call: "longest_unique('')", expected: '0' }
+
+  - id: merge-intervals
+    title: Join overlapping times
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `merge_times(times)`. Each item is a tuple `(start, end)`, in any order. Join all those that overlap or touch, and return a sorted list of tuples. `[(9, 11), (14, 15), (10, 12)]` gives `[(9, 12), (14, 15)]`.
+    starter: |
+      def merge_times(times):
+          return sorted(times)
+    solution: |
+      def merge_times(times):
+          result = []
+          for start, end in sorted(times):
+              if result and start <= result[-1][1]:
+                  result[-1] = (result[-1][0], max(result[-1][1], end))
+              else:
+                  result.append((start, end))
+          return result
+    hints:
+      - After sorting by the start, an item can only overlap with the **last** result.
+      - 'Which end is right for `(1, 10)` and `(2, 3)`?'
+    explanation: |
+      The `max` is often forgotten: a later start does not mean a later end. Time O(n log n) for the sorting, and O(n) for the loop.
+    tests:
+      - { name: joins, call: 'merge_times([(9, 11), (14, 15), (10, 12)])', expected: '[(9, 12), (14, 15)]' }
+      - { name: one inside another, call: 'merge_times([(1, 10), (2, 3), (10, 11)])', expected: '[(1, 11)]' }
+      - { name: no times, call: 'merge_times([])', expected: '[]' }
+
+  - id: product-except-self
+    title: Product of all the others
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `product_of_others(numbers)`. Position `i` of the result contains the product of all numbers except `numbers[i]`. Do not use a division, because a number can be 0. Aim for O(n).
+    starter: |
+      from math import prod
+
+
+      def product_of_others(numbers):
+          total = prod(numbers)
+          return [total // number for number in numbers]
+    solution: |
+      def product_of_others(numbers):
+          result = []
+          before = 1
+          for number in numbers:
+              result.append(before)
+              before *= number
+
+          after = 1
+          for i in range(len(numbers) - 1, -1, -1):
+              result[i] *= after
+              after *= numbers[i]
+          return result
+    hints:
+      - The answer is the product of everything before `i`, times the product of everything after `i`.
+      - Go through the list once from the left, and once from the right.
+    explanation: |
+      This is the idea of prefix sums, with products, from both sides. Time O(n), and no memory except the result.
+    tests:
+      - { name: normal numbers, call: 'product_of_others([1, 2, 3, 4])', expected: '[24, 12, 8, 6]' }
+      - { name: with a zero, call: 'product_of_others([2, 0, 3])', expected: '[0, 6, 0]' }
+      - { name: with two zeros, call: 'product_of_others([0, 0])', expected: '[0, 0]' }
+
+  - id: parts-with-sum
+    title: Parts with a given sum
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `count_parts(numbers, target)`. It returns how many connected parts of the list have the sum `target`. The numbers can be negative. For `[1, 1, 1]` and 2, the answer is 2. Aim for O(n).
+    starter: |
+      def count_parts(numbers, target):
+          return numbers.count(target)
+    solution: |
+      from collections import Counter
+
+
+      def count_parts(numbers, target):
+          seen = Counter({0: 1})
+          total = found = 0
+          for number in numbers:
+              total += number
+              found += seen[total - target]
+              seen[total] += 1
+          return found
+    hints:
+      - The sum of a part is the difference of two prefix sums.
+      - For the present total, how many earlier totals were exactly `total - target`?
+      - An empty beginning has the sum 0. It must be counted too.
+    explanation: |
+      `Counter({0: 1})` stands for "nothing taken yet". Without it, all the parts that begin at position 0 are missing. A sliding window does not work here, because with negative numbers a longer part can have a smaller sum.
+    tests:
+      - { name: equal numbers, call: 'count_parts([1, 1, 1], 2)', expected: '2' }
+      - { name: negative numbers, call: 'count_parts([3, -1, -2, 3], 3)', expected: '3' }
+      - { name: sum zero, call: 'count_parts([0, 0], 0)', expected: '3' }
+      - { name: is fast, call: 'count_parts([1] * 50000, 50000)', expected: '1' }
+
+  - id: first-and-last
+    title: First and last position
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `find_range(numbers, target)` for a **sorted** list. It returns the first and the last position of `target` as a tuple, or `None`. The list can have millions of equal numbers, so O(log n) is required.
+    starter: |
+      def find_range(numbers, target):
+          if target not in numbers:
+              return None
+          first = numbers.index(target)
+          return first, first + numbers.count(target) - 1
+    solution: |
+      from bisect import bisect_left, bisect_right
+
+
+      def find_range(numbers, target):
+          first = bisect_left(numbers, target)
+          if first == len(numbers) or numbers[first] != target:
+              return None
+          return first, bisect_right(numbers, target) - 1
+    hints:
+      - '`bisect_left` gives the position before all equal items, and `bisect_right` the one behind them.'
+    explanation: |
+      Both calls take O(log n). Finding one position and then walking left and right would be O(n) for many equal numbers. The check `first == len(numbers)` protects you from an `IndexError` if the target is larger than everything.
+    tests:
+      - { name: several equal numbers, call: 'find_range([1, 2, 2, 2, 5], 2)', expected: '(1, 3)' }
+      - { name: not in the list, call: '(find_range([1, 3], 2), find_range([1], 9), find_range([], 1))', expected: '(None, None, None)' }
+      - name: does not read everything
+        code: |
+          class Watched(list):
+              reads = 0
+              def __getitem__(self, index):
+                  Watched.reads += 1
+                  return super().__getitem__(index)
+              def __contains__(self, item):
+                  raise AssertionError("in reads the whole list")
+              def index(self, item):
+                  raise AssertionError("index reads the whole list")
+              def count(self, item):
+                  raise AssertionError("count reads the whole list")
+              def __iter__(self):
+                  raise AssertionError("A loop reads the whole list")
+          assert find_range(Watched([7] * 10000), 7) == (0, 9999)
+          assert Watched.reads < 100, f"{Watched.reads} items were read"
+
+  - id: three-sum
+    title: Three numbers with the sum zero
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `three_sum(numbers)`. It returns all different groups of three numbers with the sum 0. Each group is a sorted tuple and appears only once. The list of groups is sorted. Each position may be used only once in a group.
+    starter: |
+      from itertools import combinations
+
+
+      def three_sum(numbers):
+          return [group for group in combinations(numbers, 3) if sum(group) == 0]
+    solution: |
+      def three_sum(numbers):
+          numbers = sorted(numbers)
+          result = []
+          for i, first in enumerate(numbers):
+              if first > 0:
+                  break
+              if i > 0 and first == numbers[i - 1]:
+                  continue
+              left, right = i + 1, len(numbers) - 1
+              while left < right:
+                  total = first + numbers[left] + numbers[right]
+                  if total < 0:
+                      left += 1
+                  elif total > 0:
+                      right -= 1
+                  else:
+                      result.append((first, numbers[left], numbers[right]))
+                      left += 1
+                      while left < right and numbers[left] == numbers[left - 1]:
+                          left += 1
+          return result
+    hints:
+      - Sort the list, and fix the first number. What remains is a question that you know.
+      - Two pointers find the pair with the sum `-first`.
+      - Skip equal neighbours, so that no group appears twice.
+    explanation: |
+      The combination of two patterns turns O(n³) into O(n²). Most mistakes happen with the repetitions. If you are short of time, collect the tuples in a set first, and mention that skipping would save memory.
+    tests:
+      - { name: several groups, call: 'three_sum([-1, 0, 1, 2, -1, -4])', expected: '[(-1, -1, 2), (-1, 0, 1)]' }
+      - { name: only zeros, call: 'three_sum([0, 0, 0, 0])', expected: '[(0, 0, 0)]' }
+      - { name: no group, call: '(three_sum([1, 2, 3]), three_sum([]))', expected: '([], [])' }
+
+  - id: window-maximum
+    title: The maximum of each window
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `window_maxima(numbers, size)`. It returns the maximum of each window with `size` neighbouring numbers. `[1, 3, -1, -3, 5]` with size 3 gives `[3, 3, 5]`. Aim for O(n), independent of `size`.
+    starter: |
+      def window_maxima(numbers, size):
+          return [max(numbers[i : i + size]) for i in range(len(numbers) - size)]
+    solution: |
+      from collections import deque
+
+
+      def window_maxima(numbers, size):
+          candidates = deque()
+          result = []
+          for i, number in enumerate(numbers):
+              while candidates and numbers[candidates[-1]] <= number:
+                  candidates.pop()
+              candidates.append(i)
+              if candidates[0] <= i - size:
+                  candidates.popleft()
+              if i >= size - 1:
+                  result.append(numbers[candidates[0]])
+          return result
+    hints:
+      - If a newer number is larger, can an older, smaller number ever be the maximum again?
+      - Keep a `deque` of positions whose numbers become smaller and smaller. The first one is the maximum.
+    explanation: |
+      Each position enters the `deque` once and leaves it at most once, so the time is O(n). It is a mixture of two patterns: a stack at the right end, and a queue at the left end. The simple solution takes O(n · size), and the starter also forgets the last window.
+    tests:
+      - { name: normal numbers, call: 'window_maxima([1, 3, -1, -3, 5], 3)', expected: '[3, 3, 5]' }
+      - { name: size one, call: 'window_maxima([4, 2], 1)', expected: '[4, 2]' }
+      - { name: falling numbers, call: 'window_maxima([5, 4, 3, 2], 2)', expected: '[5, 4, 3]' }
+      - { name: is fast, call: 'len(window_maxima(list(range(60000, 0, -1)), 30000))', expected: '30001' }

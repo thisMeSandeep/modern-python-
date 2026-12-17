@@ -1,0 +1,301 @@
+items:
+  - id: tree-depth
+    title: Depth of a tree
+    type: interview
+    difficulty: easy
+    prompt: |
+      A node is a tuple `(value, left, right)`, and an empty tree is `None`. Write `depth(tree)`. It returns the number of levels. An empty tree has 0.
+    starter: |
+      def depth(tree):
+          value, left, right = tree
+          return 1 + depth(left)
+    solution: |
+      def depth(tree):
+          if tree is None:
+              return 0
+          _, left, right = tree
+          return 1 + max(depth(left), depth(right))
+    hints:
+      - What is the simplest case?
+      - If you know the depth of both sides, how do you get the depth of the whole tree?
+    explanation: |
+      The sentence "`depth(tree)` returns the number of levels" leads directly to the code. Time O(n), because each node is visited once. The memory is O(h) for the open calls, where h is the depth.
+    tests:
+      - { name: an empty tree, call: 'depth(None)', expected: '0' }
+      - { name: one side is deeper, call: 'depth((1, None, (2, (3, None, None), None)))', expected: '3' }
+
+  - id: valid-search-tree
+    title: Is it a search tree?
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      In a binary search tree, **all** values on the left are smaller than the node, and all on the right are larger. `is_search_tree` gives `True` for a wrong tree: `(5, (3, None, (9, None, None)), None)`. Correct it.
+    starter: |
+      def is_search_tree(tree):
+          if tree is None:
+              return True
+          value, left, right = tree
+          if left and left[0] >= value:
+              return False
+          if right and right[0] <= value:
+              return False
+          return is_search_tree(left) and is_search_tree(right)
+    solution: |
+      from math import inf
+
+
+      def is_search_tree(tree, low=-inf, high=inf):
+          if tree is None:
+              return True
+          value, left, right = tree
+          if not low < value < high:
+              return False
+          return is_search_tree(left, low, value) and is_search_tree(right, value, high)
+    hints:
+      - The function compares each node only with its children. The 9 is below the 3, but on the left side of the 5.
+      - Pass on the limits between which a value must lie.
+    explanation: |
+      This is a very popular question, because the first idea is wrong, and passes simple tests. Another solution: the in-order walk must give a strictly rising list.
+    tests:
+      - { name: finds the hidden mistake, call: 'is_search_tree((5, (3, None, (9, None, None)), None))', expected: 'False' }
+      - { name: accepts a good tree, call: 'is_search_tree((8, (3, (1, None, None), (6, None, None)), (10, None, None)))', expected: 'True' }
+      - { name: equal values are not allowed, call: 'is_search_tree((5, (5, None, None), None))', expected: 'False' }
+
+  - id: count-islands
+    title: Count the islands
+    type: interview
+    difficulty: medium
+    prompt: |
+      A map is a list of texts. `#` is land, and `.` is water. Fields that touch above, below, left or right belong to the same island. Write `count_islands(rows)`. It must also work for one island with 10,000 fields.
+    starter: |
+      def count_islands(rows):
+          return sum(row.count("#") for row in rows)
+    solution: |
+      def count_islands(rows):
+          land = {
+              (r, c)
+              for r, row in enumerate(rows)
+              for c, field in enumerate(row)
+              if field == "#"
+          }
+          islands = 0
+          while land:
+              islands += 1
+              stack = [land.pop()]
+              while stack:
+                  r, c = stack.pop()
+                  for field in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
+                      if field in land:
+                          land.remove(field)
+                          stack.append(field)
+          return islands
+    hints:
+      - Put the positions of all land fields into a set.
+      - Take one field, and remove everything that is connected with it. This is one island.
+      - A large island is too deep for recursion. Use a list as a stack.
+    explanation: |
+      The set of land fields replaces both the check of the borders and the memory of seen fields. Each field is removed once, so the time is O(fields). A recursive solution is also good for small maps, but mention the limit of about 1000 calls.
+    tests:
+      - { name: several islands, call: "count_islands(['##..', '#..#', '...#', '#...'])", expected: '3' }
+      - { name: diagonal fields do not touch, call: "count_islands(['#.', '.#'])", expected: '2' }
+      - { name: only water, call: "count_islands(['..'])", expected: '0' }
+      - { name: a large island, call: "count_islands(['#' * 100] * 100)", expected: '1' }
+
+  - id: brackets-all
+    title: All valid brackets
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `brackets(n)`. It returns all the correct texts with `n` pairs of round brackets. For 2, the result is `["(())", "()()"]`. The order does not matter.
+    starter: |
+      def brackets(n):
+          return ["()" * n]
+    solution: |
+      def brackets(n):
+          result = []
+
+          def search(text, opened, closed):
+              if len(text) == 2 * n:
+                  result.append(text)
+                  return
+              if opened < n:
+                  search(text + "(", opened + 1, closed)
+              if closed < opened:
+                  search(text + ")", opened, closed + 1)
+
+          search("", 0, 0)
+          return result
+    hints:
+      - At each step, there are at most two choices. When is each of them allowed?
+      - A closing bracket is allowed only if there are more opened than closed ones.
+    explanation: |
+      Only correct beginnings are continued. Creating all 2²ⁿ texts and checking them afterwards would be much slower. No undo is necessary here, because each call gets a new text.
+    tests:
+      - { name: two pairs, call: 'sorted(brackets(2))', expected: "['(())', '()()']" }
+      - { name: three pairs, call: 'len(set(brackets(3)))', expected: '5' }
+      - { name: no pairs, call: 'brackets(0)', expected: "['']" }
+
+  - id: rob-houses
+    title: No two neighbours
+    type: interview
+    difficulty: medium
+    prompt: |
+      `points` contains the points for each house in a street. You may visit any houses, but never two neighbours. Write `most_points(points)`, which returns the highest possible sum. For `[2, 7, 9, 3, 1]`, it is 12.
+    starter: |
+      def most_points(points):
+          return max(sum(points[::2]), sum(points[1::2]))
+    solution: |
+      def most_points(points):
+          before, best = 0, 0
+          for value in points:
+              before, best = best, max(best, before + value)
+          return best
+    hints:
+      - Let `best(i)` be the highest sum for the first `i` houses.
+      - For each house, there are two possibilities. Skip it, or take it together with the best result before its neighbour.
+    explanation: |
+      The starter takes every second house, and fails for `[5, 1, 1, 5]`. The recursion is `best(i) = max(best(i - 1), best(i - 2) + points[i - 1])`. Only the last two answers are needed, so two names replace the table. Time O(n), memory O(1).
+    tests:
+      - { name: normal points, call: 'most_points([2, 7, 9, 3, 1])', expected: '12' }
+      - { name: two free houses in between, call: 'most_points([5, 1, 1, 5])', expected: '10' }
+      - { name: no houses, call: 'most_points([])', expected: '0' }
+
+  - id: merge-many
+    title: Join many sorted lists
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write a generator `merge_all(lists)`. It gives the items of several sorted lists in sorted order. Do not use `sorted` or `heapq.merge`. With k lists, each step should take O(log k).
+    starter: |
+      def merge_all(lists):
+          for items in lists:
+              yield from items
+    solution: |
+      import heapq
+
+
+      def merge_all(lists):
+          heap = [(items[0], which, 0) for which, items in enumerate(lists) if items]
+          heapq.heapify(heap)
+          while heap:
+              value, which, position = heapq.heappop(heap)
+              yield value
+              if position + 1 < len(lists[which]):
+                  heapq.heappush(heap, (lists[which][position + 1], which, position + 1))
+    hints:
+      - Only the first item of each list can be the next one.
+      - Store tuples with the value, the number of the list, and the position.
+    explanation: |
+      The heap always contains at most one item of each list. With n items in total, the time is O(n log k). The number of the list in the tuple also decides between equal values.
+    tests:
+      - { name: joins, call: 'list(merge_all([[1, 5, 9], [2, 5], [], [0]]))', expected: '[0, 1, 2, 5, 5, 9]' }
+      - { name: no lists, call: 'list(merge_all([]))', expected: '[]' }
+      - name: uses a heap
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "sorted(" not in source and "heapq.merge" not in source and "heap" in source
+
+  - id: split-into-words
+    title: Divide a text into words
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `can_split(text, words)`. It returns `True` if the text can be divided completely into words from `words`. A word may be used several times. `"catsanddog"` can be divided into `cat`, `sand`, `dog`.
+    starter: |
+      def can_split(text, words):
+          for word in sorted(words, key=len, reverse=True):
+              text = text.replace(word, "")
+          return text == ""
+    solution: |
+      def can_split(text, words):
+          possible = [True] + [False] * len(text)
+          for end in range(1, len(text) + 1):
+              possible[end] = any(
+                  len(word) <= end
+                  and possible[end - len(word)]
+                  and text.startswith(word, end - len(word))
+                  for word in words
+              )
+          return possible[-1]
+    hints:
+      - Let `possible[i]` mean that the first `i` letters can be divided.
+      - Which word could be the last one?
+    explanation: |
+      Taking the longest word first is greedy, and fails. The table answers the question for every beginning of the text. The time is O(length · words · word length). Recursion with `cache` from position `i` onwards is equally good, until the text becomes too long.
+    tests:
+      - { name: can be divided, call: "can_split('catsanddog', ['cat', 'cats', 'sand', 'dog'])", expected: 'True' }
+      - { name: cannot be divided, call: "can_split('catsandog', ['cat', 'cats', 'sand', 'and', 'dog'])", expected: 'False' }
+      - { name: joined rests do not count, call: "can_split('tteaea', ['tea'])", expected: 'False' }
+      - { name: is fast, call: "can_split('a' * 2000 + 'b', ['a', 'aa', 'aaa'])", expected: 'False' }
+
+  - id: common-sequence
+    title: Longest common sequence
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `common_length(a, b)`. It returns the length of the longest sequence of characters that appears in both texts **in the same order**, but not necessarily connected. For `"abcde"` and `"ace"`, it is 3.
+    starter: |
+      def common_length(a, b):
+          return len(set(a) & set(b))
+    solution: |
+      def common_length(a, b):
+          previous = [0] * (len(b) + 1)
+          for letter in a:
+              current = [0]
+              for j, other in enumerate(b, start=1):
+                  if letter == other:
+                      current.append(previous[j - 1] + 1)
+                  else:
+                      current.append(max(previous[j], current[j - 1]))
+              previous = current
+          return previous[-1]
+    hints:
+      - Let `f(i, j)` be the answer for the first `i` letters of `a` and the first `j` letters of `b`.
+      - If the last letters are equal, they belong to the answer. Otherwise, leave out one of them.
+    explanation: |
+      Time O(n · m). Each row needs only the row before it, so two lists are enough. The program `diff` and the comparison of versions in Git are based on this question.
+    tests:
+      - { name: normal texts, call: "common_length('abcde', 'ace')", expected: '3' }
+      - { name: the order matters, call: "common_length('abc', 'cba')", expected: '1' }
+      - { name: empty texts, call: "common_length('', 'abc')", expected: '0' }
+      - { name: is fast, call: "common_length('ab' * 200, 'ba' * 200)", expected: '399' }
+
+  - id: cheapest-route
+    title: The cheapest route
+    type: interview
+    difficulty: hard
+    prompt: |
+      `graph["Pune"]` is a dictionary with the price to each neighbour, such as `{"Goa": 450}`. Write `cheapest(graph, start, goal)`. It returns the lowest total price, or `None`. Prices are never negative.
+    starter: |
+      def cheapest(graph, start, goal):
+          return graph[start].get(goal)
+    solution: |
+      import heapq
+
+
+      def cheapest(graph, start, goal):
+          heap = [(0, start)]
+          done = set()
+          while heap:
+              cost, place = heapq.heappop(heap)
+              if place == goal:
+                  return cost
+              if place in done:
+                  continue
+              done.add(place)
+              for neighbour, price in graph[place].items():
+                  if neighbour not in done:
+                      heapq.heappush(heap, (cost + price, neighbour))
+          return None
+    hints:
+      - Take BFS, and replace the queue with a heap. The cheapest place comes first.
+      - A place can be in the heap several times. Ignore it when it is already done.
+    explanation: |
+      This is Dijkstra's algorithm. When a place comes out of the heap, no cheaper way to it can exist, because all other ways in the heap already cost more. This argument fails with negative prices. The time is O(E log E), with E connections. BFS alone would find the route with the fewest changes, and not the cheapest.
+    tests:
+      - name: a detour is cheaper
+        call: "cheapest({'a': {'b': 10, 'c': 2}, 'b': {}, 'c': {'b': 3}}, 'a', 'b')"
+        expected: '5'
+      - { name: no way, call: "cheapest({'a': {}, 'b': {}}, 'a', 'b')", expected: 'None' }
+      - { name: already there, call: "cheapest({'a': {'a': 1}}, 'a', 'a')", expected: '0' }

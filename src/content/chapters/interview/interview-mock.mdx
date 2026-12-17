@@ -1,0 +1,108 @@
+---
+title: Mock Interview Sets
+summary: Take three timed practice interviews for junior, mid-level and senior roles, score yourself, and find out what to read again.
+runtime: browser
+outcomes:
+  - Work through a complete set of questions within a time limit.
+  - Score your answers honestly with a simple guide.
+  - Find your weak areas and the chapters that help.
+prerequisites:
+  - interview/interview-core-python
+  - interview/interview-gotchas
+  - interview/interview-patterns-1
+  - interview/interview-patterns-2
+  - interview/interview-design
+concepts:
+  - { id: rules-for-a-useful-test, title: Rules }
+  - { id: junior-set, title: 'Junior set, 45 minutes' }
+  - { id: mid-level-set, title: 'Mid-level set, 60 minutes' }
+  - { id: senior-set, title: 'Senior set, 75 minutes' }
+  - { id: score-yourself, title: Scoring }
+  - { id: what-to-read-again, title: Weak areas }
+  - { id: the-days-before-an-interview, title: Preparation }
+---
+
+Knowing an answer at home and giving it under time pressure are two different skills. These three sets let you practise the second one. Each set has seven questions: three to explain, two outputs to predict, and two to code.
+
+## Rules for a useful test
+
+1. **Set a timer**, and do the whole set without a break.
+2. **Speak aloud**, as if somebody were sitting beside you. Record yourself, if you like.
+3. **Do not open hints or solutions** before the time is over.
+4. For the outputs, **write your answer first**. Do not run the program.
+5. For the code, talk through the [five steps](/learn/interview/interview-patterns-1/#five-steps-for-every-question). Name the time and the memory of your solution.
+
+Better still, ask a friend to play the interviewer. They only need to ask "Why?" after each of your answers.
+
+## Junior set
+
+**45 minutes.** Five minutes for each explanation, three for each output, and twelve for each coding question.
+
+- Explain: [1](#exercise-junior-1), [2](#exercise-junior-2) and [3](#exercise-junior-3)
+- Predict the output: [4](#exercise-junior-4) and [5](#exercise-junior-5)
+- Write code: [6](#exercise-junior-6) and [7](#exercise-junior-7)
+
+## Mid-level set
+
+**60 minutes.** Five minutes for each explanation, four for each output, and eighteen for each coding question.
+
+- Explain: [8](#exercise-mid-1), [9](#exercise-mid-2) and [10](#exercise-mid-3)
+- Predict the output: [11](#exercise-mid-4) and [12](#exercise-mid-5)
+- Write code: [13](#exercise-mid-6) and [14](#exercise-mid-7)
+
+## Senior set
+
+**75 minutes.** Ten minutes for each explanation, four for each output, and eighteen for each coding question. Here, the trade-offs count more than the facts.
+
+- Explain: [15](#exercise-senior-1), [16](#exercise-senior-2) and [17](#exercise-senior-3)
+- Predict the output: [18](#exercise-senior-4) and [19](#exercise-senior-5)
+- Write code: [20](#exercise-senior-6) and [21](#exercise-senior-7)
+
+## Score yourself
+
+Each set has 20 points.
+
+<Compare label="Points for each kind of question">
+
+| Kind      | Points | Full points                                           | Half of the points                              |
+| --------- | ------ | ----------------------------------------------------- | ----------------------------------------------- |
+| Explain   | 3 x 2  | The rule, an example, and a limit                     | The idea is right, but something important is missing |
+| Output    | 2 x 2  | The right output **and** the right reason             | Only one of the two                             |
+| Code      | 2 x 5  | All the tests pass, and you named time and memory     | It works for the normal case only               |
+
+</Compare>
+
+- **16 to 20:** You are ready for this level. Try the next set.
+- **10 to 15:** The basis is there. Read the chapters for the questions that you missed, and repeat the set after a week.
+- **Below 10:** Go back to the chapters first. This is not a bad result. It tells you exactly where to begin.
+
+Be strict with yourself. "I nearly had it" is half of the points, and not all of them.
+
+## What to read again
+
+<Compare label="Questions and their chapters">
+
+| Questions | Topic                          | Read again                                                                                     |
+| --------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| 1, 4      | Objects and names              | [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/)             |
+| 2, 6      | Dictionaries and sets          | [Dictionaries](/learn/data-structures/dictionaries/), [Sets](/learn/data-structures/sets/)     |
+| 3         | Exceptions                     | [try, except, else and finally](/learn/exceptions/try-except/)                                 |
+| 5, 10     | Iterators and generators       | [Iterators](/learn/iterators-generators/iterators/), [Generators](/learn/iterators-generators/generators/) |
+| 7, 13     | Lists, texts and stacks        | [Problem patterns, part 1](/learn/interview/interview-patterns-1/)                             |
+| 8, 14     | Decorators                     | [Decorators](/learn/decorators-context-managers/decorators/)                                   |
+| 9, 12     | Classes                        | [Attributes and Methods](/learn/oop/attributes-and-methods/), [Inheritance](/learn/oop/inheritance/) |
+| 11        | Scope and closures             | [Scope](/learn/functions/scope/), [Closures](/learn/decorators-context-managers/closures/)     |
+| 15, 19    | Concurrency                    | [Concurrency Overview](/learn/concurrency/concurrency-overview/), [asyncio Fundamentals](/learn/concurrency/asyncio-fundamentals/) |
+| 16        | Performance and memory         | [Measuring Performance](/learn/performance/measuring-performance/), [Garbage Collection](/learn/memory/garbage-collection/) |
+| 17, 21    | Design                         | [Design Problems](/learn/interview/interview-design/)                                          |
+| 18        | Context managers               | [Context Managers](/learn/decorators-context-managers/context-managers/)                       |
+| 20        | Graphs                         | [Problem patterns, part 2](/learn/interview/interview-patterns-2/)                             |
+
+</Compare>
+
+## The days before an interview
+
+- **One week before:** do one set, and read the chapters for your weak areas.
+- **Three days before:** solve two coding questions a day, and speak while you do it. Prefer questions that you have already seen. The pattern is more important than the number.
+- **The day before:** read only the questions in [Core Python Questions](/learn/interview/interview-core-python/). Prepare two stories from your own work: a difficult bug, and a decision that you would make differently today.
+- **In the interview:** if you get stuck, say where. "I know that I need the smallest open item, but I am not sure about the data structure." This is a much better sign than silence.

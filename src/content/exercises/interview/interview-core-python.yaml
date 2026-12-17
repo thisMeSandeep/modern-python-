@@ -1,0 +1,137 @@
+items:
+  - id: weak-answer
+    title: Improve a weak answer
+    type: concept
+    difficulty: easy
+    prompt: |
+      A candidate says: "A tuple is like a list, but with round brackets, and it is faster." What is missing? Write a better answer with at most three sentences.
+    explanation: |
+      The brackets are not important, and the speed is hardly ever the reason. The main point is missing: a tuple **cannot change**.
+
+      A better answer: "A list can change, and a tuple cannot. I use a list for many items of one kind, and a tuple for a fixed record, for example a position with two numbers. Because it cannot change, a tuple of hashable items can also be a dictionary key."
+
+  - id: true-or-false
+    title: True or false?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Which statements are wrong? Correct them.
+
+      1. Integers are passed by value, and lists by reference.
+      2. `del x` frees the object immediately.
+      3. A tuple can always be a dictionary key.
+      4. Because of the GIL, threads are useless in Python.
+      5. `__init__` creates the object.
+      6. A dictionary has no order.
+    explanation: |
+      All six are wrong.
+
+      1. Both are passed in the same way: the parameter is a new name for the same object. The difference appears only because an integer cannot be changed.
+      2. `del x` removes the name. The object is freed when no reference is left.
+      3. Only if all its items are hashable. `([1], 2)` is not.
+      4. Threads help when the program waits for files or the network.
+      5. `__new__` creates it, and `__init__` sets its attributes.
+      6. It keeps the order of insertion, guaranteed since Python 3.7.
+
+  - id: invert-dictionary
+    title: Turn a dictionary around
+    type: interview
+    difficulty: easy
+    prompt: |
+      Write `invert(data)`. Each value becomes a key, with the list of all the keys that had this value. `{"asha": "Pune", "ravi": "Goa", "meera": "Pune"}` gives `{"Pune": ["asha", "meera"], "Goa": ["ravi"]}`.
+    starter: |
+      def invert(data):
+          return {value: key for key, value in data.items()}
+    solution: |
+      from collections import defaultdict
+
+
+      def invert(data):
+          result = defaultdict(list)
+          for key, value in data.items():
+              result[value].append(key)
+          return dict(result)
+    hints:
+      - What happens in the starter if two keys have the same value?
+    explanation: |
+      Before you write code, ask the interviewer: "Can two keys have the same value?" This question is often the real test. Also mention that the values must be hashable, because they become keys.
+    tests:
+      - { name: collects equal values, call: "invert({'asha': 'Pune', 'ravi': 'Goa', 'meera': 'Pune'})", expected: "{'Pune': ['asha', 'meera'], 'Goa': ['ravi']}" }
+      - { name: accepts an empty dictionary, call: 'invert({})', expected: '{}' }
+
+  - id: lost-ticket
+    title: Equal, but not found
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      Two tickets with the same number should be equal, and count only once in a set. At present, `{Ticket(1), Ticket(1)}` fails with `unhashable type: 'Ticket'`. Correct the class, and explain the error.
+    starter: |
+      class Ticket:
+          def __init__(self, number):
+              self.number = number
+
+          def __eq__(self, other):
+              return self.number == other.number
+    solution: |
+      class Ticket:
+          def __init__(self, number):
+              self.number = number
+
+          def __eq__(self, other):
+              if not isinstance(other, Ticket):
+                  return NotImplemented
+              return self.number == other.number
+
+          def __hash__(self):
+              return hash(self.number)
+    hints:
+      - A class with `__eq__` and without `__hash__` loses its hash.
+      - What should happen for `Ticket(1) == "x"`?
+    explanation: |
+      Equal objects must have equal hashes. Python cannot know whether the old hash fits your `__eq__`, so it removes it. The number must not change while a ticket is in a set. The shortest good solution is `@dataclass(frozen=True)`.
+    tests:
+      - { name: counts equal tickets once, call: 'len({Ticket(1), Ticket(1), Ticket(2)})', expected: '2' }
+      - { name: compares with another type, call: "(Ticket(1) == 'x', Ticket(1) == Ticket(1))", expected: '(False, True)' }
+
+  - id: deep-get
+    title: Read nested data safely
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `get_path(data, path, default=None)`. The call `get_path(user, "address.city")` reads `user["address"]["city"]`. If a key is missing, or a step is not a dictionary, return `default`. A stored `None` at the end is a valid result.
+    starter: |
+      def get_path(data, path, default=None):
+          for key in path.split("."):
+              data = data[key]
+          return data
+    solution: |
+      def get_path(data, path, default=None):
+          for key in path.split("."):
+              if not isinstance(data, dict) or key not in data:
+                  return default
+              data = data[key]
+          return data
+    hints:
+      - Check each step before you read.
+      - '`data.get(key) or default` would lose a stored `0` or `None`.'
+    explanation: |
+      `key not in data` tells a missing key from a key with the value `None`. Good questions to ask: can a key contain a dot? Are there lists in the data?
+    tests:
+      - { name: reads a nested value, call: "get_path({'address': {'city': 'Pune'}}, 'address.city')", expected: "'Pune'" }
+      - { name: gives the default, call: "(get_path({'a': {}}, 'a.b', 0), get_path({'a': 5}, 'a.b', 0))", expected: '(0, 0)' }
+      - { name: keeps a stored None, call: "get_path({'a': None}, 'a', 'x')", expected: 'None' }
+
+  - id: explain-dict
+    title: Follow-up questions
+    type: concept
+    difficulty: hard
+    prompt: |
+      You said that a dictionary finds a key in O(1). The interviewer asks further:
+
+      1. Is this always true?
+      2. What happens when the dictionary becomes full?
+      3. What would happen if you could change a key while it is in the dictionary?
+    explanation: |
+      1. It is true **on average**. If very many keys lead to the same place, the search becomes slower, up to O(n). With good hash functions, this hardly ever happens.
+      2. Python creates a larger table, and sorts all the entries into it again. This one insertion is slow, but it happens so seldom that the average stays O(1).
+      3. Its hash would change. Python would then look in the wrong place, and not find the entry, although it is there. This is why keys must be hashable, and why a `__hash__` should use only attributes that never change.
