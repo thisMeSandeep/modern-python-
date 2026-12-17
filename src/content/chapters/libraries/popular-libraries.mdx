@@ -1,0 +1,221 @@
+---
+title: Popular Third-Party Libraries
+summary: Know which packages help with common Python tasks and how to choose one.
+runtime: partial
+outcomes:
+  - Match common tasks with third-party Python packages.
+  - Compare packages using project needs and maintenance signals.
+  - Find documentation and install packages in a project environment.
+prerequisites:
+  - modules/packages
+  - stdlib/stdlib-tour
+  - environment-packaging/pip
+concepts:
+  - { id: why-add-a-package, title: Why add a package? }
+  - { id: choosing-a-library, title: Choosing a library }
+  - { id: web-and-http, title: Web and HTTP }
+  - { id: data-and-numbers, title: Data and numbers }
+  - { id: validation-and-databases, title: Validation and databases }
+  - { id: command-line, title: Command line and terminal }
+  - { id: developer-tools, title: Developer tools }
+  - { id: data-science-and-ai, title: Data science and AI }
+  - { id: choose-with-care, title: Choose with care }
+---
+
+Python includes a large standard library. Third-party packages add features and save development time. They also add code and maintenance work. This chapter is a map of common choices. It does not teach each package in depth.
+
+## Why add a package
+
+A **third-party package** is software installed separately from Python, often from PyPI. Install it in a project's environment with [pip](/learn/environment-packaging/pip/) or [uv](/learn/environment-packaging/uv/). First name the task. Then check whether the standard library is enough.
+
+## Choosing a library
+
+Read the official documentation and recent release notes. Check maintenance activity, licence, supported Python versions, type hints, size and dependencies. Try a short example in your project environment. Check major-version changes before upgrading. A high download count alone does not show that a package fits your project.
+
+## Web and HTTP
+
+| Package | What it helps with | Consider it when |
+| --- | --- | --- |
+| `requests` | Synchronous HTTP requests | You need a familiar API client. |
+| `httpx` | Synchronous and asynchronous HTTP | Your application uses async requests. |
+| `beautifulsoup4` | Parsing HTML (`bs4`) | You need to extract information from downloaded pages. |
+| `playwright` | Browser automation | A task needs a real browser or JavaScript. |
+| Flask | Web applications | You want a flexible, small framework. |
+| FastAPI | Typed web APIs | You want request validation and generated API documentation. |
+| Django | Full web applications | You need an integrated framework, database tools and admin. |
+| Celery | Background jobs | Tasks should run outside a web request using a broker. |
+
+The standard library's `urllib.request` can make a small HTTP request. `html.parser` can handle simple HTML parsing. Frameworks bring conventions and dependencies that suit larger applications.
+
+<Example title="Check an HTTP response with requests" runtime="local">
+
+```python
+import requests
+
+response = requests.get("https://httpbin.org/json", timeout=10)
+response.raise_for_status()
+print(response.status_code)
+print(response.json()["slideshow"]["title"])
+```
+
+```text
+200
+Sample Slide Show
+```
+
+</Example>
+
+This example needs network access and the `requests` package. Set a timeout and check the response before reading its contents.
+
+## Data and numbers
+
+| Package | What it helps with | Consider it when |
+| --- | --- | --- |
+| NumPy | Numerical arrays | You need array or matrix calculations. |
+| pandas | Labelled tables and data cleaning | Your work includes table joins and transformations. |
+| Polars | DataFrames and query expressions | Its parallel query model fits the data and workflow. |
+| Matplotlib | Static charts | You need detailed control over figures. |
+| Seaborn | Statistical charts | You want a statistical plotting interface over Matplotlib. |
+| Plotly | Interactive charts | Readers need to explore a chart. |
+
+A list or `statistics` may be enough for a small calculation. Choose a DataFrame package when your data and operations justify one.
+
+<Example title="Use NumPy arrays" runtime="local">
+
+```python
+import numpy as np
+
+values = np.array([12, 8, 4])
+print(values.sum())
+print((values * 2).tolist())
+```
+
+```text
+24
+[24, 16, 8]
+```
+
+</Example>
+
+<Example title="Select and transform rows with pandas" runtime="local">
+
+```python
+import pandas as pd
+
+sales = pd.DataFrame({"shop": ["A", "B", "A"], "amount": [8, 5, 3]})
+selected = sales[sales["shop"] == "A"].copy()
+selected["doubled"] = selected["amount"] * 2
+print(selected["doubled"].tolist())
+```
+
+```text
+[16, 6]
+```
+
+</Example>
+
+<Example title="Create a chart with Matplotlib" runtime="local">
+
+```python
+import matplotlib.pyplot as plt
+
+plt.plot([1, 2, 3], [4, 2, 5], marker="o")
+plt.title("Weekly visits")
+plt.show()
+```
+
+```text
+A line chart titled Weekly visits with three marked points.
+```
+
+</Example>
+
+The browser runner records text output. It cannot show the chart image.
+
+## Validation and databases
+
+| Package | What it helps with | Consider it when |
+| --- | --- | --- |
+| Pydantic | Parse and validate external data | Inputs cross an API or configuration boundary. |
+| SQLAlchemy | Work with relational databases | You need a shared database abstraction or ORM. |
+| Alembic | Database schema migrations | A SQLAlchemy project needs versioned schema changes. |
+| redis-py | Connect Python to Redis | Your system uses Redis for caching or queues. |
+
+For a local database, see standard-library [`sqlite3`](/learn/stdlib/sqlite/). A validator can parse input, but you still choose the business rules.
+
+<Example title="Parse input with Pydantic" runtime="local">
+
+```python
+from pydantic import BaseModel
+
+class Item(BaseModel):
+    name: str
+    quantity: int
+
+item = Item.model_validate({"name": "Notebook", "quantity": "3"})
+print(item.name, item.quantity)
+```
+
+```text
+Notebook 3
+```
+
+</Example>
+
+Pydantic converts the input string into an integer. Choose validation constraints that fit the application.
+
+## Command line
+
+| Package | What it helps with | Consider it when |
+| --- | --- | --- |
+| Click | Command-line tools | You want a command framework with explicit decorators. |
+| Typer | Typed command-line interfaces | Function annotations should describe options and arguments. |
+| Rich | Tables, colour and progress displays | A human-readable interactive terminal matters. |
+
+The standard library's `argparse` is a good default for scripts and many tools. Rich display should not change output that another program reads.
+
+<Example title="Draw a terminal table with Rich" runtime="local">
+
+```python
+from rich.console import Console
+from rich.table import Table
+
+table = Table(title="Stock")
+table.add_column("Item")
+table.add_column("Units", justify="right")
+table.add_row("Pens", "12")
+Console().print(table)
+```
+
+```text
+A bordered terminal table titled Stock, with Item and Units columns.
+```
+
+</Example>
+
+## Developer tools
+
+| Package | What it helps with | Consider it when |
+| --- | --- | --- |
+| pytest | Testing | You want fixtures and a broad plugin ecosystem. |
+| Ruff | Linting and formatting | You want fast code checks in one tool. |
+| mypy | Static type checking | Your project uses gradual typing. |
+| Pyright | Static type checking | Its analysis or editor integration suits your team. |
+| pre-commit | Checks before commits | Contributors need consistent local checks. |
+
+The standard library's `unittest` is enough for many projects. A type checker finds some errors without running code, but does not replace tests. Put development tools in a dependency group in [pyproject.toml](/learn/environment-packaging/pyproject-toml/).
+
+## Data science and AI
+
+| Package | Main use |
+| --- | --- |
+| Jupyter | Interactive notebooks for exploration and explanation. |
+| scikit-learn | Classical machine-learning models. |
+| PyTorch | Deep-learning models. |
+| Pillow | Image processing (`PIL` is its import name). |
+
+These packages serve different tasks. Learn the data and goal before choosing a model or framework. Move repeated notebook work into tested modules when it becomes an application.
+
+## Choose with care
+
+Third-party code is a trust and maintenance decision. Check its licence, documentation, releases, Python support and dependencies. Prefer the smallest package that solves the task. Package names on PyPI can differ from import names. For example, install `beautifulsoup4` and import `bs4`, or install `Pillow` and import `PIL`. The [standard library tour](/learn/stdlib/stdlib-tour/) helps you check built-in options first.

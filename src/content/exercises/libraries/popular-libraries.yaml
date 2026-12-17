@@ -1,0 +1,99 @@
+items:
+  - id: match-task
+    title: Match the package to the task
+    type: concept
+    difficulty: easy
+    prompt: |
+      Choose a library for each job. Validate an API input against a typed model. Build an interactive chart. Test a function. Format a terminal table.
+    hints:
+      - "Consider data validation, plotting, testing and terminal output."
+    explanation: |
+      Pydantic validates model data, Plotly creates interactive charts, pytest tests Python code and Rich formats terminal output. Check whether a standard-library feature already meets the need.
+
+  - id: web-framework
+    title: Choose a web framework
+    type: concept
+    difficulty: easy
+    prompt: |
+      Which framework would you investigate first for a full application that needs an admin interface and integrated database features, Flask, FastAPI or Django?
+    hints:
+      - "One framework includes more application features."
+    explanation: |
+      Django is a useful starting point when an integrated database layer and admin interface fit the application. Flask and FastAPI suit different needs. Compare their current documentation and project requirements.
+
+  - id: standard-library
+    title: Start with the standard library
+    type: concept
+    difficulty: easy
+    prompt: |
+      Name a standard-library starting point for reading CSV with quoted commas, making a small HTTP request, storing local records and parsing command-line options.
+    hints:
+      - "Check the relevant library reference chapters."
+    explanation: |
+      Consider `csv`, `urllib.request`, `sqlite3` and `argparse`. A third-party package can still be useful when it brings a feature or interface your project needs.
+
+  - id: evaluate-package
+    title: Review a package before adopting it
+    type: concept
+    difficulty: medium
+    prompt: |
+      A package solves your task and has many downloads. What else would you check before using it at work?
+    hints:
+      - "Read its documentation and release history."
+    explanation: |
+      Check recent maintenance, licence, supported Python versions, type hints, dependencies, package size, documentation and major-version changes. Try a short example in the project environment.
+
+  - id: http-client
+    title: Choose an HTTP client
+    type: concept
+    difficulty: medium
+    prompt: |
+      A small synchronous script fetches one JSON response. A service built with asyncio makes concurrent HTTP calls. Which client would you investigate for each?
+    hints:
+      - "One client supports both synchronous and asynchronous APIs."
+    explanation: |
+      Requests is a common synchronous client for the script. HTTPX provides synchronous and asynchronous interfaces and is worth investigating for the service. Check timeouts, status handling and current documentation for either choice.
+
+  - id: dependency-group
+    title: Place dependencies in the right group
+    type: concept
+    difficulty: medium
+    prompt: |
+      An application needs packaging at runtime. Contributors use pytest and Ruff. Where should those requirements go in `pyproject.toml`?
+    hints:
+      - "Separate runtime requirements from contributor tools."
+    explanation: |
+      Put packaging in `[project].dependencies`. Put pytest and Ruff in a development dependency group. Users of the application do not need its test runner or linter.
+
+  - id: numpy-or-list
+    title: NumPy or a Python list?
+    type: concept
+    difficulty: medium
+    prompt: |
+      A script adds five numbers once. Another program performs large matrix calculations. Which one should investigate NumPy?
+    hints:
+      - "Consider scale and the type of operations."
+    explanation: |
+      A list and built-in arithmetic suit five numbers. NumPy is useful for array and matrix operations at scale, especially when the surrounding project already uses its numerical ecosystem.
+
+  - id: choose-dataframe
+    title: Clean a table
+    type: concept
+    difficulty: hard
+    prompt: |
+      A report joins labelled tables, selects rows and fills missing values. Which DataFrame package might you try first? What other choice could you compare?
+    hints:
+      - "Compare pandas and Polars using representative data."
+    explanation: |
+      pandas is a common starting point for labelled tables and data cleaning. Polars offers a different expression API and query engine. Compare the operations, data size, ecosystem and team experience.
+
+  - id: validate-boundary
+    title: Validate input at a boundary
+    type: concept
+    difficulty: hard
+    prompt: |
+      An API receives a JSON object containing a quantity. Why might the team use Pydantic, and what decisions still belong to the application?
+    hints:
+      - "Parsing does not define business rules."
+    explanation: |
+      Pydantic can parse values into a typed model and report invalid fields. The application still defines meaningful constraints, handles errors and decides what values mean. Small fixed input may need only standard-library checks.
