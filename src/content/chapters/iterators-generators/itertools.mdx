@@ -1,0 +1,303 @@
+---
+title: itertools
+summary: Use the ready tools of the standard library to join, cut, group and combine data, in place of hand-written loops.
+runtime: browser
+outcomes:
+  - Join and cut iterables with chain and islice.
+  - Group neighbouring items, and avoid the sorting mistake.
+  - Create all combinations of some values.
+  - Choose the right tool for a loop.
+prerequisites:
+  - iterators-generators/generators
+concepts:
+  - { id: joining, title: chain }
+  - { id: taking-a-part, title: 'islice, takewhile and dropwhile' }
+  - { id: neighbours-and-groups-of-equal-size, title: 'pairwise and batched' }
+  - { id: grouping, title: groupby }
+  - { id: running-totals, title: accumulate }
+  - { id: combinations, title: 'product, permutations and combinations' }
+  - { id: endless-tools, title: 'count, cycle and repeat' }
+  - { id: lists-of-different-length, title: zip_longest }
+  - { id: which-tool, title: Overview }
+---
+
+Some loops appear in every project: join two lists, take the first ten items, compare each item with the next. The module `itertools` has ready tools for them. They are fast, tested, and lazy like generators: they give an **iterator**, so you often need `list` to see the result.
+
+## Joining
+
+<Example title="Several sources in one loop">
+
+```python
+from itertools import chain
+
+fruit = ["apple", "mango"]
+vegetables = ("carrot",)
+
+for name in chain(fruit, vegetables, ["bread"]):
+    print(name)
+
+orders = [["pen", "ink"], [], ["bag"]]
+print(list(chain.from_iterable(orders)))
+```
+
+```text
+apple
+mango
+carrot
+bread
+['pen', 'ink', 'bag']
+```
+
+</Example>
+
+`chain` does not create a joined list in memory. `chain.from_iterable` takes **one** iterable that contains others, and removes one level of nesting.
+
+## Taking a part
+
+An iterator has no slices: `generator[:3]` is an error. `islice` does this work.
+
+<Example title="Slices of an iterator">
+
+```python
+from itertools import dropwhile, islice, takewhile
+
+
+def numbers():
+    n = 1
+    while True:
+        yield n
+        n += 1
+
+
+print(list(islice(numbers(), 3)))
+print(list(islice(numbers(), 10, 16, 2)))
+print(list(takewhile(lambda n: n * n < 30, numbers())))
+print(list(dropwhile(lambda line: line.startswith("#"), ["# a", "# b", "x", "# c"])))
+```
+
+```text
+[1, 2, 3]
+[11, 13, 15]
+[1, 2, 3, 4, 5]
+['x', '# c']
+```
+
+</Example>
+
+- `islice` works like `[start:stop:step]`, but without negative numbers.
+- `takewhile` stops at the first item that does not fit. `filter` would continue, and never end here.
+- `dropwhile` skips items at the beginning only. `# c` is kept.
+
+## Neighbours and groups of equal size
+
+<Example title="pairwise and batched">
+
+```python
+from itertools import batched, pairwise
+
+temperatures = [20, 23, 22, 27]
+print([after - before for before, after in pairwise(temperatures)])
+
+for group in batched(["a", "b", "c", "d", "e"], 2):
+    print(group)
+```
+
+```text
+[3, -1, 5]
+('a', 'b')
+('c', 'd')
+('e',)
+```
+
+</Example>
+
+`pairwise`, from Python 3.10, gives each item together with the next one. It replaces `for i in range(len(x) - 1)`. `batched`, from Python 3.12, makes groups of equal size, and the last group may be smaller. It is useful for sending data to a service in portions of 100. With `strict=True` (from 3.13), an incomplete last group raises a `ValueError`.
+
+## Grouping
+
+`groupby` joins **neighbouring** items with the same key.
+
+<Example title="The sorting mistake">
+
+```python
+from itertools import groupby
+
+sales = [("Pune", 10), ("Goa", 5), ("Pune", 20)]
+
+
+def city(sale):
+    return sale[0]
+
+
+for name, group in groupby(sales, key=city):
+    print(name, [amount for _, amount in group])
+
+print("--- sorted ---")
+for name, group in groupby(sorted(sales, key=city), key=city):
+    print(name, [amount for _, amount in group])
+```
+
+```text
+Pune [10]
+Goa [5]
+Pune [20]
+--- sorted ---
+Goa [5]
+Pune [10, 20]
+```
+
+</Example>
+
+Without sorting, `Pune` appears twice, because its sales are not next to each other. Sort with the **same key** first.
+
+<Callout type="mistake" title="keeping a group for later">
+Each `group` is an iterator that shares its source with `groupby`. When the loop goes to the next group, the previous one is empty. Use it at once, or store `list(group)`.
+</Callout>
+
+If you only want to collect items by a key, a [`defaultdict(list)`](/learn/data-structures/dictionaries/) is usually simpler, and needs no sorting. `groupby` is best when the data is already sorted, when it is very large, or when you really mean neighbours:
+
+<Example title="Series of equal characters">
+
+```python
+from itertools import groupby
+
+text = "aaabbc"
+print([(letter, len(list(group))) for letter, group in groupby(text)])
+```
+
+```text
+[('a', 3), ('b', 2), ('c', 1)]
+```
+
+</Example>
+
+## Running totals
+
+<Example title="The balance after each payment">
+
+```python
+from itertools import accumulate
+
+payments = [100, -30, 50, -20]
+print(list(accumulate(payments)))
+print(list(accumulate(payments, initial=1000)))
+print(list(accumulate([3, 1, 4, 1, 5], max)))
+```
+
+```text
+[100, 70, 120, 100]
+[1000, 1100, 1070, 1120, 1100]
+[3, 3, 4, 4, 5]
+```
+
+</Example>
+
+`sum` gives only the last number. `accumulate` gives every step. With another function, such as `max`, you get the highest value so far.
+
+## Combinations
+
+<Compare label="Choosing from A, B and C">
+
+| Function                        | Result                        | Meaning                                  |
+| ------------------------------- | ----------------------------- | ---------------------------------------- |
+| `product("AB", [1, 2])`         | A1, A2, B1, B2                | Each with each, like nested loops        |
+| `permutations("ABC", 2)`        | AB, AC, BA, BC, CA, CB        | The order matters                        |
+| `combinations("ABC", 2)`        | AB, AC, BC                    | The order does not matter                |
+| `combinations_with_replacement("ABC", 2)` | AA, AB, AC, BB, BC, CC | The same item may be used again   |
+
+</Compare>
+
+<Example title="Matches, sizes and seats">
+
+```python
+from itertools import combinations, permutations, product
+
+teams = ["Pune", "Goa", "Delhi"]
+for home, guest in combinations(teams, 2):
+    print(home, "-", guest)
+
+print([f"{colour}-{size}" for colour, size in product(["red", "blue"], ["S", "L"])])
+print(len(list(permutations(range(8)))))
+```
+
+```text
+Pune - Goa
+Pune - Delhi
+Goa - Delhi
+['red-S', 'red-L', 'blue-S', 'blue-L']
+40320
+```
+
+</Example>
+
+Be careful with the number of results. 8 items have 40,320 permutations, and 12 items already have almost 480 million.
+
+`product` can replace nested loops, if the inner loop does not depend on the outer one. Two levels are often easier to read as normal loops.
+
+## Endless tools
+
+<Example title="count and cycle">
+
+```python
+from itertools import count, cycle
+
+names = ["Asha", "Ravi", "Meera", "John"]
+for number, name, table in zip(count(101), names, cycle(["left", "right"])):
+    print(number, name, table)
+```
+
+```text
+101 Asha left
+102 Ravi right
+103 Meera left
+104 John right
+```
+
+</Example>
+
+`count` gives numbers without an end, and `cycle` repeats its items for ever. `zip` stops at the shortest, which is `names`. `repeat(value, times)` gives the same value several times.
+
+## Lists of different length
+
+`zip` silently ignores what is left over. `zip_longest` fills the gaps:
+
+<Example title="Nothing is lost">
+
+```python
+from itertools import zip_longest
+
+january = [5, 7, 9]
+february = [6]
+
+for pair in zip_longest(january, february, fillvalue=0):
+    print(pair)
+```
+
+```text
+(5, 6)
+(7, 0)
+(9, 0)
+```
+
+</Example>
+
+If the lengths **should** be equal, use `zip(a, b, strict=True)`, which raises an error for a difference.
+
+## Which tool
+
+<Compare label="From the task to the tool">
+
+| Task                                         | Tool                                |
+| -------------------------------------------- | ----------------------------------- |
+| Go through several lists, one after another  | `chain`                             |
+| The first ten items of an iterator           | `islice`                            |
+| Compare each item with the next              | `pairwise`                          |
+| Work in portions                             | `batched`                           |
+| Collect by a key                             | `defaultdict(list)`, or `groupby`   |
+| A total after each step                      | `accumulate`                        |
+| All pairs                                    | `combinations(items, 2)`            |
+| Count while going through                    | `enumerate`, not `count`            |
+
+</Compare>
+
+A short, normal loop is still fine. If a line with three nested tools needs an explanation, write a generator function with a good name.

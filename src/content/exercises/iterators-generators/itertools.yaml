@@ -1,0 +1,189 @@
+items:
+  - id: groupby-neighbours
+    title: How many groups?
+    type: predict-the-output
+    difficulty: easy
+    prompt: '`groupby` looks only at neighbours.'
+    code: |
+      from itertools import groupby
+
+      numbers = [1, 3, 2, 4, 5]
+      for odd, group in groupby(numbers, key=lambda n: n % 2 == 1):
+          print(odd, list(group))
+    output: |
+      True [1, 3]
+      False [2, 4]
+      True [5]
+    explanation: |
+      A new group begins each time the key changes. So there are two groups for odd numbers.
+
+  - id: price-changes
+    title: Days with a rising price
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `rising_days(prices)`. It returns how often a price is higher than the one of the day before. Use `pairwise`.
+    starter: |
+      def rising_days(prices):
+          return 0
+    solution: |
+      from itertools import pairwise
+
+
+      def rising_days(prices):
+          return sum(today > before for before, today in pairwise(prices))
+    hints:
+      - '`pairwise([1, 2, 3])` gives `(1, 2)` and `(2, 3)`.'
+      - '`True` counts as 1 in a sum.'
+    explanation: |
+      There is no index, so there cannot be a mistake with the last position. For a list with one price, `pairwise` gives nothing, and the sum is 0.
+    tests:
+      - { name: counts the days, call: 'rising_days([10, 12, 11, 15, 15])', expected: '2' }
+      - { name: accepts one price, call: 'rising_days([10])', expected: '0' }
+
+  - id: missing-sort
+    title: A city twice
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `total_by_city(sales)` should return the sum for each city. For unsorted data, some sums are too small. Correct it, and keep `groupby`.
+    starter: |
+      from itertools import groupby
+
+
+      def total_by_city(sales):
+          return {
+              city: sum(amount for _, amount in group)
+              for city, group in groupby(sales, key=lambda sale: sale[0])
+          }
+    solution: |
+      from itertools import groupby
+      from operator import itemgetter
+
+
+      def total_by_city(sales):
+          by_city = itemgetter(0)
+          return {
+              city: sum(amount for _, amount in group)
+              for city, group in groupby(sorted(sales, key=by_city), key=by_city)
+          }
+    hints:
+      - What does `groupby` do when a city appears again later?
+      - Sort with the same key.
+    explanation: |
+      The second group of the same city replaced the first one in the dictionary, without an error. `itemgetter(0)` is a short form of `lambda sale: sale[0]`. With `defaultdict(int)`, no sorting would be needed.
+    tests:
+      - { name: adds unsorted sales, call: "total_by_city([('Pune', 10), ('Goa', 5), ('Pune', 20)])", expected: "{'Goa': 5, 'Pune': 30}" }
+      - { name: accepts an empty list, call: 'total_by_city([])', expected: '{}' }
+
+  - id: compress-text
+    title: Compress a text
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `compress(text)`. Each series of equal letters becomes the letter and its number: `"aaabbc"` gives `"a3b2c1"`. Also write `expand(text)`, which does the opposite. The numbers can have more than one digit, and the original contains no digits.
+    starter: |
+      def compress(text):
+          return text
+
+
+      def expand(text):
+          return text
+    solution: |
+      from itertools import groupby
+
+
+      def compress(text):
+          return "".join(f"{letter}{len(list(group))}" for letter, group in groupby(text))
+
+
+      def expand(text):
+          result = []
+          letter = ""
+          for is_number, group in groupby(text, key=str.isdigit):
+              part = "".join(group)
+              if is_number:
+                  result.append(letter * int(part))
+              else:
+                  letter = part
+          return "".join(result)
+    hints:
+      - Without a key, `groupby` compares the items themselves.
+      - For `expand`, use `str.isdigit` as the key. Then `12` stays together.
+    explanation: |
+      This is called run-length encoding. A group has no `len`, so it must become a list first. In `expand`, letters and numbers always alternate, because each letter is followed by its number.
+    tests:
+      - { name: compresses, call: "compress('aaabbc')", expected: "'a3b2c1'" }
+      - { name: expands long series, call: "expand('a12b1')", expected: "'aaaaaaaaaaaab'" }
+      - { name: goes there and back, call: "expand(compress('xxyzzzzzzzzzzzz'))", expected: "'xxyzzzzzzzzzzzz'" }
+      - { name: accepts an empty text, call: "(compress(''), expand(''))", expected: "('', '')" }
+
+  - id: nested-to-tools
+    title: Fewer indexes
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Rewrite both functions with `itertools`. The results must stay the same.
+    starter: |
+      def all_matches(teams):
+          matches = []
+          for i in range(len(teams)):
+              for j in range(i + 1, len(teams)):
+                  matches.append((teams[i], teams[j]))
+          return matches
+
+
+      def pages(items, size):
+          result = []
+          i = 0
+          while i < len(items):
+              result.append(tuple(items[i : i + size]))
+              i += size
+          return result
+    solution: |
+      from itertools import batched, combinations
+
+
+      def all_matches(teams):
+          return list(combinations(teams, 2))
+
+
+      def pages(items, size):
+          return list(batched(items, size))
+    hints:
+      - Each pair once, and the order does not matter. Which tool is this?
+      - '`batched` makes groups of equal size.'
+    explanation: |
+      The names say what happens, and all index calculations have disappeared. `batched` also works with an iterator, which has no `len`.
+    tests:
+      - { name: gives all matches, call: "all_matches(['A', 'B', 'C'])", expected: "[('A', 'B'), ('A', 'C'), ('B', 'C')]" }
+      - { name: makes pages, call: 'pages([1, 2, 3, 4, 5], 2)', expected: '[(1, 2), (3, 4), (5,)]' }
+      - name: uses no index
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "range(" not in source and "while" not in source, "There is still an index"
+
+  - id: lowest-balance
+    title: The lowest balance
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `lowest_balance(start, payments)`. It returns the lowest balance that the account ever had, including the start. Use `accumulate`.
+    starter: |
+      def lowest_balance(start, payments):
+          return start + sum(payments)
+    solution: |
+      from itertools import accumulate
+
+
+      def lowest_balance(start, payments):
+          return min(accumulate(payments, initial=start))
+    hints:
+      - '`accumulate(payments, initial=start)` gives the balance after each payment.'
+    explanation: |
+      The values are not stored in a list. `min` takes them one by one, so the function also works with a generator of millions of payments.
+    tests:
+      - { name: finds the lowest point, call: 'lowest_balance(100, [-80, 50, -60, 200])', expected: '10' }
+      - { name: includes the start, call: 'lowest_balance(5, [10])', expected: '5' }
+      - { name: accepts no payments, call: 'lowest_balance(5, [])', expected: '5' }

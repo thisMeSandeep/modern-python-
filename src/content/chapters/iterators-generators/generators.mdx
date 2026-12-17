@@ -1,0 +1,303 @@
+---
+title: Generators
+summary: Produce values one at a time with yield, process files that are larger than the memory, and connect small steps to a pipeline.
+runtime: browser
+outcomes:
+  - Write a generator function with yield.
+  - Explain when the code of a generator runs.
+  - Build a pipeline that uses little memory.
+  - Decide between a list and a generator.
+prerequisites:
+  - iterators-generators/iterators
+concepts:
+  - { id: yield, title: yield }
+  - { id: the-function-pauses, title: Lazy evaluation }
+  - { id: generator-expressions, title: Generator expressions }
+  - { id: saving-memory, title: Memory }
+  - { id: pipelines, title: Pipelines }
+  - { id: endless-sequences, title: Infinite sequences }
+  - { id: passing-on-with-yield-from, title: yield from }
+  - { id: list-or-generator, title: Generator or list }
+  - { id: typical-surprises, title: Late errors and single use }
+  - { id: sending-and-closing, title: send and close }
+---
+
+A function that returns a list must create the whole list first. For a file with ten million lines, this needs much memory and time, even if you want only the first five. A **generator** gives the values one at a time, when somebody asks for them.
+
+## yield
+
+A function with `yield` in its body is a generator function.
+
+<Example title="A countdown in four lines">
+
+```python
+def countdown(start):
+    while start > 0:
+        yield start
+        start -= 1
+
+
+for number in countdown(3):
+    print(number)
+
+print(list(countdown(5)))
+```
+
+```text
+3
+2
+1
+[5, 4, 3, 2, 1]
+```
+
+</Example>
+
+In the [last chapter](/learn/iterators-generators/iterators/#your-own-iterator), the same iterator needed a class with three methods. A generator has `__iter__` and `__next__` automatically. `StopIteration` comes by itself when the function ends.
+
+## The function pauses
+
+The call of a generator function does **not** run its body. It only creates a generator object. The code runs at each `next`, up to the following `yield`, and then pauses. All local names are kept.
+
+<Example title="When does the code run?">
+
+```python
+def orders():
+    print("  opening")
+    yield "pen"
+    print("  continuing")
+    yield "bag"
+    print("  closing")
+
+
+generator = orders()
+print("created")
+print(next(generator))
+print(next(generator))
+print(next(generator, "finished"))
+```
+
+```text
+created
+  opening
+pen
+  continuing
+bag
+  closing
+finished
+```
+
+</Example>
+
+This is called **lazy evaluation**: nothing is calculated before it is needed. `return` ends a function. `yield` only interrupts it.
+
+## Generator expressions
+
+You know the short form from [comprehensions](/learn/data-structures/comprehensions/): with round brackets, you get a generator instead of a list.
+
+<Example title="Without a list in between">
+
+```python
+prices = [10, 900, 200]
+
+total = sum(price * 2 for price in prices)
+print(total)
+print(any(price > 500 for price in prices))
+```
+
+```text
+2220
+True
+```
+
+</Example>
+
+`any` stops at the first true value, so the last price is never checked. Use an expression for one simple step, and a function with `yield` for everything else.
+
+## Saving memory
+
+<Example title="Size of a list and a generator">
+
+```python
+import sys
+
+numbers = [n * n for n in range(100_000)]
+lazy = (n * n for n in range(100_000))
+
+print(sys.getsizeof(numbers) > 400_000)
+print(sys.getsizeof(lazy) < 1_000)
+print(sum(lazy) == sum(numbers))
+```
+
+```text
+True
+True
+True
+```
+
+</Example>
+
+The list stores all results. The generator stores only its position, so its size stays the same for a hundred or a hundred million numbers.
+
+## Pipelines
+
+Small generators can be connected. Each one takes values from the one before it. The data moves through all the steps item by item.
+
+<Example title="From lines to a total">
+
+```python
+def clean(lines):
+    for line in lines:
+        line = line.strip()
+        if line and not line.startswith("#"):
+            yield line
+
+
+def parse(lines):
+    for line in lines:
+        name, amount = line.split(",")
+        yield name, int(amount)
+
+
+def above(orders, limit):
+    for name, amount in orders:
+        if amount > limit:
+            yield name, amount
+
+
+lines = ["# orders", "pen,10", "", "bag,900", "cap,200"]
+large = above(parse(clean(lines)), 100)
+
+for name, amount in large:
+    print(name, amount)
+```
+
+```text
+bag 900
+cap 200
+```
+
+</Example>
+
+Each step does one thing, and can be checked alone. In place of the list, you can pass an open file. Then only one line is in memory at a time, even if the file has many gigabytes.
+
+## Endless sequences
+
+Because a generator is lazy, it does not need an end:
+
+<Example title="Numbers without an end">
+
+```python
+def ticket_numbers(prefix):
+    number = 1
+    while True:
+        yield f"{prefix}-{number:03}"
+        number += 1
+
+
+tickets = ticket_numbers("A")
+print(next(tickets), next(tickets))
+
+for ticket in tickets:
+    if ticket.endswith("5"):
+        break
+print(ticket)
+```
+
+```text
+A-001 A-002
+A-005
+```
+
+</Example>
+
+Never call `list`, `sum` or `max` on such a generator. They would run until the memory is full. The function [`islice`](/learn/iterators-generators/itertools/) takes a limited number of items.
+
+## Passing on with yield from
+
+`yield from` gives all items of another iterable. It replaces a loop with `yield`.
+
+<Example title="A nested list, made flat">
+
+```python
+def flatten(items):
+    for item in items:
+        if isinstance(item, list):
+            yield from flatten(item)
+        else:
+            yield item
+
+
+print(list(flatten([1, [2, [3, 4]], 5])))
+```
+
+```text
+[1, 2, 3, 4, 5]
+```
+
+</Example>
+
+A common mistake is to write only `flatten(item)`. This creates a generator and throws it away, without running any code.
+
+## List or generator
+
+<Compare label="Which one is right?">
+
+| Use a list if                             | Use a generator if                             |
+| ----------------------------------------- | ---------------------------------------------- |
+| You need the items more than once         | You go through them once                       |
+| You need `len`, an index or sorting       | You only need one item after another           |
+| The data is small                         | The data is large, or its size is unknown      |
+| You want to look at the result            | You may stop early                             |
+
+</Compare>
+
+`list(generator)` brings everything into memory again. At the end of a pipeline, with a small result, this is fine. In the middle, it destroys the advantage.
+
+For a few hundred items, a list is simpler, and often faster. Do not use a generator only because it looks clever.
+
+## Typical surprises
+
+**A generator can be used only once.** Like every iterator, it is empty afterwards. To go through the data again, call the generator function again.
+
+**Errors come late.** A check at the beginning of a generator function runs only at the first `next`:
+
+<Example title="The check runs too late">
+
+```python
+def read_chunks(text, size):
+    if size < 1:
+        raise ValueError("size must be at least 1")
+    for start in range(0, len(text), size):
+        yield text[start : start + size]
+
+
+chunks = read_chunks("abcdef", 0)
+print("No error yet")
+
+try:
+    list(chunks)
+except ValueError as error:
+    print("Now:", error)
+```
+
+```text
+No error yet
+Now: size must be at least 1
+```
+
+</Example>
+
+If the error must come at once, use two functions: a normal one that checks and then returns the generator of the second.
+
+**The data can change in between.** A generator reads its source when it runs. If you change a list between the creation of the generator and the loop, the generator sees the new content.
+
+**A file must stay open.** A generator that is created inside a `with open(...)` block, but used after it, fails, because the file is already closed. Put the `with` into the generator function itself.
+
+## Sending and closing
+
+A generator has more methods, which you will seldom need:
+
+- `generator.close()` ends it early. Code in a `finally` block then runs. A `for` loop that stops with `break` does not call it for you.
+- `generator.send(value)` continues, and the paused `yield` gives this value inside the generator. In the past, this was the basis for asynchronous programs. Today, they use [`async` and `await`](/learn/concurrency/asyncio-fundamentals/).
+
+`yield` is also the basis of `contextlib.contextmanager`, the easy way to write your own [`with` blocks](/learn/decorators-context-managers/context-managers/).

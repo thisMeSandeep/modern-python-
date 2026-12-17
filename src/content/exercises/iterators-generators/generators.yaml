@@ -1,0 +1,217 @@
+items:
+  - id: when-it-runs
+    title: When does it run?
+    type: predict-the-output
+    difficulty: easy
+    prompt: The call of a generator function does not run its body.
+    code: |
+      def numbers():
+          print("A")
+          yield 1
+          print("B")
+          yield 2
+          print("C")
+
+
+      n = numbers()
+      print("D")
+      print(next(n))
+      for x in n:
+          print(x)
+    output: |
+      D
+      A
+      1
+      B
+      2
+      C
+    explanation: |
+      `A` is printed only at the first `next`. The loop continues after the first `yield`. When it asks for a third value, the rest of the function runs, prints `C`, and ends.
+
+  - id: squares
+    title: Squares up to a limit
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write a generator function `squares(limit)`. It gives the square numbers 1, 4, 9 and so on, as long as they are not larger than `limit`.
+    starter: |
+      def squares(limit):
+          return []
+    solution: |
+      def squares(limit):
+          number = 1
+          while number * number <= limit:
+              yield number * number
+              number += 1
+    hints:
+      - Use a `while` loop with `yield`.
+    explanation: |
+      The caller decides how the values are used: in a loop, with `sum`, or as a list. The function does not need to know.
+    tests:
+      - { name: gives the squares, call: 'list(squares(20))', expected: '[1, 4, 9, 16]' }
+      - { name: includes the limit, call: 'list(squares(25))', expected: '[1, 4, 9, 16, 25]' }
+      - { name: can be empty, call: 'list(squares(0))', expected: '[]' }
+      - name: is a generator
+        code: |
+          import inspect
+          assert inspect.isgenerator(squares(5)), "squares does not use yield"
+
+  - id: lost-recursion
+    title: The inner folders are missing
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `names(folder)` should give the names of the folder and of all folders inside it, at any depth. It gives only the first name. Correct it.
+    starter: |
+      def names(folder):
+          yield folder["name"]
+          for child in folder["children"]:
+              names(child)
+    solution: |
+      def names(folder):
+          yield folder["name"]
+          for child in folder["children"]:
+              yield from names(child)
+    hints:
+      - What does the call `names(child)` do, and who uses its result?
+    explanation: |
+      `names(child)` only created a generator. Nobody asked it for a value, so its body never ran. `yield from` passes all its values to the caller.
+    tests:
+      - name: finds all levels
+        call: 'list(names({"name": "a", "children": [{"name": "b", "children": [{"name": "c", "children": []}]}, {"name": "d", "children": []}]}))'
+        expected: '["a", "b", "c", "d"]'
+
+  - id: log-pipeline
+    title: Errors from a large log
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write two generator functions:
+
+      - `error_lines(lines)` gives only the lines that begin with `ERROR`, without the line break at the end.
+      - `messages(lines)` gives the text after `ERROR `.
+
+      Then write `first_errors(lines, count)`. It returns a list of the first `count` messages, and does **not** read more lines than necessary.
+    starter: |
+      def error_lines(lines):
+          yield from lines
+
+
+      def messages(lines):
+          yield from lines
+
+
+      def first_errors(lines, count):
+          return list(messages(error_lines(lines)))[:count]
+    solution: |
+      def error_lines(lines):
+          for line in lines:
+              if line.startswith("ERROR"):
+                  yield line.rstrip("\n")
+
+
+      def messages(lines):
+          for line in lines:
+              yield line.removeprefix("ERROR ")
+
+
+      def first_errors(lines, count):
+          found = messages(error_lines(lines))
+          return [message for _, message in zip(range(count), found)]
+    hints:
+      - '`list(...)` reads everything. How can you take only some values?'
+      - '`zip` stops when the shorter one ends. Write `range(count)` first.'
+    explanation: |
+      With `range(count)` first, `zip` stops before it asks the pipeline for another value. With the other order, it would read one error more. The next chapter shows `itertools.islice`, which does this directly.
+    tests:
+      - name: finds the messages
+        call: "first_errors(['INFO ok\\n', 'ERROR disk full\\n', 'ERROR no network\\n'], 5)"
+        expected: "['disk full', 'no network']"
+      - name: reads only what is needed
+        code: |
+          used = []
+          def source():
+              for line in ["INFO a\n", "ERROR b\n", "ERROR c\n", "ERROR d\n"]:
+                  used.append(line)
+                  yield line
+          assert first_errors(source(), 1) == ["b"]
+          assert len(used) == 2, f"{len(used)} lines were read"
+
+  - id: list-to-generator
+    title: Less memory
+    type: refactor
+    difficulty: medium
+    prompt: |
+      The function creates three lists, although only the sum is needed. Rewrite it, so that no list is created. The result must stay the same.
+    starter: |
+      def total_of_paid(orders):
+          paid = [order for order in orders if order["paid"]]
+          amounts = [order["amount"] for order in paid]
+          with_tax = [amount * 118 // 100 for amount in amounts]
+          return sum(with_tax)
+    solution: |
+      def total_of_paid(orders):
+          return sum(order["amount"] * 118 // 100 for order in orders if order["paid"])
+    hints:
+      - One generator expression can filter and calculate.
+    explanation: |
+      Only one order is in memory at a time, so `orders` can itself be a generator that reads from a file. Here, one line is also easier to read than three steps.
+    tests:
+      - name: calculates the same
+        call: 'total_of_paid([{"paid": True, "amount": 100}, {"paid": False, "amount": 50}, {"paid": True, "amount": 200}])'
+        expected: '354'
+      - name: creates no list
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "= [" not in source and "([" not in source, "There is still a list"
+
+  - id: early-check
+    title: Check at once
+    type: interview
+    difficulty: hard
+    prompt: |
+      `chunks(items, size)` divides a list into parts. The check for a wrong size runs only at the first `next`. Change the code, so that `chunks([1], 0)` raises the `ValueError` **immediately**. The result must still be lazy.
+    starter: |
+      def chunks(items, size):
+          if size < 1:
+              raise ValueError("size must be at least 1")
+          for start in range(0, len(items), size):
+              yield items[start : start + size]
+    solution: |
+      def chunks(items, size):
+          if size < 1:
+              raise ValueError("size must be at least 1")
+          return _chunks(items, size)
+
+
+      def _chunks(items, size):
+          for start in range(0, len(items), size):
+              yield items[start : start + size]
+    hints:
+      - A function without `yield` runs at once.
+      - It can return a generator that another function creates.
+    explanation: |
+      One `yield` anywhere makes the whole function a generator function. So the check must be in a normal function. Returning a generator expression, `return (items[s : s + size] for s in range(...))`, is another good solution.
+    tests:
+      - { name: checks at once, call: 'chunks([1], 0)', raises: ValueError }
+      - { name: divides the list, call: 'list(chunks([1, 2, 3, 4, 5], 2))', expected: '[[1, 2], [3, 4], [5]]' }
+      - name: is still lazy
+        code: |
+          result = chunks([1, 2, 3], 1)
+          assert iter(result) is result, "The result is not an iterator"
+
+  - id: list-or-generator-question
+    title: List or generator?
+    type: concept
+    difficulty: easy
+    prompt: |
+      1. Counting the lines with a certain word in a file of 20 GB.
+      2. The 12 months of a year, for a menu.
+      3. Search results, of which the user normally looks at the first ten.
+      4. Numbers of which you need the smallest, the largest and the average.
+    explanation: |
+      1. **Generator.** Only one line is in memory.
+      2. **List.** It is tiny, and it is used again each time the menu is shown.
+      3. **Generator.** The other results are never calculated.
+      4. **List**, if the data fits into memory, because you go through it three times. For very large data, calculate all three values in one loop.

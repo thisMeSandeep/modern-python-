@@ -1,0 +1,187 @@
+items:
+  - id: chunked-reader
+    title: Read a file in chunks
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write a generator function `read_records(path, separator, chunk_size=1024)`. It reads a text file in chunks of `chunk_size` characters, and gives the records that are divided by `separator`, for example `;`. A record can begin in one chunk and end in the next. The last record may have no separator behind it. Empty records are not given.
+
+      The file must not be loaded completely.
+    starter: |
+      def read_records(path, separator, chunk_size=1024):
+          with open(path, encoding="utf-8") as file:
+              yield from file.read().split(separator)
+    solution: |
+      def read_records(path, separator, chunk_size=1024):
+          rest = ""
+          with open(path, encoding="utf-8") as file:
+              while chunk := file.read(chunk_size):
+                  *records, rest = (rest + chunk).split(separator)
+                  for record in records:
+                      if record:
+                          yield record
+          if rest:
+              yield rest
+    hints:
+      - The last part of each chunk may be incomplete. Keep it for the next round.
+      - '`*records, rest = text.split(separator)` takes the last part separately.'
+    explanation: |
+      Only one chunk and one unfinished record are in memory. The `with` is inside the generator, so the file stays open as long as the generator is in use. The solution works for a separator with one character, and for a longer one too, because an incomplete separator stays in `rest`.
+    tests:
+      - name: joins records across chunks
+        code: |
+          with open("data.txt", "w", encoding="utf-8") as file:
+              file.write("alpha;beta;;gamma")
+          for size in [1, 2, 5, 100]:
+              result = list(read_records("data.txt", ";", size))
+              assert result == ["alpha", "beta", "gamma"], f"With size {size}: {result}"
+      - name: does not give empty records
+        code: |
+          with open("data.txt", "w", encoding="utf-8") as file:
+              file.write(";a;")
+          assert list(read_records("data.txt", ";")) == ["a"]
+
+  - id: custom-range
+    title: Your own range
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write a class `FloatRange(start, stop, step)`, like `range`, but also for numbers with a decimal point. `step` is positive, otherwise raise a `ValueError`.
+
+      - A loop gives `start`, `start + step` and so on, as long as the value is less than `stop`.
+      - The object can be used in several loops, also nested ones.
+      - To avoid adding up rounding errors, calculate each value as `start + i * step`.
+    starter: |
+      class FloatRange:
+          def __init__(self, start, stop, step):
+              self.start = start
+              self.stop = stop
+              self.step = step
+    solution: |
+      from itertools import count
+
+
+      class FloatRange:
+          def __init__(self, start, stop, step):
+              if step <= 0:
+                  raise ValueError(f"step must be positive, got {step}")
+              self.start = start
+              self.stop = stop
+              self.step = step
+
+          def __iter__(self):
+              for i in count():
+                  value = self.start + i * self.step
+                  if value >= self.stop:
+                      return
+                  yield value
+    hints:
+      - '`__iter__` can be a generator function. Then each loop gets a new generator.'
+      - '`return` ends a generator.'
+    explanation: |
+      `__iter__` with `yield` is the shortest way to a reusable iterable. No position is stored in the object, so nested loops work. Adding `step` again and again would collect small errors: ten times `0.1` is not exactly `1.0`.
+    tests:
+      - { name: gives the values, call: 'list(FloatRange(0, 1, 0.25))', expected: '[0.0, 0.25, 0.5, 0.75]' }
+      - { name: does not collect errors, call: 'len(list(FloatRange(0, 100, 0.1)))', expected: '1000' }
+      - name: works in nested loops
+        code: |
+          values = FloatRange(0, 1, 0.5)
+          assert len([(a, b) for a in values for b in values]) == 4
+      - { name: refuses a wrong step, call: 'FloatRange(0, 1, 0)', raises: ValueError }
+
+  - id: streaming-pipeline
+    title: A pipeline for measurements
+    type: real-world
+    difficulty: hard
+    prompt: |
+      A device sends lines such as `12:00,21.5`. Some lines are damaged. Write three generator functions:
+
+      - `parse(lines)` gives tuples `(time, value)` with a `float`. It skips damaged lines.
+      - `smooth(readings, size)` gives `(time, average)`, where the average is over the last `size` values. At the beginning, there are fewer values.
+      - `alarms(readings, limit)` gives only the **times** at which the value goes above the limit, after it was not above it before (or at the start).
+    starter: |
+      def parse(lines):
+          yield from []
+
+
+      def smooth(readings, size):
+          yield from readings
+
+
+      def alarms(readings, limit):
+          yield from []
+    solution: |
+      from collections import deque
+
+
+      def parse(lines):
+          for line in lines:
+              try:
+                  time, value = line.strip().split(",")
+                  yield time, float(value)
+              except ValueError:
+                  continue
+
+
+      def smooth(readings, size):
+          window = deque(maxlen=size)
+          for time, value in readings:
+              window.append(value)
+              yield time, sum(window) / len(window)
+
+
+      def alarms(readings, limit):
+          was_above = False
+          for time, value in readings:
+              is_above = value > limit
+              if is_above and not was_above:
+                  yield time
+              was_above = is_above
+    hints:
+      - A wrong number of parts and a wrong number both raise a `ValueError`.
+      - '`deque(maxlen=size)` throws away the oldest value automatically.'
+      - For the alarms, remember whether the last value was above the limit.
+    explanation: |
+      `smooth` stores only the last `size` values, so the pipeline can run for months. Each step is independent: you can use `alarms` without `smooth`. The state of each step is in normal local names, because a generator keeps them between two values.
+    tests:
+      - { name: skips damaged lines, call: "list(parse(['12:00,21.5\\n', 'broken', '12:01,x', '12:02,20']))", expected: "[('12:00', 21.5), ('12:02', 20.0)]" }
+      - { name: calculates the average, call: "list(smooth([('a', 10), ('b', 20), ('c', 60)], 2))", expected: "[('a', 10.0), ('b', 15.0), ('c', 40.0)]" }
+      - { name: reports only the beginning, call: "list(alarms([('a', 9), ('b', 1), ('c', 8), ('d', 9), ('e', 2), ('f', 7)], 5))", expected: "['a', 'c', 'f']" }
+      - name: works as a pipeline without an end
+        code: |
+          from itertools import count, islice
+          lines = (f"{n},{n % 10}" for n in count())
+          found = alarms(smooth(parse(lines), 1), 7)
+          assert list(islice(found, 3)) == ["8", "18", "28"]
+
+  - id: group-consecutive
+    title: Series of days
+    type: interview
+    difficulty: hard
+    prompt: |
+      A learner practised on certain days. Write `day_ranges(days)`. It takes a list of whole numbers in any order, possibly with repetitions, and returns the series as text: `[1, 2, 3, 7, 9, 10]` gives `["1-3", "7", "9-10"]`.
+    starter: |
+      def day_ranges(days):
+          return [str(day) for day in days]
+    solution: |
+      from itertools import groupby
+
+
+      def day_ranges(days):
+          ranges = []
+          ordered = sorted(set(days))
+          for _, group in groupby(enumerate(ordered), key=lambda pair: pair[1] - pair[0]):
+              series = [day for _, day in group]
+              first, last = series[0], series[-1]
+              ranges.append(str(first) if first == last else f"{first}-{last}")
+          return ranges
+    hints:
+      - Sort, and remove repetitions first.
+      - In a series, the day and its position both grow by 1. So what stays the same?
+      - A normal loop that compares each day with the last one is also a good solution.
+    explanation: |
+      `day - position` is the same number within a series, and changes at each gap. So it is a key for `groupby`. This trick is well known in interviews. In a project, a simple loop with a variable `start` is easier to understand for the next reader.
+    tests:
+      - { name: finds the series, call: 'day_ranges([1, 2, 3, 7, 9, 10])', expected: "['1-3', '7', '9-10']" }
+      - { name: accepts any order, call: 'day_ranges([5, 4, 4, 1])', expected: "['1', '4-5']" }
+      - { name: accepts an empty list, call: 'day_ranges([])', expected: '[]' }

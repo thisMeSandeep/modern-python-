@@ -1,0 +1,63 @@
+---
+import Diagram from '../Diagram.astro';
+
+const steps = [
+  { call: 'next()', result: '"tea"' },
+  { call: 'next()', result: '"milk"' },
+  { call: 'next()', result: 'StopIteration' },
+];
+---
+
+<Diagram
+  width={480}
+  height={196}
+  label="The list is the iterable. iter gives an iterator. Each call of next gives one item: tea, then milk, and then StopIteration."
+  caption="The list stays the same. The iterator remembers the position, until nothing is left."
+>
+  <defs>
+    <marker
+      id="iterator-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="95" y="18" text-anchor="middle">
+    Iterable
+  </text>
+  <rect class="d-box" x="10" y="28" width="170" height="40" rx="6"></rect>
+  <text class="d-code" x="95" y="53" text-anchor="middle">
+    ["tea", "milk"]
+  </text>
+
+  <path class="d-line" d="M184 48h106" marker-end="url(#iterator-arrow)"></path>
+  <text class="d-code" x="236" y="40" text-anchor="middle">
+    iter()
+  </text>
+
+  <text class="d-title" x="380" y="18" text-anchor="middle">
+    Iterator
+  </text>
+  <rect class="d-box d-good" x="294" y="28" width="172" height="40" rx="6"></rect>
+  <text class="d-code" x="380" y="53" text-anchor="middle">
+    position 0
+  </text>
+
+  {steps.map(({ call, result }, index) => (
+    <>
+      <text class="d-code" x="100" y={107 + index * 34} text-anchor="end">
+        {call}
+      </text>
+      <path class="d-line" d={`M112 ${103 + index * 34}h74`} marker-end="url(#iterator-arrow)" />
+      <text class="d-code" x="198" y={107 + index * 34}>
+        {result}
+      </text>
+    </>
+  ))}
+</Diagram>

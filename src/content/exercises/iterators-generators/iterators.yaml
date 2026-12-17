@@ -1,0 +1,176 @@
+items:
+  - id: next-and-for
+    title: Where does the loop begin?
+    type: predict-the-output
+    difficulty: easy
+    prompt: The iterator remembers its position.
+    code: |
+      letters = iter("abcde")
+      print(next(letters))
+      print(next(letters))
+      for letter in letters:
+          print(letter, end=" ")
+      print()
+      print(next(letters, "-"), list(letters))
+    output: |
+      a
+      b
+      c d e 
+      - []
+    explanation: |
+      The loop continues after `b`. At the end, the iterator is empty, so `next` gives the default value, and `list` gives an empty list.
+
+  - id: pairs-once
+    title: The average is wrong
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `statistics(texts)` should return the number of values and their sum. The sum is always `0`. Correct the function.
+    starter: |
+      def statistics(texts):
+          numbers = map(int, texts)
+          count = len(list(numbers))
+          total = sum(numbers)
+          return count, total
+    solution: |
+      def statistics(texts):
+          numbers = [int(text) for text in texts]
+          return len(numbers), sum(numbers)
+    hints:
+      - What is left in `numbers` after `list(numbers)`?
+    explanation: |
+      `map` gives an iterator. `list(numbers)` uses all of its items, and `sum` gets an empty one. A list can be read as often as you like.
+    tests:
+      - { name: counts and adds, call: 'statistics(["1", "2", "3"])', expected: '(3, 6)' }
+      - { name: accepts an empty list, call: 'statistics([])', expected: '(0, 0)' }
+
+  - id: first-match
+    title: The first match
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `first_long(words, length)`. It returns the first word with more than `length` characters, or `None`. Use `next`, and no loop statement.
+    starter: |
+      def first_long(words, length):
+          return None
+    solution: |
+      def first_long(words, length):
+          return next((word for word in words if len(word) > length), None)
+    hints:
+      - A generator expression in round brackets gives the matches one by one.
+      - '`next(iterator, None)` gives `None` at the end.'
+    explanation: |
+      The search stops at the first match. `[word for ...][0]` would check all the words, and fail with an `IndexError` if there is no match.
+    tests:
+      - { name: finds the first match, call: "first_long(['tea', 'coffee', 'biscuit'], 4)", expected: "'coffee'" }
+      - { name: finds nothing, call: "first_long(['tea'], 4)", expected: 'None' }
+      - name: stops at the first match
+        code: |
+          words = iter(["tea", "coffee", "biscuit"])
+          first_long(words, 4)
+          assert next(words, None) == "biscuit", "The function reads more than it needs"
+
+  - id: even-numbers
+    title: An iterator class
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write an iterator class `EvenNumbers(limit)`. It gives the even numbers from 0 up to and including `limit`. Write `__iter__` and `__next__`. Do not use `range` or `yield`.
+    starter: |
+      class EvenNumbers:
+          def __init__(self, limit):
+              self.limit = limit
+    solution: |
+      class EvenNumbers:
+          def __init__(self, limit):
+              self.limit = limit
+              self.current = 0
+
+          def __iter__(self):
+              return self
+
+          def __next__(self):
+              if self.current > self.limit:
+                  raise StopIteration
+              value = self.current
+              self.current += 2
+              return value
+    hints:
+      - Remember the next number in an attribute.
+      - Store the value before you change the attribute.
+    explanation: |
+      After the end, `current` stays above the limit, so every further call raises `StopIteration` again. The protocol requires this.
+    tests:
+      - { name: gives even numbers, call: 'list(EvenNumbers(6))', expected: '[0, 2, 4, 6]' }
+      - { name: stops before an odd limit, call: 'list(EvenNumbers(5))', expected: '[0, 2, 4]' }
+      - name: is an iterator
+        code: |
+          numbers = EvenNumbers(2)
+          assert iter(numbers) is numbers, "__iter__ must return self"
+          assert [next(numbers), next(numbers)] == [0, 2]
+          assert next(numbers, "end") == "end"
+          assert next(numbers, "end") == "end"
+
+  - id: nested-loops
+    title: The inner loop eats everything
+    type: fix-the-bug
+    difficulty: hard
+    prompt: |
+      `all_pairs` should give all 4 pairs of `Deck(["A", "B"])`, but it gives only one. Correct the class `Deck`, so that it can be used in several loops at the same time.
+    starter: |
+      class Deck:
+          def __init__(self, cards):
+              self.cards = cards
+              self.position = 0
+
+          def __iter__(self):
+              return self
+
+          def __next__(self):
+              if self.position == len(self.cards):
+                  raise StopIteration
+              self.position += 1
+              return self.cards[self.position - 1]
+
+
+      def all_pairs(deck):
+          return [(a, b) for a in deck for b in deck]
+    solution: |
+      class Deck:
+          def __init__(self, cards):
+              self.cards = cards
+
+          def __iter__(self):
+              return iter(self.cards)
+
+
+      def all_pairs(deck):
+          return [(a, b) for a in deck for b in deck]
+    hints:
+      - Both loops use the same position.
+      - '`__iter__` should return a new iterator each time.'
+    explanation: |
+      The deck was its own iterator, so there was only one bookmark for two readers. A collection should not store a position at all. It creates a new iterator for each loop.
+    tests:
+      - name: gives all pairs
+        call: 'all_pairs(Deck(["A", "B"]))'
+        expected: '[("A", "A"), ("A", "B"), ("B", "A"), ("B", "B")]'
+      - name: can be read twice
+        code: |
+          deck = Deck(["A", "B"])
+          assert list(deck) == list(deck) == ["A", "B"]
+
+  - id: iterable-question
+    title: Iterable or iterator?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Which of these are iterators? What happens if you go through each one twice?
+
+      `[1, 2]`, `range(3)`, `zip(a, b)`, an open file, `{"a": 1}.items()`, `reversed([1, 2])`
+    explanation: |
+      **Iterators:** `zip(a, b)`, the open file and `reversed([1, 2])`. The second time, they are empty. For the file, `file.seek(0)` goes back to the beginning.
+
+      **Iterables, but not iterators:** the list, `range(3)` and `items()`. Each loop gets a new iterator, so they work as often as you like.
+
+      A simple test: `iter(x) is x` is true only for an iterator. `next([1, 2])` fails with a `TypeError`, because a list is not an iterator.
