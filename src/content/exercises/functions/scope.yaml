@@ -1,0 +1,244 @@
+items:
+  - id: which-value
+    title: Which value?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Look for an assignment inside each function.
+    code: |
+      price = 100
+
+
+      def show():
+          print(price)
+
+
+      def change():
+          price = 50
+          print(price)
+
+
+      show()
+      change()
+      show()
+    output: |
+      100
+      50
+      100
+    explanation: |
+      `show` only reads, so it finds the global name. `change` assigns, so it has its own local `price`. The global value is never changed.
+
+  - id: nested-search
+    title: From the inside to the outside
+    type: predict-the-output
+    difficulty: medium
+    prompt: The place where a function is written decides which names it sees.
+    code: |
+      x = "global"
+
+
+      def show():
+          print(x)
+
+
+      def outer():
+          x = "outer"
+
+          def inner():
+              print(x)
+
+          inner()
+          show()
+
+
+      outer()
+    output: |
+      outer
+      global
+    explanation: |
+      `inner` is written inside `outer`, so it finds the `x` of `outer`. `show` is **called** inside `outer`, but it is written at the top level. So it sees the global `x`.
+
+  - id: score-error
+    title: The score that fails
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program stops with an `UnboundLocalError`. Correct it without `global`: `add_points` should receive the score and the points, and return the new score.
+
+      ```text
+      Score: 15
+      ```
+    starter: |
+      score = 0
+
+
+      def add_points(points):
+          score = score + points
+
+
+      add_points(10)
+      add_points(5)
+      print("Score:", score)
+    solution: |
+      score = 0
+
+
+      def add_points(score, points):
+          return score + points
+
+
+      score = add_points(score, 10)
+      score = add_points(score, 5)
+      print("Score:", score)
+    hints:
+      - Give the function a second parameter.
+      - The caller must keep the result.
+    explanation: |
+      Now the function depends only on its arguments. You can read it, check it and use it for two players at the same time.
+    tests:
+      - { name: prints the score, stdout: 'Score: 15' }
+      - { name: returns the new score, call: 'add_points(100, 1)', expected: '101' }
+
+  - id: shadowed-sum
+    title: The function that disappears
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The first call works, and the second one fails with "'int' object is not callable". Find the reason and correct it.
+
+      ```text
+      60
+      9
+      ```
+    starter: |
+      sum = sum([10, 20, 30])
+      print(sum)
+      print(sum([4, 5]))
+    solution: |
+      total = sum([10, 20, 30])
+      print(total)
+      print(sum([4, 5]))
+    hints:
+      - What does the name `sum` refer to after the first line?
+    explanation: |
+      After the first line, `sum` is the number 60. The built-in function still exists, but the global name hides it. With another name for the result, both work.
+    tests:
+      - name: prints both sums
+        stdout: |
+          60
+          9
+
+  - id: bank-account
+    title: An account with its own balance
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `make_account(balance)`. It returns a function `change(amount)`. Each call adds the amount (which can be negative) to the balance, and returns the new balance. Two accounts must not influence each other.
+    starter: |
+      def make_account(balance):
+          def change(amount):
+              return amount
+
+          return change
+    solution: |
+      def make_account(balance):
+          def change(amount):
+              nonlocal balance
+              balance += amount
+              return balance
+
+          return change
+    hints:
+      - The parameter `balance` belongs to the enclosing function.
+      - Which statement allows the inner function to assign to it?
+    explanation: |
+      Every call of `make_account` creates a new `balance`, and the inner function remembers its own. Without `nonlocal`, `balance += amount` would raise an `UnboundLocalError`.
+    tests:
+      - name: remembers the balance
+        code: |
+          account = make_account(100)
+          assert account(50) == 150
+          assert account(-30) == 120
+      - name: keeps two accounts separate
+        code: |
+          first = make_account(0)
+          second = make_account(500)
+          first(10)
+          assert second(0) == 500, "The second account has changed"
+          assert first(0) == 10
+
+  - id: remove-global
+    title: Remove the global state
+    type: refactor
+    difficulty: medium
+    prompt: |
+      The functions work through a global list. So the program can never have two carts. Change the functions:
+
+      - `add_item(cart, name, price)` adds a tuple to the given list and returns nothing.
+      - `cart_total(cart)` returns the sum of the prices.
+
+      The program should print `910`.
+    starter: |
+      cart = []
+      total = 0
+
+
+      def add_item(name, price):
+          global total
+          cart.append((name, price))
+          total += price
+
+
+      add_item("pen", 10)
+      add_item("bag", 900)
+      print(total)
+    solution: |
+      def add_item(cart, name, price):
+          cart.append((name, price))
+
+
+      def cart_total(cart):
+          return sum(price for name, price in cart)
+
+
+      cart = []
+      add_item(cart, "pen", 10)
+      add_item(cart, "bag", 900)
+      print(cart_total(cart))
+    hints:
+      - The total can always be calculated from the cart. It does not need its own variable.
+    explanation: |
+      There is now only one source for the truth, the cart itself. With a separate `total`, the two could become different, for example when an item is removed. And every customer can have a separate cart.
+    tests:
+      - { name: prints the total, stdout: '910' }
+      - name: works with two carts
+        code: |
+          a, b = [], []
+          add_item(a, "ink", 5)
+          add_item(b, "box", 7)
+          add_item(b, "cap", 1)
+          assert cart_total(a) == 5 and cart_total(b) == 8
+          assert a == [("ink", 5)]
+
+  - id: print-before-assign
+    title: The line above fails
+    type: concept
+    difficulty: hard
+    prompt: |
+      A developer adds the last line to this function. After that, the **first** line of the function fails. Explain why.
+
+      ```python
+      limit = 10
+
+
+      def check(value):
+          print("Limit is", limit)
+          if value > limit:
+              print("Too much")
+          limit = value
+      ```
+    explanation: |
+      The last line is an assignment, so `limit` is now a local name in the **whole** function. Python decides this when it compiles the function, not line by line.
+
+      When `print` runs, the local `limit` has no value yet, so Python raises an `UnboundLocalError`. It does not continue the search in the global scope, because it already knows that the name is local.
+
+      If the function should really remember a new limit, return it, and let the caller store it. `global limit` would also work, but it makes the program harder to follow.

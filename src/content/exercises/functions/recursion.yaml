@@ -1,0 +1,196 @@
+items:
+  - id: trace-calls
+    title: Follow the calls
+    type: predict-the-output
+    difficulty: easy
+    prompt: The line after the recursive call runs on the way back.
+    code: |
+      def walk(n):
+          if n == 0:
+              print("turn")
+              return
+          print("down", n)
+          walk(n - 1)
+          print("up", n)
+
+
+      walk(2)
+    output: |
+      down 2
+      down 1
+      turn
+      up 1
+      up 2
+    explanation: |
+      `print("up", n)` waits until the inner call has finished. So the last call that started is the first one to continue.
+
+  - id: sum-digits
+    title: Sum of the digits
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `digit_sum(n)` with recursion. For a whole number of 0 or more, it returns the sum of the digits. `digit_sum(2026)` gives `10`.
+    starter: |
+      def digit_sum(n):
+          return n
+    solution: |
+      def digit_sum(n):
+          if n < 10:
+              return n
+          return n % 10 + digit_sum(n // 10)
+    hints:
+      - A number with one digit is the base case.
+      - '`n % 10` is the last digit, and `n // 10` is the number without it.'
+    explanation: |
+      Each call removes one digit, so the number becomes smaller and reaches the base case. Even a number with 100 digits needs only 100 calls.
+    tests:
+      - { name: adds the digits, call: digit_sum(2026), expected: '10' }
+      - { name: accepts one digit, call: digit_sum(7), expected: '7' }
+      - { name: accepts zeros, call: digit_sum(1000), expected: '1' }
+
+  - id: lost-result
+    title: The result that gets lost
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `contains(items, wanted)` should search in a nested list. It finds a value at the first level, but for an inner list it gives the wrong answer. Correct it.
+    starter: |
+      def contains(items, wanted):
+          for item in items:
+              if item == wanted:
+                  return True
+              if isinstance(item, list):
+                  contains(item, wanted)
+          return False
+    solution: |
+      def contains(items, wanted):
+          for item in items:
+              if item == wanted:
+                  return True
+              if isinstance(item, list) and contains(item, wanted):
+                  return True
+          return False
+    hints:
+      - What happens to the result of the recursive call?
+      - '`return contains(...)` is also wrong. What if the value is in a later item?'
+    explanation: |
+      The inner call found the value, but nobody used its result. A plain `return contains(item, wanted)` would stop after the first inner list, even without success. So return only when the answer is `True`, and otherwise continue.
+    tests:
+      - { name: finds a deep value, call: 'contains([1, [2, [3]]], 3)', expected: 'True' }
+      - { name: continues after an inner list, call: 'contains([[1], 2], 2)', expected: 'True' }
+      - { name: searches all inner lists, call: 'contains([[1], [2]], 2)', expected: 'True' }
+      - { name: reports a missing value, call: 'contains([1, [2]], 9)', expected: 'False' }
+
+  - id: comment-count
+    title: Comments and replies
+    type: real-world
+    difficulty: medium
+    prompt: |
+      A comment is a dictionary with `"text"` and `"replies"`, which is a list of comments. Write two functions:
+
+      - `count_comments(comments)`: the number of all comments and replies in a list of comments
+      - `deepest(comments)`: the number of levels. An empty list has 0, and comments without replies have 1.
+    starter: |
+      def count_comments(comments):
+          return len(comments)
+
+
+      def deepest(comments):
+          return 0
+    solution: |
+      def count_comments(comments):
+          return sum(1 + count_comments(comment["replies"]) for comment in comments)
+
+
+      def deepest(comments):
+          if not comments:
+              return 0
+          return 1 + max(deepest(comment["replies"]) for comment in comments)
+    hints:
+      - Each comment counts as 1, plus all of its replies.
+      - The depth is 1 more than the deepest list of replies.
+    explanation: |
+      Both functions work on a **list** of comments, and the replies are again such a list. So the recursive call needs no special case. An empty list is the base case in both.
+    tests:
+      - name: counts all levels
+        call: 'count_comments([{"text": "a", "replies": [{"text": "b", "replies": []}]}, {"text": "c", "replies": []}])'
+        expected: '3'
+      - name: finds the depth
+        call: 'deepest([{"text": "a", "replies": [{"text": "b", "replies": []}]}, {"text": "c", "replies": []}])'
+        expected: '2'
+      - { name: accepts an empty list, call: '(count_comments([]), deepest([]))', expected: '(0, 0)' }
+
+  - id: to-loop
+    title: Too deep
+    type: refactor
+    difficulty: medium
+    prompt: |
+      `total(numbers)` fails with a `RecursionError` for a long list. It also copies the list at each call. Rewrite it with a loop, without the built-in `sum`.
+    starter: |
+      def total(numbers):
+          if not numbers:
+              return 0
+          return numbers[0] + total(numbers[1:])
+    solution: |
+      def total(numbers):
+          result = 0
+          for number in numbers:
+              result += number
+          return result
+    hints:
+      - The base case tells you the start value of the result.
+    explanation: |
+      The data is flat, so recursion has no advantage. The slice `numbers[1:]` also copies the rest of the list each time, so the old version was slow even before it reached the limit.
+    tests:
+      - { name: adds a short list, call: 'total([1, 2, 3])', expected: '6' }
+      - { name: accepts an empty list, call: 'total([])', expected: '0' }
+      - { name: accepts a long list, call: 'total(list(range(5000)))', expected: '12497500' }
+
+  - id: permutations
+    title: All arrangements
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `arrangements(text)`. It returns a list with all possible orders of the letters, in the order in which your recursion creates them when it takes each letter from left to right as the first one. All letters are different.
+
+      `arrangements("abc")` gives `["abc", "acb", "bac", "bca", "cab", "cba"]`. `arrangements("")` gives `[""]`.
+    starter: |
+      def arrangements(text):
+          return [text]
+    solution: |
+      def arrangements(text):
+          if not text:
+              return [""]
+          result = []
+          for i, letter in enumerate(text):
+              rest = text[:i] + text[i + 1 :]
+              for arrangement in arrangements(rest):
+                  result.append(letter + arrangement)
+          return result
+    hints:
+      - Take each letter as the first one. What remains is a smaller problem.
+      - Put the letter in front of every arrangement of the rest.
+      - Why must the base case be a list with one empty text, and not an empty list?
+    explanation: |
+      There is exactly one way to arrange nothing, so the base case is `[""]`. With an empty list, the inner loop would never run, and the result would always be empty. The number of results is the factorial of the length, so 10 letters already give more than 3.6 million. In real code, use `itertools.permutations`.
+    tests:
+      - { name: arranges three letters, call: "arrangements('abc')", expected: "['abc', 'acb', 'bac', 'bca', 'cab', 'cba']" }
+      - { name: accepts an empty text, call: "arrangements('')", expected: "['']" }
+      - { name: creates all results, call: "len(set(arrangements('abcde')))", expected: '120' }
+
+  - id: loop-or-recursion
+    title: Loop or recursion?
+    type: concept
+    difficulty: medium
+    prompt: |
+      What would you use, and why?
+
+      1. The largest number in a list with a million numbers.
+      2. The names of all files in a folder, including all folders inside it.
+      3. A countdown from 10 to 0.
+      4. The total price of a product that is built from parts, which are built from other parts.
+    explanation: |
+      1. **A loop**, or simply `max`. The list is flat, and recursion would reach the limit.
+      2. **Recursion**, or a ready function such as `Path.rglob`. Folders are a tree.
+      3. **A loop.** It is simple counting.
+      4. **Recursion.** Each part has the same form as the whole: a price, or a list of parts. If the same part is used many times, a cache avoids repeated work.

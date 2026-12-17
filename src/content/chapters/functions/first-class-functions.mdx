@@ -1,0 +1,299 @@
+---
+title: First-Class Functions and Lambda
+summary: Pass functions to other functions, return them, store them in a dictionary, and use lambda for small jobs where a full def is too much.
+runtime: browser
+outcomes:
+  - Tell the difference between a function and a call.
+  - Write a function that takes another function as an argument.
+  - Use lambda for a short key function, and def for everything else.
+  - Replace a long if chain with a dictionary of functions.
+prerequisites:
+  - functions/function-arguments
+  - functions/scope
+concepts:
+  - { id: a-function-is-a-value, title: Functions as objects }
+  - { id: passing-a-function, title: Functions as arguments }
+  - { id: lambda, title: lambda }
+  - { id: the-limits-of-lambda, title: When not to use lambda }
+  - { id: functions-in-a-dictionary, title: Choosing a function }
+  - { id: returning-a-function, title: Returning functions }
+  - { id: callable-objects, title: Callable objects }
+---
+
+In Python, a function is a value like a number or a list. You can give it another name, put it in a list, pass it to a function and return it from one. Programmers say that functions are **first-class** objects. You have used this already: in `sorted(words, key=len)`, you pass the function `len` to the function `sorted`.
+
+## A function is a value
+
+The name without brackets is the function itself. The name with brackets is a **call**, and gives the result.
+
+<Example title="Two names for one function">
+
+```python
+def greet(name):
+    return f"Hello, {name}"
+
+
+say_hello = greet
+print(say_hello("Asha"))
+print(greet.__name__, type(greet).__name__)
+
+tools = [len, str.upper, greet]
+for tool in tools:
+    print(tool("ravi"))
+```
+
+```text
+Hello, Asha
+greet function
+4
+RAVI
+Hello, ravi
+```
+
+</Example>
+
+`say_hello = greet` does not call anything. It gives the same function a second name.
+
+<Callout type="mistake" title="brackets too early">
+To pass a function, write its name only. `sorted(words, key=len())` calls `len` immediately, and fails with a `TypeError`. The opposite mistake is also common: `print(get_total)` without brackets prints something like `<function get_total at 0x...>`, because the function was never called.
+</Callout>
+
+## Passing a function
+
+A function that takes or returns another function is called a **higher-order function**. It separates the part that stays the same from the part that changes.
+
+<Example title="The rule is an argument">
+
+```python
+def count_matching(items, rule):
+    count = 0
+    for item in items:
+        if rule(item):
+            count += 1
+    return count
+
+
+def is_long(word):
+    return len(word) > 5
+
+
+words = ["tea", "coffee", "Biscuit", "MILK"]
+print(count_matching(words, is_long))
+print(count_matching(words, str.isupper))
+```
+
+```text
+2
+1
+```
+
+</Example>
+
+The loop and the counting are written once. The caller decides what "matching" means.
+
+A function that you pass so that it is called later is often called a **callback**. Programs with buttons use them: "when somebody clicks here, call this function".
+
+<Example title="A callback">
+
+```python
+def download(files, on_finish):
+    for name in files:
+        # Here, a real program would download the file.
+        on_finish(name)
+
+
+def show_message(name):
+    print("Finished:", name)
+
+
+download(["a.pdf", "b.pdf"], show_message)
+```
+
+```text
+Finished: a.pdf
+Finished: b.pdf
+```
+
+</Example>
+
+## Lambda
+
+Sometimes the function is so small that a `def` with a name is more text than the idea needs. `lambda` creates a function in one expression.
+
+<Example title="A small key function">
+
+```python
+products = [("bag", 900), ("pen", 10), ("cap", 200)]
+
+print(sorted(products, key=lambda product: product[1]))
+print(max(products, key=lambda product: len(product[0]) * product[1]))
+```
+
+```text
+[('pen', 10), ('cap', 200), ('bag', 900)]
+('bag', 900)
+```
+
+</Example>
+
+`lambda product: product[1]` is the same as this function, without a name:
+
+```python
+def price_of(product):
+    return product[1]
+```
+
+Before the colon are the parameters. After it is **one expression**, whose value is returned automatically. You do not write `return`.
+
+## The limits of lambda
+
+A `lambda` can contain only one expression: no assignments with `=`, no `for` or `if` statements, no docstring. A conditional expression is possible, but this is usually the point where a `def` becomes better.
+
+Use `lambda` when all of these are true:
+
+- It is passed directly to another function.
+- It is short enough to understand at once.
+- A name would not add anything.
+
+Use `def` in all other cases.
+
+**Do not give a lambda a name.** `double = lambda x: x * 2` is only a `def` with disadvantages. In a traceback, the function is called `<lambda>`, which does not help you find the error.
+
+**Do not wrap a function that already fits.** `key=lambda word: len(word)` is the same as `key=len`.
+
+**Do not hide a rule in a lambda.** Compare:
+
+<Example title="A name explains the rule">
+
+```python
+orders = [("A1", 900, False), ("B2", 100, True), ("C3", 400, True)]
+
+
+def urgency(order):
+    """Express orders first, then the highest amount."""
+    _, amount, is_express = order
+    return (not is_express, -amount)
+
+
+print(sorted(orders, key=urgency))
+```
+
+```text
+[('C3', 400, True), ('B2', 100, True), ('A1', 900, False)]
+```
+
+</Example>
+
+As `key=lambda o: (not o[2], -o[1])`, the code is shorter, but the reader has to work out the meaning.
+
+### Lambdas in a loop
+
+A lambda reads an outer name when it is **called**, not when it is created. In a loop, this is a surprise.
+
+<Example title="All three give the same">
+
+```python
+functions = [lambda: number for number in range(3)]
+print([function() for function in functions])
+
+functions = [lambda number=number: number for number in range(3)]
+print([function() for function in functions])
+```
+
+```text
+[2, 2, 2]
+[0, 1, 2]
+```
+
+</Example>
+
+When the first three functions are called, the loop is over, and `number` is `2` for all of them. A default value is evaluated at creation, so the second version keeps each number. The same happens with `def`. [Closures](/learn/decorators-context-managers/closures/) explains the reason.
+
+## Functions in a dictionary
+
+When a value decides which function to call, a dictionary can replace a long `if` chain.
+
+<Example title="A small calculator">
+
+```python
+def add(a, b):
+    return a + b
+
+
+def multiply(a, b):
+    return a * b
+
+
+operations = {"+": add, "*": multiply, "max": max}
+
+for sign in ["+", "*", "max", "?"]:
+    operation = operations.get(sign)
+    if operation is None:
+        print("Unknown:", sign)
+    else:
+        print(sign, operation(3, 4))
+```
+
+```text
++ 7
+* 12
+max 4
+Unknown: ?
+```
+
+</Example>
+
+This works when all functions accept the same arguments. To add an operation, you add one entry.
+
+Never write `{"+": add(3, 4)}` here. This would call the function while the dictionary is being created.
+
+## Returning a function
+
+A function can create a new function and return it.
+
+<Example title="A function that makes functions">
+
+```python
+def make_discount(percent):
+    def apply(price):
+        return price * (100 - percent) / 100
+
+    return apply
+
+
+student_price = make_discount(50)
+festival_price = make_discount(10)
+print(student_price(200), festival_price(200))
+```
+
+```text
+100.0 180.0
+```
+
+</Example>
+
+`student_price` remembers the `percent` with which it was created. You saw this idea as a [closure](/learn/functions/scope/#the-nonlocal-statement). It is also the basis of [decorators](/learn/decorators-context-managers/decorators/), which add behaviour to an existing function.
+
+## Callable objects
+
+Everything that you can call with brackets is **callable**. Functions are callable, and so are classes: `int("5")` and `list("abc")` are calls. `callable` tells you whether a value can be called.
+
+<Example title="What can be called?">
+
+```python
+print(callable(len), callable(int), callable("text"))
+
+numbers = list(map(int, ["1", "2", "3"]))
+print(numbers)
+```
+
+```text
+True True False
+[1, 2, 3]
+```
+
+</Example>
+
+`map` is a built-in higher-order function. It calls a function for each item. So wherever a function is expected, you can also pass a type such as `int`, or an object of your own class with the special method [`__call__`](/learn/oop/special-methods/).
+
+For simple changes to a list, a [comprehension](/learn/data-structures/comprehensions/) is usually easier to read than `map` with a lambda: `[x * 2 for x in numbers]`.

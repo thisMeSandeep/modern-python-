@@ -1,0 +1,175 @@
+items:
+  - id: bug-shared-default
+    title: 'Bug 1: notes of other people'
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Every call of `add_note` without a list should start with a new list. Instead, the notes of earlier calls appear. Correct it.
+    starter: |
+      def add_note(text, notes=[]):
+          notes.append(text)
+          return notes
+    solution: |
+      def add_note(text, notes=None):
+          if notes is None:
+              notes = []
+          notes.append(text)
+          return notes
+    hints:
+      - When is the default value created?
+    explanation: |
+      The default list was created once, when the function was defined, and all calls shared it. `is None` is important. With `if not notes`, an empty list that the caller passes would be replaced, and the caller's list would stay empty.
+    tests:
+      - name: starts with a new list
+        code: |
+          add_note("a")
+          assert add_note("b") == ["b"], "A note from an earlier call is still there"
+      - name: uses the given list
+        code: |
+          mine = []
+          add_note("a", mine)
+          assert mine == ["a"], f"The given list is {mine}"
+
+  - id: bug-scope
+    title: 'Bug 2: the discount'
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `final_price(price, is_member)` gives a member 20% off, and everyone else the normal discount of `DISCOUNT` percent. For a person who is not a member, it fails. Correct it. Do not change the constant.
+    starter: |
+      DISCOUNT = 5
+
+
+      def final_price(price, is_member):
+          if is_member:
+              DISCOUNT = 20
+          return price * (100 - DISCOUNT) / 100
+    solution: |
+      DISCOUNT = 5
+
+
+      def final_price(price, is_member):
+          discount = 20 if is_member else DISCOUNT
+          return price * (100 - discount) / 100
+    hints:
+      - The function assigns to `DISCOUNT`. What does this mean for the whole function?
+      - Use a separate local name.
+    explanation: |
+      Because of the assignment, `DISCOUNT` was local in the whole function. Without membership, it had no value, so Python raised an `UnboundLocalError`. `global` would be worse: one member would change the discount for everyone.
+    tests:
+      - { name: gives a member 20%, call: 'final_price(100, True)', expected: '80.0' }
+      - { name: gives others 5%, call: 'final_price(100, False)', expected: '95.0' }
+      - name: does not change the constant
+        code: |
+          final_price(100, True)
+          assert DISCOUNT == 5, f"DISCOUNT is now {DISCOUNT}"
+
+  - id: text-toolkit
+    title: A small text toolkit
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write three functions:
+
+      - `slugify(title)` makes a part of a web address: small letters, words joined with `-`, and only letters and digits. `"Hello, World 2!"` gives `"hello-world-2"`.
+      - `shorten(text, limit=20, end="...")` returns the text unchanged if its length is at most `limit`. Otherwise it cuts the text, and adds `end`. The total length must be exactly `limit`.
+      - `make_pipeline(*functions)` returns a function that applies all given functions, from left to right.
+    starter: |
+      def slugify(title):
+          return title
+
+
+      def shorten(text, limit=20, end="..."):
+          return text
+
+
+      def make_pipeline(*functions):
+          return None
+    solution: |
+      def slugify(title):
+          """Return the title as a part of a web address."""
+          cleaned = "".join(c if c.isalnum() else " " for c in title.lower())
+          return "-".join(cleaned.split())
+
+
+      def shorten(text, limit=20, end="..."):
+          """Cut a long text, so that its length with the ending is the limit."""
+          if len(text) <= limit:
+              return text
+          return text[: limit - len(end)] + end
+
+
+      def make_pipeline(*functions):
+          """Return a function that applies all functions, one after another."""
+
+          def run(value):
+              for function in functions:
+                  value = function(value)
+              return value
+
+          return run
+    hints:
+      - For `slugify`, replace every other character with a space. Then `split` and `join` do the rest.
+      - In `shorten`, leave room for the ending.
+      - '`make_pipeline` must return a function, without calling it.'
+    explanation: |
+      Each function does one thing, and the pipeline combines them: `make_pipeline(str.strip, shorten, slugify)`. `split()` without an argument also removes the double spaces that come from signs such as `, `.
+    tests:
+      - { name: makes a slug, call: "slugify('Hello, World 2!')", expected: "'hello-world-2'" }
+      - { name: handles many signs, call: "slugify('  A -- B  ')", expected: "'a-b'" }
+      - { name: keeps a short text, call: "shorten('short')", expected: "'short'" }
+      - { name: cuts to the limit, call: "shorten('abcdefghij', limit=8)", expected: "'abcde...'" }
+      - { name: accepts another ending, call: "shorten('abcdefghij', 5, end='-')", expected: "'abcd-'" }
+      - { name: combines functions, call: "make_pipeline(str.strip, str.upper, len)('  ab ')", expected: '2' }
+
+  - id: flatten
+    title: Flatten nested data
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `flatten(data)`. It returns one flat list with all values of a nested structure. Lists and tuples are opened at any depth, and for a dictionary only its values are used. Strings are values and stay whole.
+
+      `flatten([1, (2, [3]), {"a": 4, "b": [5, "six"]}])` gives `[1, 2, 3, 4, 5, "six"]`.
+    starter: |
+      def flatten(data):
+          return [data]
+    solution: |
+      def flatten(data):
+          if isinstance(data, dict):
+              data = data.values()
+          elif not isinstance(data, (list, tuple)):
+              return [data]
+
+          result = []
+          for item in data:
+              result.extend(flatten(item))
+          return result
+    hints:
+      - A value that is not a collection is the base case. Return it in a list.
+      - '`extend` adds all items of the list that the recursive call returns.'
+      - Treat a dictionary as the collection of its values.
+    explanation: |
+      Every call returns a list, also for a single value. So the caller never needs a special case, and `extend` always works. A string is iterable, but each of its characters is again a string. A function that opens strings would never end.
+    tests:
+      - name: opens all kinds of collections
+        call: 'flatten([1, (2, [3]), {"a": 4, "b": [5, "six"]}])'
+        expected: '[1, 2, 3, 4, 5, "six"]'
+      - { name: accepts empty collections, call: 'flatten([[], {}, ()])', expected: '[]' }
+      - { name: accepts a single value, call: 'flatten("text")', expected: '["text"]' }
+
+  - id: signature-review
+    title: Review the signatures
+    type: concept
+    difficulty: hard
+    prompt: |
+      Improve these signatures, and explain your changes.
+
+      1. `def send(a, b, c, d=True):`, called as `send("asha@mail.com", "Hi", "Welcome", False)`
+      2. `def create_user(name, roles=[], active=True):`
+      3. `def resize(image, width, height, keep_ratio, sharpen, grey):`, called with three booleans
+      4. `def log(*args, **kwargs):`, which needs exactly a message and a level
+    explanation: |
+      1. **Names that explain.** `def send_email(to, subject, body, *, is_html=True):`. The star makes `is_html` keyword-only, so the call must say `is_html=False`. A single `False` at the end tells the reader nothing.
+      2. **No mutable default.** `def create_user(name, roles=None, *, active=True):`, with a new list inside the function. For a fixed collection, an empty tuple `roles=()` is also safe.
+      3. **Keyword-only options with defaults.** `def resize(image, width, height, *, keep_ratio=True, sharpen=False, grey=False):`. Most callers need only the first three arguments, and nobody can mix up the options.
+      4. **Say what is needed.** `def log(message, level="info"):`. `*args` and `**kwargs` hide the real parameters, so mistakes are found late and editors cannot help.

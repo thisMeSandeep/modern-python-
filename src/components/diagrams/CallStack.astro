@@ -1,0 +1,58 @@
+---
+import Diagram from '../Diagram.astro';
+
+const calls = [
+  { call: 'factorial(3)', down: 'needs factorial(2)', up: 'returns 3 * 2 = 6' },
+  { call: 'factorial(2)', down: 'needs factorial(1)', up: 'returns 2 * 1 = 2' },
+  { call: 'factorial(1)', down: 'base case', up: 'returns 1' },
+];
+---
+
+<Diagram
+  width={480}
+  height={196}
+  label="factorial of 3 calls factorial of 2, which calls factorial of 1. The last one is the base case and returns 1. Then the second returns 2, and the first returns 6."
+  caption="Each call waits for the next one. The results come back in the opposite order."
+>
+  <defs>
+    <marker
+      id="call-stack-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  {calls.map(({ call, down, up }, index) => (
+    <>
+      <rect
+        class:list={['d-box', index === 2 && 'd-good']}
+        x="170"
+        y={8 + index * 66}
+        width="140"
+        height="40"
+        rx="6"
+      />
+      <text class="d-code" x="240" y={33 + index * 66} text-anchor="middle">
+        {call}
+      </text>
+      <text class="d-note" x="158" y={32 + index * 66} text-anchor="end">
+        {down}
+      </text>
+      <text class="d-note" x="322" y={32 + index * 66}>
+        {up}
+      </text>
+    </>
+  ))}
+  {[0, 1].map((index) => (
+    <>
+      <path class="d-line" d={`M210 ${50 + index * 66}v20`} marker-end="url(#call-stack-arrow)" />
+      <path class="d-line" d={`M270 ${72 + index * 66}v-20`} marker-end="url(#call-stack-arrow)" />
+    </>
+  ))}
+</Diagram>

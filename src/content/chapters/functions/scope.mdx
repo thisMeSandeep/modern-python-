@@ -1,0 +1,285 @@
+---
+title: Scope and Namespaces
+summary: Understand where Python looks for a name, why a variable inside a function is separate, and when global and nonlocal are needed.
+runtime: browser
+outcomes:
+  - Explain the order in which Python searches for a name.
+  - Predict whether an assignment creates a local name.
+  - Find and correct an UnboundLocalError.
+  - Avoid global variables that change.
+prerequisites:
+  - functions/defining-functions
+concepts:
+  - { id: names-inside-a-function, title: Local names }
+  - { id: where-python-looks, title: The LEGB rule }
+  - { id: assignment-makes-a-name-local, title: UnboundLocalError }
+  - { id: the-global-statement, title: global }
+  - { id: the-nonlocal-statement, title: nonlocal }
+  - { id: hiding-built-in-names, title: Shadowing built-ins }
+  - { id: why-changing-globals-is-a-problem, title: Why globals are discouraged }
+---
+
+import ScopeLookup from '~/components/diagrams/ScopeLookup.astro';
+
+Two functions can both use the name `total`, and they do not disturb each other. This is what makes it possible to write large programs. The part of the program in which a name is known is called its **scope**.
+
+## Names inside a function
+
+A name that you assign inside a function is **local**. It is created when the function is called, and disappears when the function ends. The parameters are local too.
+
+<Example title="Two separate names" raises="NameError">
+
+```python
+def calculate():
+    subtotal = 250
+    print("Inside:", subtotal)
+
+
+calculate()
+print("Outside:", subtotal)
+```
+
+```text
+Inside: 250
+NameError: name 'subtotal' is not defined
+```
+
+</Example>
+
+Each call has its own local names. Nothing remains from an earlier call.
+
+If a name with the same spelling exists outside, it is a different variable:
+
+<Example title="The outer name does not change">
+
+```python
+total = 10
+
+
+def calculate():
+    total = 250
+    print("Inside:", total)
+
+
+calculate()
+print("Outside:", total)
+```
+
+```text
+Inside: 250
+Outside: 10
+```
+
+</Example>
+
+Inside a file, only functions, classes and comprehensions create a new scope. `if`, `for`, `while` and `with` do not. A name that you assign inside a loop is still there after the loop.
+
+## Where Python looks
+
+When you **read** a name, Python searches in up to four places, in this order:
+
+1. **Local**: the present function.
+2. **Enclosing**: the function around it, if functions are nested.
+3. **Global**: the top level of the file.
+4. **Built-in**: names that Python always provides, such as `print`.
+
+The first letters give the name of this rule: **LEGB**.
+
+<ScopeLookup />
+
+<Example title="Three levels">
+
+```python
+level = "global"
+
+
+def outer():
+    level = "enclosing"
+
+    def inner():
+        print(level)
+
+    inner()
+
+
+outer()
+print(level)
+```
+
+```text
+enclosing
+global
+```
+
+</Example>
+
+`inner` has no local `level`. So Python looks in `outer`, finds it there, and stops.
+
+The place where the function is **written** decides, not the place from which it is called. `inner` is written inside `outer`, so it sees the names of `outer`.
+
+Python stores the names of each scope in a structure similar to a dictionary. It is called a **namespace**.
+
+## Assignment makes a name local
+
+Reading a global name inside a function works without any special step:
+
+<Example title="Reading a constant">
+
+```python
+GST_RATE = 18
+
+
+def tax(price):
+    return price * GST_RATE / 100
+
+
+print(tax(500))
+```
+
+```text
+90.0
+```
+
+</Example>
+
+But if the function **assigns** to the name anywhere, the name is local in the **whole** function. This causes a famous surprise:
+
+<Example title="Counting the visitors" raises="UnboundLocalError">
+
+```python
+visitors = 0
+
+
+def count_visitor():
+    visitors += 1
+
+
+count_visitor()
+```
+
+```text
+UnboundLocalError: cannot access local variable 'visitors' where it is not associated with a value
+```
+
+</Example>
+
+`visitors += 1` means `visitors = visitors + 1`. This is an assignment, so Python treats `visitors` as local. Then it must read the local `visitors`, which does not have a value yet. The global one is not used.
+
+Python decides this when it compiles the function, before any line runs. So even a `print(visitors)` **above** the assignment would fail.
+
+The best correction is usually to pass the value in, and return the new one:
+
+<Example title="Without a global name">
+
+```python
+def count_visitor(visitors):
+    return visitors + 1
+
+
+visitors = 0
+visitors = count_visitor(visitors)
+visitors = count_visitor(visitors)
+print(visitors)
+```
+
+```text
+2
+```
+
+</Example>
+
+<Callout type="note" title="changing is not assigning">
+`names.append("Asha")` inside a function works with a global list, because it does not assign to the name `names`. It changes the object. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/#two-names-for-one-object) explains the difference.
+</Callout>
+
+## The global statement
+
+`global` tells Python that an assignment inside the function belongs to the global name.
+
+<Example title="Changing a global name">
+
+```python
+visitors = 0
+
+
+def count_visitor():
+    global visitors
+    visitors += 1
+
+
+count_visitor()
+count_visitor()
+print(visitors)
+```
+
+```text
+2
+```
+
+</Example>
+
+It works, but use it rarely. The last part of this chapter explains why. You do not need `global` to **read** a global name.
+
+## The nonlocal statement
+
+`nonlocal` does the same for the enclosing function.
+
+<Example title="A counter with its own memory">
+
+```python
+def make_counter():
+    count = 0
+
+    def add_one():
+        nonlocal count
+        count += 1
+        return count
+
+    return add_one
+
+
+visitors = make_counter()
+orders = make_counter()
+print(visitors(), visitors(), visitors())
+print(orders())
+```
+
+```text
+1 2 3
+1
+```
+
+</Example>
+
+`make_counter` returns the inner function. The inner function remembers the `count` of the call in which it was created, so each counter has its own number. Such a function is called a **closure**. [Closures](/learn/decorators-context-managers/closures/) explains them in detail.
+
+## Hiding built-in names
+
+Built-in names are at the last place in the search. If you use one of them for your own value, you hide the original. This is called **shadowing**.
+
+<Example title="A list named list" raises="TypeError">
+
+```python
+list = ["pen", "bag"]
+print(list("abc"))
+```
+
+```text
+TypeError: 'list' object is not callable
+```
+
+</Example>
+
+The same often happens with `sum`, `max`, `min`, `id`, `type`, `input` and `dict`. There is no error where the mistake is made, only later, when you need the original. Use a name that says more: `items`, `total`, `user_id`.
+
+A parameter can shadow a global name as well. This is usually harmless, but confusing if the function needs both.
+
+## Why changing globals is a problem
+
+Constants at the top of a file, such as `GST_RATE`, are good. They never change. Global variables that **change** cause trouble:
+
+- **You cannot understand a function alone.** Its result depends on what happened earlier in the program.
+- **Any function can change the value.** When it is wrong, you must search the whole program.
+- **It is hard to check.** Before each check, you must put the global value back to its first state.
+
+So give a function what it needs through its parameters, and take the result from `return`. If several functions work on the same data for a long time, put the data and the functions together in a [class](/learn/oop/classes-and-objects/).

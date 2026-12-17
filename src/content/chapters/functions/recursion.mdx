@@ -1,0 +1,320 @@
+---
+title: Recursion
+summary: Write functions that call themselves, follow the calls step by step, and decide between recursion and a simple loop.
+runtime: browser
+outcomes:
+  - Write a recursive function with a base case.
+  - Follow the calls and the returned values by hand.
+  - Work through nested data with recursion.
+  - Explain the recursion limit, and choose a loop when it is better.
+prerequisites:
+  - functions/defining-functions
+  - functions/scope
+concepts:
+  - { id: a-function-that-calls-itself, title: Base case and recursive case }
+  - { id: the-call-stack, title: The call stack }
+  - { id: when-it-never-ends, title: RecursionError }
+  - { id: nested-data, title: Recursion on nested data }
+  - { id: recursion-or-a-loop, title: Recursion and iteration }
+  - { id: repeated-work, title: Repeated work and memoisation }
+---
+
+import CallStack from '~/components/diagrams/CallStack.astro';
+
+A folder contains files and other folders. Those folders contain files and more folders. How deep does it go? Nobody knows in advance. For data like this, the natural solution is a function that calls **itself** for each smaller part. This is called **recursion**.
+
+## A function that calls itself
+
+Every recursive function has two parts:
+
+- The **base case**: the problem is so small that the answer is known. The function does not call itself.
+- The **recursive case**: the function calls itself with a **smaller** problem.
+
+The classic example is the factorial. The factorial of 4 is 4 × 3 × 2 × 1. In other words, it is 4 × the factorial of 3.
+
+<Example title="Factorial">
+
+```python
+def factorial(n):
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)
+
+
+print(factorial(4))
+print(factorial(1))
+```
+
+```text
+24
+1
+```
+
+</Example>
+
+When you write such a function, do not try to follow all the calls in your head. Ask three questions:
+
+1. What is the smallest case, and what is its answer?
+2. If the function already worked for a smaller problem, how would I use that result?
+3. Does every call come closer to the base case?
+
+## The call stack
+
+Each call has its own local names and waits for the call that it started. Python stores the waiting calls in the **call stack**. The newest call always finishes first. In this picture, it is at the bottom.
+
+<CallStack />
+
+You can make the calls visible:
+
+<Example title="Down and up again">
+
+```python
+def factorial(n, depth=0):
+    print("  " * depth + f"factorial({n})")
+    if n <= 1:
+        return 1
+    result = n * factorial(n - 1, depth + 1)
+    print("  " * depth + f"gives {result}")
+    return result
+
+
+factorial(3)
+```
+
+```text
+factorial(3)
+  factorial(2)
+    factorial(1)
+  gives 2
+gives 6
+```
+
+</Example>
+
+There are three different variables named `n` here, one for each call. They do not disturb each other.
+
+This is also the stack that you see in a [traceback](/learn/getting-started/reading-errors/#a-longer-traceback): one entry for each waiting call.
+
+## When it never ends
+
+Without a base case, or if the problem does not get smaller, the calls would go on for ever. Python stops them.
+
+<Example title="No base case" raises="RecursionError">
+
+```python
+def countdown(n):
+    return countdown(n - 1)
+
+
+countdown(5)
+```
+
+```text
+RecursionError: maximum recursion depth exceeded
+```
+
+</Example>
+
+The limit is normally about 1000 waiting calls. It protects the computer, because each waiting call needs memory.
+
+A correct function can also reach the limit: `factorial(1500)` fails, although it has a base case. It is possible to raise the limit with `sys.setrecursionlimit`, but this is rarely a good solution. Write a loop instead.
+
+<Callout type="mistake" title="a missing return">
+`factorial(n - 1)` alone is not enough. The result must be used and returned. If a recursive function gives `None`, look for a recursive call without `return`.
+</Callout>
+
+## Nested data
+
+Recursion is most useful when the data contains smaller data of the same kind. This function adds all numbers in a list, at any depth.
+
+<Example title="Sum of a nested list">
+
+```python
+def deep_sum(items):
+    total = 0
+    for item in items:
+        if isinstance(item, list):
+            total += deep_sum(item)
+        else:
+            total += item
+    return total
+
+
+print(deep_sum([1, [2, 3], [4, [5, [6]]]]))
+```
+
+```text
+21
+```
+
+</Example>
+
+The base case is not written as a separate `if` here. A list without inner lists simply makes no recursive call. With normal loops, you would need one loop for each level, and you do not know how many levels there are.
+
+Such nested structures are called **trees**. Folders, menus, comments with replies, and the departments of a company are all trees.
+
+<Example title="A tree of folders">
+
+```python
+folder = {
+    "name": "project",
+    "size": 10,
+    "children": [
+        {"name": "docs", "size": 40, "children": []},
+        {
+            "name": "src",
+            "size": 5,
+            "children": [{"name": "app", "size": 120, "children": []}],
+        },
+    ],
+}
+
+
+def total_size(node):
+    return node["size"] + sum(total_size(child) for child in node["children"])
+
+
+def show(node, depth=0):
+    print("  " * depth + node["name"])
+    for child in node["children"]:
+        show(child, depth + 1)
+
+
+print(total_size(folder))
+show(folder)
+```
+
+```text
+175
+project
+  docs
+  src
+    app
+```
+
+</Example>
+
+Both functions have the same form: do something with this node, and then call yourself for each child. A node without children is the base case.
+
+## Recursion or a loop
+
+Everything that recursion can do, a loop can do too, and the other way round. Choose the clearer one.
+
+<Example title="The same result with a loop">
+
+```python
+def factorial(n):
+    result = 1
+    for number in range(2, n + 1):
+        result *= number
+    return result
+
+
+print(factorial(4))
+print(len(str(factorial(1500))))
+```
+
+```text
+24
+4115
+```
+
+</Example>
+
+<Compare label="Recursion and loops in Python">
+
+|                     | Recursion                    | Loop                           |
+| ------------------- | ---------------------------- | ------------------------------ |
+| Fits best           | Nested data, trees           | Simple sequences and counting  |
+| Depth               | About 1000 calls             | No limit                       |
+| Memory              | Each waiting call needs some | Usually very little            |
+| Speed               | Slower, because of the calls | Faster                         |
+
+</Compare>
+
+Some languages turn certain recursive functions into loops automatically. This is called tail call optimisation. Python does not do it, on purpose, because the tracebacks would lose information. So use a loop for counting, for adding and for going through a long list. Use recursion when the data itself is nested.
+
+If the nesting can be deeper than the limit, use a loop with your own list of waiting work:
+
+<Example title="A tree without recursion">
+
+```python
+def deep_sum(items):
+    total = 0
+    waiting = [items]
+    while waiting:
+        item = waiting.pop()
+        if isinstance(item, list):
+            waiting.extend(item)
+        else:
+            total += item
+    return total
+
+
+print(deep_sum([1, [2, 3], [4, [5, [6]]]]))
+```
+
+```text
+21
+```
+
+</Example>
+
+## Repeated work
+
+In the Fibonacci series, each number is the sum of the two before it: 0, 1, 1, 2, 3, 5, 8. The recursive function is a direct copy of this rule. But it does the same work again and again.
+
+<Example title="Counting the calls">
+
+```python
+calls = 0
+
+
+def fibonacci(n):
+    global calls
+    calls += 1
+    if n < 2:
+        return n
+    return fibonacci(n - 1) + fibonacci(n - 2)
+
+
+print(fibonacci(20))
+print(calls)
+```
+
+```text
+6765
+21891
+```
+
+</Example>
+
+Almost 22,000 calls for the 20th number! `fibonacci(18)` is calculated twice, `fibonacci(17)` three times, and it gets worse at each level.
+
+The solution is to remember results that are already known. This is called **memoisation**. Python has it ready, as `functools.cache`:
+
+<Example title="Remembering the results">
+
+```python
+from functools import cache
+
+
+@cache
+def fibonacci(n):
+    if n < 2:
+        return n
+    return fibonacci(n - 1) + fibonacci(n - 2)
+
+
+print(fibonacci(20))
+print(fibonacci(90))
+```
+
+```text
+6765
+2880067194370816120
+```
+
+</Example>
+
+The line `@cache` is a decorator. It stores the result for each argument, so each number is calculated only once. [functools and operator](/learn/functional/functools-and-operator/) explains it.

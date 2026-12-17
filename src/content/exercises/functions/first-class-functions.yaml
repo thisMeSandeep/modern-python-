@@ -1,0 +1,201 @@
+items:
+  - id: function-or-call
+    title: Function or call?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Look for the brackets.
+    code: |
+      def five():
+          return 5
+
+
+      a = five
+      b = five()
+      print(callable(a), callable(b))
+      print(a() + b)
+      print((lambda x, y: x * y)(3, 4))
+    output: |
+      True False
+      10
+      12
+    explanation: |
+      `a` is the function itself, and `b` is the number 5. The last line creates a lambda and calls it at once. You will not write this in practice, but it shows that a lambda is an ordinary function.
+
+  - id: sort-by-last-name
+    title: Sort by the last name
+    type: implement
+    difficulty: easy
+    prompt: |
+      Complete `sort_by_last_name(names)`. Each name has a first name and a last name, with one space between them. Return a new list, sorted by the last name. Use a lambda.
+    starter: |
+      def sort_by_last_name(names):
+          return sorted(names)
+    solution: |
+      def sort_by_last_name(names):
+          return sorted(names, key=lambda name: name.split()[-1])
+    hints:
+      - '`"Asha Rao".split()[-1]` gives `"Rao"`.'
+    explanation: |
+      The lambda is short, it is passed directly to `sorted`, and it explains itself. This is the right place for one.
+    tests:
+      - name: sorts by the last name
+        call: 'sort_by_last_name(["Asha Rao", "Ravi Das", "Meera Iyer"])'
+        expected: '["Ravi Das", "Meera Iyer", "Asha Rao"]'
+
+  - id: too-early
+    title: Called too early
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `run_twice` should call the given function two times. The program prints `Namaste` only once, and then stops with a `TypeError`. Correct the last line.
+
+      ```text
+      Namaste
+      Namaste
+      ```
+    starter: |
+      def run_twice(action):
+          action()
+          action()
+
+
+      def greet():
+          print("Namaste")
+
+
+      run_twice(greet())
+    solution: |
+      def run_twice(action):
+          action()
+          action()
+
+
+      def greet():
+          print("Namaste")
+
+
+      run_twice(greet)
+    hints:
+      - What is the value of `greet()`?
+    explanation: |
+      `greet()` was called before `run_twice` started, and its result is `None`. So `action()` tried to call `None`. Without the brackets, the function itself is passed.
+    tests:
+      - name: greets twice
+        stdout: |
+          Namaste
+          Namaste
+
+  - id: apply-all
+    title: Clean in several steps
+    type: implement
+    difficulty: medium
+    prompt: |
+      Complete `apply_all(value, functions)`. It calls the first function with the value, then the second with that result, and so on. It returns the last result. Without any functions, it returns the value.
+
+      `apply_all("  Pune ", [str.strip, str.lower, len])` gives `4`.
+    starter: |
+      def apply_all(value, functions):
+          return value
+    solution: |
+      def apply_all(value, functions):
+          for function in functions:
+              value = function(value)
+          return value
+    hints:
+      - Use the same name for the result of each step.
+    explanation: |
+      The list of functions describes the steps as data. You can add, remove or reorder steps without a change in `apply_all`.
+    tests:
+      - { name: runs the steps in order, call: "apply_all('  Pune ', [str.strip, str.lower, len])", expected: '4' }
+      - { name: accepts your own functions, call: 'apply_all(3, [lambda x: x + 1, lambda x: x * 10])', expected: '40' }
+      - { name: accepts no functions, call: 'apply_all(7, [])', expected: '7' }
+
+  - id: command-table
+    title: From if chain to dictionary
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Replace the `if` chain in `convert(value, unit)` with a dictionary of functions. For an unknown unit, return `None` as before.
+    starter: |
+      def convert(value, unit):
+          if unit == "km":
+              return value * 1000
+          elif unit == "cm":
+              return value / 100
+          elif unit == "m":
+              return value
+          else:
+              return None
+    solution: |
+      CONVERTERS = {
+          "km": lambda value: value * 1000,
+          "cm": lambda value: value / 100,
+          "m": lambda value: value,
+      }
+
+
+      def convert(value, unit):
+          converter = CONVERTERS.get(unit)
+          if converter is None:
+              return None
+          return converter(value)
+    hints:
+      - The values of the dictionary are functions, without brackets.
+      - '`get` gives `None` for an unknown unit. Check this before you call it.'
+    explanation: |
+      Here the lambdas are fine, because the key next to each one works like a name. If every rule is only a multiplication, a dictionary of numbers is even simpler: `{"km": 1000, "cm": 0.01, "m": 1}`. Always look for the simplest data.
+    tests:
+      - { name: converts kilometres, call: "convert(2, 'km')", expected: '2000' }
+      - { name: converts centimetres, call: "convert(50, 'cm')", expected: '0.5' }
+      - { name: handles an unknown unit, call: "convert(1, 'mile')", expected: 'None' }
+      - name: uses no elif
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "elif" not in source, "There is still an elif"
+
+  - id: make-validator
+    title: Make a validator
+    type: implement
+    difficulty: medium
+    prompt: |
+      Complete `length_between(low, high)`. It returns a **function** that takes a text, and returns `True` if its length is from `low` to `high`, both included.
+    starter: |
+      def length_between(low, high):
+          return False
+    solution: |
+      def length_between(low, high):
+          def check(text):
+              return low <= len(text) <= high
+
+          return check
+    hints:
+      - Define a function inside the function, and return it without brackets.
+    explanation: |
+      `is_valid_name = length_between(2, 30)` gives a ready check with a good name. The limits are stored in the closure, and do not have to be passed each time.
+    tests:
+      - name: creates a check
+        code: |
+          is_pin = length_between(6, 6)
+          assert is_pin("411001") is True
+          assert is_pin("4110") is False
+      - { name: includes both limits, call: "[length_between(2, 3)(t) for t in ['a', 'ab', 'abc', 'abcd']]", expected: '[False, True, True, False]' }
+
+  - id: lambda-review
+    title: Keep or replace?
+    type: concept
+    difficulty: hard
+    prompt: |
+      For each line, say whether you would keep the lambda. If not, write a better version.
+
+      1. `names.sort(key=lambda n: n.lower())`
+      2. `area = lambda w, h: w * h`
+      3. `files.sort(key=lambda f: (f.size, f.name))`
+      4. `total = sum(map(lambda o: o["price"], orders))`
+      5. `buttons = [lambda: open_page(n) for n in range(5)]`
+    explanation: |
+      1. **Replace:** `names.sort(key=str.lower)`. A ready function exists.
+      2. **Replace:** a lambda with a name should be a `def area(width, height):`.
+      3. **Keep.** It is short, clear and used once.
+      4. **Replace:** `sum(order["price"] for order in orders)` is easier to read.
+      5. **This is a bug.** All five functions open page 4, because `n` is read when the function is called. Use `lambda n=n: open_page(n)`.

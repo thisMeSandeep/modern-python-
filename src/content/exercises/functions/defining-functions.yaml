@@ -1,0 +1,205 @@
+items:
+  - id: print-or-return
+    title: Print or return?
+    type: predict-the-output
+    difficulty: easy
+    prompt: What does each function give back?
+    code: |
+      def double(x):
+          print("working")
+          return x * 2
+          print("finished")
+
+
+      def triple(x):
+          x * 3
+
+
+      print(double(4))
+      print(triple(4))
+    output: |
+      working
+      8
+      None
+    explanation: |
+      `return` ends the function, so `finished` is never printed. `triple` calculates a value and throws it away. Without `return`, the result is `None`.
+
+  - id: celsius
+    title: Temperature
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write a function `to_celsius(fahrenheit)`. It returns the temperature in Celsius, rounded to one decimal place. The formula is: subtract 32, then multiply by 5, then divide by 9.
+    starter: |
+      def to_celsius(fahrenheit):
+          pass
+    solution: |
+      def to_celsius(fahrenheit):
+          """Return the temperature in Celsius, rounded to one decimal place."""
+          return round((fahrenheit - 32) * 5 / 9, 1)
+    hints:
+      - The subtraction must be in brackets.
+      - Return the value. Do not print it.
+    explanation: |
+      The function only calculates. The caller decides whether to print the result, save it or use it again.
+    tests:
+      - { name: converts the freezing point, call: to_celsius(32), expected: '0.0' }
+      - { name: converts the boiling point, call: to_celsius(212), expected: '100.0' }
+      - { name: rounds the result, call: to_celsius(100), expected: '37.8' }
+
+  - id: missing-branch
+    title: Sometimes None
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `shipping(amount)` should return `0` for an amount of 500 or more, and `40` for a smaller amount. For small amounts it returns `None`. Correct it.
+    starter: |
+      def shipping(amount):
+          if amount >= 500:
+              return 0
+          else:
+              print(40)
+    solution: |
+      def shipping(amount):
+          if amount >= 500:
+              return 0
+          return 40
+    hints:
+      - What does the function do in the second branch?
+    explanation: |
+      The second branch printed the value, but did not return it. After a `return`, no `else` is needed, because the rest runs only when the condition was false.
+    tests:
+      - { name: is free for 500, call: shipping(500), expected: '0' }
+      - { name: costs 40 for less, call: shipping(499), expected: '40' }
+
+  - id: password-check
+    title: Strong password
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `is_strong(password)`. It returns `True` if the password has at least 8 characters, at least one digit and at least one capital letter. Otherwise it returns `False`.
+    starter: |
+      def is_strong(password):
+          return False
+    solution: |
+      def is_strong(password):
+          """Check the length, and look for a digit and a capital letter."""
+          has_digit = any(character.isdigit() for character in password)
+          has_capital = any(character.isupper() for character in password)
+          return len(password) >= 8 and has_digit and has_capital
+    hints:
+      - '`any(...)` is true if at least one item is true.'
+      - '`isdigit()` and `isupper()` work on one character.'
+      - The last line can return the condition directly.
+    explanation: |
+      Each rule has its own name, so the last line reads like the description. No `if` is needed, because the expression already is `True` or `False`.
+    tests:
+      - { name: accepts a strong password, call: "is_strong('Monsoon26')", expected: 'True' }
+      - { name: needs 8 characters, call: "is_strong('Rain26')", expected: 'False' }
+      - { name: needs a digit, call: "is_strong('MonsoonRain')", expected: 'False' }
+      - { name: needs a capital letter, call: "is_strong('monsoon26')", expected: 'False' }
+
+  - id: divide-the-function
+    title: One function, three tasks
+    type: refactor
+    difficulty: medium
+    prompt: |
+      `report` reads the data, calculates and prints. So you cannot use the average anywhere else. Divide it:
+
+      - `parse_marks(text)` returns a list of whole numbers.
+      - `average(marks)` returns the average.
+      - `report(text)` uses both, and prints the same line as before.
+    starter: |
+      def report(text):
+          marks = []
+          for part in text.split(","):
+              marks.append(int(part))
+          total = 0
+          for mark in marks:
+              total += mark
+          print("Average:", total / len(marks))
+
+
+      report("60, 70,80")
+    solution: |
+      def parse_marks(text):
+          return [int(part) for part in text.split(",")]
+
+
+      def average(marks):
+          return sum(marks) / len(marks)
+
+
+      def report(text):
+          print("Average:", average(parse_marks(text)))
+
+
+      report("60, 70,80")
+    hints:
+      - Start with the part that has no printing.
+      - The result of one function can be the argument of another.
+    explanation: |
+      The two calculations are now pure functions. They can be checked with simple values, and other parts of the program can use them. Only `report` prints.
+    tests:
+      - { name: prints the same line, stdout: 'Average: 70.0' }
+      - { name: reads the marks, call: "parse_marks('1, 2,3')", expected: '[1, 2, 3]' }
+      - { name: calculates the average, call: 'average([10, 20])', expected: '15.0' }
+
+  - id: longest-streak
+    title: The longest series
+    type: interview
+    difficulty: hard
+    prompt: |
+      `results` is a list of `True` and `False`, for example the days on which a learner practised. Write `longest_streak(results)`. It returns the length of the longest series of `True` without a gap.
+    starter: |
+      def longest_streak(results):
+          return 0
+    solution: |
+      def longest_streak(results):
+          """Return the length of the longest run of true values."""
+          longest = 0
+          current = 0
+          for done in results:
+              current = current + 1 if done else 0
+              longest = max(longest, current)
+          return longest
+    hints:
+      - Keep two numbers, the present series and the best one so far.
+      - What happens to the present series at a `False`?
+    explanation: |
+      One pass is enough. `longest` is updated in every round, so a series at the very end is also counted. Forgetting that case is the usual mistake when `longest` is updated only at a `False`.
+    tests:
+      - { name: finds the longest series, call: 'longest_streak([True, True, False, True, True, True])', expected: '3' }
+      - { name: works without a True, call: 'longest_streak([False, False])', expected: '0' }
+      - { name: accepts an empty list, call: 'longest_streak([])', expected: '0' }
+
+  - id: review-functions
+    title: What would you change?
+    type: concept
+    difficulty: medium
+    prompt: |
+      A colleague asks you to review this function. Name at least three problems.
+
+      ```python
+      def process(x):
+          t = 0
+          for i in x:
+              t += i["price"]
+          x.clear()
+          print("Total is", t)
+      ```
+    explanation: |
+      - **The name** `process` says nothing. `x` and `t` are also unclear. Better: `order_total(items)`.
+      - **It prints and does not return.** The caller cannot use the total.
+      - **It empties the list of the caller.** This side effect is a surprise, and nothing in the name warns about it.
+      - **It does several things:** it adds, empties and prints.
+
+      A better version:
+
+      ```python
+      def order_total(items):
+          """Return the sum of all item prices."""
+          return sum(item["price"] for item in items)
+      ```
+
+      If the list must be emptied, the caller can do it in a separate, visible line.
