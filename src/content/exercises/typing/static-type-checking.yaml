@@ -1,0 +1,205 @@
+items:
+  - id: read-the-message
+    title: Read the message
+    type: concept
+    difficulty: easy
+    prompt: |
+      What does this message mean, and how would you correct the code?
+
+      ```text
+      users.py:12: error: Item "None" of "User | None" has no attribute "name"  [union-attr]
+      ```
+    explanation: |
+      In line 12 of `users.py`, the code uses `.name` on a value that is a `User` **or** `None`. If it is `None`, the program will fail with an `AttributeError`.
+
+      Look where the value comes from, for example from `find_user(...)`. Then decide what should happen if there is no user: check `if user is None:` and return, show a message, or raise an error. Do not silence it with `# type: ignore`, because this is a real bug.
+
+  - id: union-none
+    title: The user may be missing
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Mypy reports: `Item "None" of "User | None" has no attribute "name"`. Correct `greeting`. For a missing user, it returns `"Hello, guest"`.
+    starter: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class User:
+          name: str
+
+
+      USERS = {1: User("Asha")}
+
+
+      def find_user(number: int) -> User | None:
+          return USERS.get(number)
+
+
+      def greeting(number: int) -> str:
+          return f"Hello, {find_user(number).name}"
+    solution: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class User:
+          name: str
+
+
+      USERS = {1: User("Asha")}
+
+
+      def find_user(number: int) -> User | None:
+          return USERS.get(number)
+
+
+      def greeting(number: int) -> str:
+          user = find_user(number)
+          if user is None:
+              return "Hello, guest"
+          return f"Hello, {user.name}"
+    hints:
+      - Store the result in a name first, and then check it.
+    explanation: |
+      After the `return` in the `if`, only `User` is left, and the checker accepts `.name`. The name is important: if you call `find_user(number)` twice, the checker cannot know that the second result is the same.
+    tests:
+      - { name: greets a user, call: 'greeting(1)', expected: '"Hello, Asha"' }
+      - { name: greets a guest, call: 'greeting(2)', expected: '"Hello, guest"' }
+
+  - id: two-types-one-name
+    title: One name, two types
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Mypy reports `[assignment]`, because `data` is first a text, then a list of texts, and then a list of numbers. Rewrite the function with hints, so that each name has one type. The result must stay the same.
+    starter: |
+      def largest(data):
+          data = data.split(",")
+          data = [int(part) for part in data if part.strip()]
+          if not data:
+              data = None
+          else:
+              data = max(data)
+          return data
+    solution: |
+      def largest(text: str) -> int | None:
+          parts = text.split(",")
+          numbers = [int(part) for part in parts if part.strip()]
+          return max(numbers) if numbers else None
+    hints:
+      - Give each step its own name, such as `parts` and `numbers`.
+    explanation: |
+      The checker found a problem of readability, not a bug. `numbers` says what it contains, while `data` could be anything. `max(numbers, default=None)` would also work.
+    tests:
+      - { name: finds the largest, call: "largest('3, 10,,7')", expected: '10' }
+      - { name: accepts an empty text, call: "largest('')", expected: 'None' }
+      - name: has hints
+        code: |
+          hints = dict(largest.__annotations__)
+          assert hints.pop("return", "missing") == int | None, "The result needs a hint"
+          assert list(hints.values()) == [str], "The parameter needs a hint"
+
+  - id: validate-input
+    title: Check data from outside
+    type: real-world
+    difficulty: medium
+    prompt: |
+      The hint `-> Order` is a promise, but `json.loads` returns anything. Write `parse_order(text)` without a library:
+
+      - If the JSON is not an object, or `name` is not a non-empty `str`, or `amount` is not an `int`, raise a `ValueError`.
+      - `True` is not a valid amount.
+      - Invalid JSON also gives a `ValueError`.
+    starter: |
+      import json
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Order:
+          name: str
+          amount: int
+
+
+      def parse_order(text: str) -> Order:
+          data = json.loads(text)
+          return Order(data["name"], data["amount"])
+    solution: |
+      import json
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Order:
+          name: str
+          amount: int
+
+
+      def parse_order(text: str) -> Order:
+          data = json.loads(text)
+          if not isinstance(data, dict):
+              raise ValueError("an order must be an object")
+          name, amount = data.get("name"), data.get("amount")
+          if not isinstance(name, str) or not name:
+              raise ValueError(f"name must be a text, got {name!r}")
+          if not isinstance(amount, int) or isinstance(amount, bool):
+              raise ValueError(f"amount must be a whole number, got {amount!r}")
+          return Order(name, amount)
+    hints:
+      - '`json.JSONDecodeError` is already a `ValueError`.'
+      - '`isinstance(True, int)` is true, because `bool` is a subclass of `int`.'
+    explanation: |
+      After this function, every `Order` in the program is correct, and the checker can trust the hints. With ten fields, such code becomes long. This is the moment for Pydantic.
+    tests:
+      - { name: reads an order, call: "parse_order('{\"name\": \"pen\", \"amount\": 10}')", expected: "Order('pen', 10)" }
+      - { name: refuses a text as the amount, call: "parse_order('{\"name\": \"pen\", \"amount\": \"10\"}')", raises: ValueError }
+      - { name: refuses a truth value, call: "parse_order('{\"name\": \"pen\", \"amount\": true}')", raises: ValueError }
+      - { name: refuses a missing name, call: "parse_order('{\"amount\": 10}')", raises: ValueError }
+      - { name: refuses a list, call: "parse_order('[]')", raises: ValueError }
+      - { name: refuses invalid JSON, call: "parse_order('{')", raises: ValueError }
+
+  - id: sequence-parameter
+    title: A hint that is too narrow
+    type: interview
+    difficulty: medium
+    prompt: |
+      Mypy rejects `average([1, 2])` with a variable of the type `list[int]`, and it also rejects a tuple. The function only reads its argument. Correct the **hint**, so that both calls are allowed.
+    starter: |
+      def average(values: list[int | float]) -> float:
+          return sum(values) / len(values)
+    solution: |
+      from collections.abc import Sequence
+
+
+      def average(values: Sequence[float]) -> float:
+          return sum(values) / len(values)
+    hints:
+      - The function needs a loop and `len`, but changes nothing.
+      - Where a `float` is expected, an `int` is also allowed.
+    explanation: |
+      `list[int]` is not a `list[int | float]`, because somebody could add a `float` to it. `Sequence` has no `append`, so this danger does not exist. The rule: use `Sequence`, `Iterable` or `Mapping` for parameters that you only read.
+    tests:
+      - { name: still calculates, call: '(average([1, 2]), average((1.5, 2.5)))', expected: '(1.5, 2.0)' }
+      - name: has a wider hint
+        code: |
+          from collections.abc import Collection, Sequence
+          hint = average.__annotations__["values"]
+          assert getattr(hint, "__origin__", None) in (Sequence, Collection), f"The hint is {hint}"
+
+  - id: old-project
+    title: Types for an old project
+    type: concept
+    difficulty: medium
+    prompt: |
+      Your team has 40,000 lines without hints. A colleague switches on `strict = true`, and gets 6,000 errors. They suggest adding `# type: ignore` to all these lines, "so that we can begin". What do you suggest?
+    explanation: |
+      The comments would hide 6,000 places, some of which are real bugs. Nobody would ever remove them.
+
+      A better way:
+
+      1. Begin **without** strict mode. Only a small number of errors remains, and many are real.
+      2. Run the checker automatically for each change, so that the number cannot grow.
+      3. Use an `overrides` block to make single modules strict, beginning with the most important ones.
+      4. Write hints for new code, and for old code when somebody changes it anyway.
+
+      The aim is not 100% of the lines. A small script that runs once a year does not need hints.

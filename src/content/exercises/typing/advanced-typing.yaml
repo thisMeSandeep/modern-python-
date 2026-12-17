@@ -1,0 +1,230 @@
+items:
+  - id: generic-last
+    title: A generic function
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write the generic function `last(items)`. It takes a list of any type `T`, and returns the last item, or `None` for an empty list. Use the syntax of Python 3.12, and write all hints.
+    starter: |
+      def last(items: list[object]) -> object:
+          return items[-1]
+    solution: |
+      def last[T](items: list[T]) -> T | None:
+          return items[-1] if items else None
+    hints:
+      - The type parameter stands in square brackets after the name of the function.
+    explanation: |
+      `T` connects the list with the result. For `last([1, 2])`, a checker knows that the result is `int | None`. With `object`, the caller could not even add 1 to it.
+    tests:
+      - { name: returns the last item, call: "(last([1, 2]), last(['a']), last([]))", expected: "(2, 'a', None)" }
+      - name: is generic
+        code: |
+          parameters = last.__type_params__
+          assert len(parameters) == 1, "last has no type parameter"
+          T = parameters[0]
+          assert last.__annotations__ == {"items": list[T], "return": T | None}, last.__annotations__
+
+  - id: runtime-types
+    title: What is left at run time?
+    type: predict-the-output
+    difficulty: medium
+    prompt: These tools are for the checker. What does Python see?
+    code: |
+      from typing import Literal, NewType, TypedDict
+
+      Metres = NewType("Metres", int)
+
+
+      class Point(TypedDict):
+          x: int
+          y: int
+
+
+      def turn(side: Literal["left", "right"]) -> str:
+          return side
+
+
+      print(Metres(5) + 1)
+      print(Point(x="a", y=2))
+      print(turn("up"))
+    output: |
+      6
+      {'x': 'a', 'y': 2}
+      up
+    explanation: |
+      `Metres(5)` is a normal `int`, and `Point(...)` a normal dictionary. The wrong values `"a"` and `"up"` are accepted. Only a checker reports them.
+
+  - id: typed-config
+    title: Describe the data
+    type: implement
+    difficulty: medium
+    prompt: |
+      A service sends users such as `{"name": "Asha", "role": "admin", "email": "a@example.com"}`. Write:
+
+      - a type alias `Role`, which allows only `"admin"` and `"guest"`, with `type`
+      - a `TypedDict` named `User` with the keys `name` (`str`), `role` (`Role`) and `email` (`str`, may be missing)
+      - `admins(users)` with hints, which returns the list of the names of all administrators
+    starter: |
+      def admins(users):
+          return []
+    solution: |
+      from typing import Literal, NotRequired, TypedDict
+
+      type Role = Literal["admin", "guest"]
+
+
+      class User(TypedDict):
+          name: str
+          role: Role
+          email: NotRequired[str]
+
+
+      def admins(users: list[User]) -> list[str]:
+          return [user["name"] for user in users if user["role"] == "admin"]
+    hints:
+      - 'An alias is written as `type Role = ...`.'
+      - '`NotRequired[str]` allows a missing key.'
+    explanation: |
+      A checker now finds a wrong key, a wrong role such as `"Admin"`, and the use of `user["email"]` without care. The hint also documents the service for the next reader.
+    tests:
+      - { name: finds administrators, call: "admins([{'name': 'Asha', 'role': 'admin'}, {'name': 'Ravi', 'role': 'guest'}])", expected: "['Asha']" }
+      - name: describes the keys
+        code: |
+          assert User.__required_keys__ == {"name", "role"}, User.__required_keys__
+          assert User.__optional_keys__ == {"email"}, User.__optional_keys__
+      - name: allows two roles
+        code: |
+          from typing import get_args
+          assert set(get_args(Role.__value__)) == {"admin", "guest"}
+      - { name: admins has hints, call: 'admins.__annotations__', expected: "{'users': list[User], 'return': list[str]}" }
+
+  - id: protocol-area
+    title: A protocol in place of a base class
+    type: refactor
+    difficulty: medium
+    prompt: |
+      `Circle` comes from another library, so it cannot inherit from `Shape`. But it has the right method. Change `Shape` to a `Protocol`, so that `total_area` officially accepts every object with the method `area() -> float`. Then `Square` does not need to inherit either.
+    starter: |
+      class Shape:
+          def area(self) -> float:
+              raise NotImplementedError
+
+
+      class Square(Shape):
+          def __init__(self, side: float) -> None:
+              self.side = side
+
+          def area(self) -> float:
+              return self.side**2
+
+
+      class Circle:
+          def area(self) -> float:
+              return 3.0
+
+
+      def total_area(shapes: list[Shape]) -> float:
+          return sum(shape.area() for shape in shapes)
+    solution: |
+      from typing import Protocol
+
+
+      class Shape(Protocol):
+          def area(self) -> float: ...
+
+
+      class Square:
+          def __init__(self, side: float) -> None:
+              self.side = side
+
+          def area(self) -> float:
+              return self.side**2
+
+
+      class Circle:
+          def area(self) -> float:
+              return 3.0
+
+
+      def total_area(shapes: list[Shape]) -> float:
+          return sum(shape.area() for shape in shapes)
+    hints:
+      - The methods of a protocol have the body `...`.
+    explanation: |
+      The program ran before, too, because Python uses duck typing. But a checker rejected `Circle`. With the protocol, the hint says exactly what the function needs, and not where the object comes from.
+    tests:
+      - { name: still works, call: 'total_area([Square(2), Circle()])', expected: '7.0' }
+      - name: uses a protocol
+        code: |
+          from typing import is_protocol
+          assert is_protocol(Shape), "Shape is not a protocol"
+          assert Square.__bases__ == (object,), "Square still inherits"
+
+  - id: typed-decorator
+    title: A decorator that keeps the types
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write a decorator `counted` with complete hints. It counts the calls in the global dictionary `calls`, with the name of the function as the key. Use `**P` and `R`, so that a checker still knows the signature of the decorated function.
+    starter: |
+      from collections.abc import Callable
+      from typing import Any
+
+      calls: dict[str, int] = {}
+
+
+      def counted(function: Any) -> Any:
+          return function
+    solution: |
+      from collections.abc import Callable
+      from functools import wraps
+
+      calls: dict[str, int] = {}
+
+
+      def counted[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+          name = function.__name__
+
+          @wraps(function)
+          def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+              calls[name] = calls.get(name, 0) + 1
+              return function(*args, **kwargs)
+
+          return wrapper
+    hints:
+      - 'The first line is `def counted[**P, R](function: Callable[P, R]) -> Callable[P, R]:`.'
+      - The wrapper uses `P.args` and `P.kwargs`.
+    explanation: |
+      The signature says: a function goes in, and a function with the **same** parameters and result comes out. With `Any`, every decorated function would lose its types, and a checker would be blind at all these places.
+    tests:
+      - name: counts calls
+        code: |
+          calls.clear()
+          @counted
+          def add(a, b=1):
+              return a + b
+          assert add(1) == 2 and add(1, b=5) == 6
+          assert calls == {"add": 2}, calls
+      - name: has type parameters
+        code: |
+          from typing import ParamSpec, TypeVar
+          kinds = [type(parameter) for parameter in counted.__type_params__]
+          assert kinds == [ParamSpec, TypeVar], "counted needs [**P, R]"
+          assert "Any" not in str(counted.__annotations__), "Any is still used"
+
+  - id: which-tool
+    title: Which tool fits?
+    type: concept
+    difficulty: medium
+    prompt: |
+      1. A parameter may be only `"asc"` or `"desc"`.
+      2. A function works with every object that has a method `read()`.
+      3. A JSON answer has the keys `id` and `title`, and you pass it on unchanged.
+      4. Distances in metres and in feet must not be mixed.
+      5. A function returns one random item of any list.
+    explanation: |
+      1. **`Literal["asc", "desc"]`**, or an enum if the values are used in many places.
+      2. **`Protocol`** with the method `read`.
+      3. **`TypedDict`**. A dataclass would have to be converted back.
+      4. **`NewType`** for each unit. Better still, use only one unit inside the program.
+      5. **A type parameter:** `def pick[T](items: Sequence[T]) -> T`.

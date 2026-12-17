@@ -1,0 +1,253 @@
+---
+title: Static Type Checking in Practice
+summary: Run mypy or pyright on a project, read their messages, introduce types step by step, and know what a checker cannot do.
+runtime: local
+outcomes:
+  - Run a type checker and read its messages.
+  - Correct the most frequent errors.
+  - Introduce types in an existing project step by step.
+  - Explain the difference between static checks and validation.
+prerequisites:
+  - typing/type-hints-basics
+concepts:
+  - { id: what-a-checker-does, title: Static checks }
+  - { id: the-first-run, title: 'mypy and pyright' }
+  - { id: reading-a-message, title: Reading errors }
+  - { id: frequent-errors, title: Typical errors }
+  - { id: settings, title: Strict mode }
+  - { id: an-existing-project, title: Adopting types gradually }
+  - { id: ignoring-an-error, title: 'type: ignore' }
+  - { id: libraries-and-types, title: 'Stubs and py.typed' }
+  - { id: what-a-checker-cannot-do, title: Runtime validation }
+---
+
+Python itself ignores [type hints](/learn/typing/type-hints-basics/). They become really valuable when a program reads your code and compares every call with them. This finds mistakes in lines that nobody has run yet.
+
+This chapter is about tools on your computer. They do not run in the browser.
+
+## What a checker does
+
+A **static** check reads the code without running it. This has advantages and limits:
+
+- It looks at **every** line, also at the `except` block that is needed only once a year.
+- It needs no test data, and takes seconds.
+- It knows only the types, and not the values. `price = -5` is a correct `int`.
+
+The two best-known checkers are **mypy**, the oldest one, and **pyright**. Pyright is very fast, and its engine is also part of the Python support in VS Code. Both understand the same hints, with small differences. For a project, choose one and use it everywhere.
+
+## The first run
+
+Take this file with two mistakes. Can you find them?
+
+```python
+def find_price(prices: dict[str, int], name: str) -> int | None:
+    return prices.get(name)
+
+
+def total(prices: dict[str, int], names: list[str]) -> int:
+    result = 0
+    for name in names:
+        result += find_price(prices, name)
+    return result
+
+
+print(total({"pen": 10, "bag": 900}, ["pen", "bag"]))
+print(total({"pen": 10}, "pen"))
+```
+
+With [uv](/learn/environment-packaging/uv/), you can try mypy without installing it permanently:
+
+```bash
+uvx mypy shop.py
+```
+
+```text
+shop.py:8: error: Unsupported operand types for + ("int" and "None")  [operator]
+shop.py:8: note: Right operand is of type "int | None"
+shop.py:13: error: Argument 2 to "total" has incompatible type "str"; expected "list[str]"  [arg-type]
+Found 2 errors in 1 file (checked 1 source file)
+```
+
+In a project, add the checker as a development tool with `uv add --dev mypy`, and start it with `uv run mypy .`. For pyright, the command is `uvx pyright shop.py`.
+
+## Reading a message
+
+Each line has the same parts: `shop.py:8` is the file and the line, then comes the problem, and `[operator]` is the **code** of the error. With the code, you can find an explanation in the documentation of mypy.
+
+- **Line 8:** `find_price` may return `None`, and `int + None` is not possible. The second call in the file would really fail here, when it looks for the letter `p`.
+- **Line 13:** A text was passed in place of a list.
+
+The first error is a question to you: what should happen if a product is missing? The checker cannot decide this. Here is one answer:
+
+```python
+def total(prices: dict[str, int], names: list[str]) -> int:
+    result = 0
+    for name in names:
+        price = find_price(prices, name)
+        if price is None:
+            raise KeyError(name)
+        result += price
+    return result
+```
+
+After the `if`, the checker knows that `price` is an `int`. When you do not understand what it knows, write `reveal_type(price)` into the code for a moment. Mypy then shows the type at this line:
+
+```text
+shop.py:9: note: Revealed type is "int | None"
+```
+
+## Frequent errors
+
+<Compare label="Messages and their usual reason">
+
+| Code             | Usual reason                                  | Usual correction                                 |
+| ---------------- | --------------------------------------------- | ------------------------------------------------ |
+| `[operator]`, `[union-attr]` | A value may be `None`             | Check it with `if x is None`                     |
+| `[arg-type]`     | A wrong argument, or a hint that is too narrow | Correct the call, or use `Iterable`, `Sequence` |
+| `[return-value]` | The function returns something else           | Correct the code or the hint                     |
+| `[var-annotated]` | An empty list or dictionary                  | `items: list[str] = []`                          |
+| `[assignment]`   | One name is used for two types                | Use two names                                    |
+| `[attr-defined]` | A misspelled name, or an unknown attribute    | Correct the name                                 |
+
+</Compare>
+
+One message surprises almost everybody:
+
+```python
+def show(values: list[int | str]) -> None:
+    print(values)
+
+
+numbers: list[int] = [1, 2]
+show(numbers)
+```
+
+```text
+error: Argument 1 to "show" has incompatible type "list[int]"; expected "list[int | str]"  [arg-type]
+note: "list" is invariant -- see https://mypy.readthedocs.io/en/stable/common_issues.html#variance
+note: Consider using "Sequence" instead, which is covariant
+```
+
+Why is this wrong? `show` could add a text to the list, and then `numbers` would no longer contain only numbers. With `Sequence[int | str]`, the function promises only to read, and the call is allowed.
+
+## Settings
+
+Normally, mypy does **not** look into functions without hints. So a project without hints seems to have no errors. Look at this file:
+
+```python
+def label(price):
+    return "Rs " + price + missing
+
+
+label(5)
+```
+
+`uvx mypy label.py` finds no problem, although the function is completely wrong. With `--strict`, every function needs hints, and the bodies are checked:
+
+```text
+label.py:1: error: Function is missing a type annotation  [no-untyped-def]
+label.py:2: error: Name "missing" is not defined  [name-defined]
+label.py:5: error: Call to untyped function "label" in typed context  [no-untyped-call]
+Found 3 errors in 1 file (checked 1 source file)
+```
+
+Write the settings into [`pyproject.toml`](/learn/environment-packaging/pyproject-toml/), so that they are the same for everybody:
+
+```toml
+[tool.mypy]
+python_version = "3.14"
+strict = true
+```
+
+For a **new** project, use strict mode from the first day. It costs little then.
+
+## An existing project
+
+Ten thousand lines without hints cannot be changed in one day. Do it step by step:
+
+1. Run the checker without strict mode, and correct what it finds.
+2. Let it run automatically for every change, so that no new errors appear.
+3. Add hints where they help most: functions that many others use, and those that often cause bugs.
+4. Switch on strict mode for one finished part after another:
+
+```toml
+[tool.mypy]
+python_version = "3.14"
+
+[[tool.mypy.overrides]]
+module = "shop.payments.*"
+disallow_untyped_defs = true
+check_untyped_defs = true
+```
+
+Do not add hints and change the behaviour in the same step. And if a hint seems impossible to write, the function often does too much.
+
+## Ignoring an error
+
+Sometimes the checker is wrong, or a library has bad hints. Then you can silence **one line**:
+
+```python
+count: int = load()  # type: ignore[assignment]  # the old API has a wrong hint
+```
+
+Always write the code in the brackets, and the reason. A plain `# type: ignore` hides every future error in this line too. In strict mode, mypy reports such a comment when it is not needed any more.
+
+`typing.cast(int, value)` is a similar tool. It tells the checker "believe me, this is an `int`". It converts nothing, and it checks nothing at run time.
+
+## Libraries and types
+
+A checker also needs the types of the libraries that you use. There are three cases:
+
+- **The library contains hints.** A file with the name `py.typed` in the package says so. Most modern libraries have it. If you publish a [package](/learn/environment-packaging/building-and-publishing/) with hints, add this empty file.
+- **The hints are in a separate package**, called **stubs**. For `requests`, it is `types-requests`. Mypy tells you which one to install.
+- **There are no hints.** Then everything from the library is `Any`, and is not checked. Allow it only for this module, with `ignore_missing_imports = true` in an `overrides` block.
+
+## What a checker cannot do
+
+The checker believes the hints. But data from outside does not read them:
+
+```python
+import json
+
+order: dict[str, int] = json.loads('{"amount": "many"}')
+```
+
+`json.loads` returns `Any`, so there is no error, although the value is a text. Data from users, files and services must be **validated** while the program runs. You can do this yourself, or with the library Pydantic, which uses the same hints:
+
+<Example title="Validation with Pydantic" runtime="local">
+
+```python
+from pydantic import BaseModel, ValidationError
+
+
+class Order(BaseModel):
+    name: str
+    amount: int
+
+
+print(Order.model_validate({"name": "pen", "amount": "10"}))
+try:
+    Order.model_validate({"name": "pen", "amount": "many"})
+except ValidationError as error:
+    print(error.error_count(), "problem with", error.errors()[0]["loc"])
+```
+
+```text
+name='pen' amount=10
+1 problem with ('amount',)
+```
+
+</Example>
+
+<Compare label="Two different tools">
+
+|                        | Type checker                  | Validation                    |
+| ---------------------- | ----------------------------- | ----------------------------- |
+| When                   | Before the program runs       | While it runs                 |
+| What it checks         | Your code                     | Data from outside             |
+| What it finds          | Wrong calls, forgotten `None` | Wrong or missing values       |
+| Cost at run time       | None                          | Some time for each object     |
+
+</Compare>
+
+You need both: validate at the border of the program, and let the checker protect everything inside. Neither of them replaces tests, because a function with perfect types can still calculate the wrong number.

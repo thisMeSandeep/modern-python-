@@ -89,7 +89,7 @@ Write the chapters in curriculum order.
 - [x] 10. Iterators and Generators (3)
 - [x] 11. Closures, Decorators and Context Managers (3)
 - [x] 12. Functional Programming (2)
-- [ ] 13. Type Hints and Modern Typing (3)
+- [x] 13. Type Hints and Modern Typing (3)
 - [ ] 14. Memory Management and the Object Model (2)
 
 **Batch C: Sections 15 to 21 (32 chapters)**

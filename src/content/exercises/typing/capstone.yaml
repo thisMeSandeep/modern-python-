@@ -1,0 +1,196 @@
+items:
+  - id: typed-module
+    title: Add types to a module
+    type: refactor
+    difficulty: hard
+    prompt: |
+      Add complete hints to this module, as if it must pass mypy in strict mode. While doing this, you will find **two bugs** that a checker would report. Correct them:
+
+      - `total` fails if a price is unknown. An unknown product should cost 0.
+      - `most_expensive` fails for an empty shop. It should return `None`.
+
+      `find_price` must stay as it is, with the right hint.
+    starter: |
+      class Shop:
+          def __init__(self, name, prices=None):
+              self.name = name
+              self.prices = prices or {}
+
+          def find_price(self, product):
+              return self.prices.get(product)
+
+          def total(self, products):
+              return sum(self.find_price(product) for product in products)
+
+          def most_expensive(self):
+              return max(self.prices, key=lambda product: self.prices[product])
+    solution: |
+      from collections.abc import Iterable
+
+
+      class Shop:
+          def __init__(self, name: str, prices: dict[str, int] | None = None) -> None:
+              self.name = name
+              self.prices = prices or {}
+
+          def find_price(self, product: str) -> int | None:
+              return self.prices.get(product)
+
+          def total(self, products: Iterable[str]) -> int:
+              return sum(self.find_price(product) or 0 for product in products)
+
+          def most_expensive(self) -> str | None:
+              if not self.prices:
+                  return None
+              return max(self.prices, key=lambda product: self.prices[product])
+    hints:
+      - Begin with `find_price`. Its honest result type shows you the first bug.
+      - '`value or 0` gives 0 for `None`.'
+    explanation: |
+      `int | None` in `find_price` makes the first bug visible: `sum` cannot add `None`. The second one, `max` of an empty dictionary, is **not** found by mypy, because it depends on a value. You see it when you ask yourself whether the result can be missing. This shows both sides: the tool helps, and so does the thinking that the hints require.
+    tests:
+      - name: works with unknown products
+        code: |
+          shop = Shop("Pens", {"pen": 10, "bag": 900})
+          assert shop.total(["pen", "bag", "car"]) == 910
+          assert shop.most_expensive() == "bag"
+      - { name: works with an empty shop, call: 'Shop("Empty").most_expensive()', expected: 'None' }
+      - name: has complete hints
+        code: |
+          from typing import get_type_hints
+          for method, count in [("__init__", 3), ("find_price", 2), ("total", 2), ("most_expensive", 1)]:
+              hints = get_type_hints(getattr(Shop, method))
+              assert len(hints) == count, f"{method} has {len(hints)} of {count} hints"
+          assert get_type_hints(Shop.find_price)["return"] == int | None
+          assert get_type_hints(Shop.most_expensive)["return"] == str | None
+
+  - id: generic-stack
+    title: A generic stack
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write a generic class `Stack[T]` with complete hints:
+
+      - `push(item)` puts an item on top, and returns the stack itself, so that calls can be chained. Subclasses must keep their own type.
+      - `pop()` removes the top item and returns it. An empty stack raises an `IndexError`.
+      - `peek()` returns the top item without removing it, or `None`.
+      - `len(stack)` works.
+    starter: |
+      class Stack:
+          def __init__(self):
+              self._items = []
+    solution: |
+      from typing import Self
+
+
+      class Stack[T]:
+          def __init__(self) -> None:
+              self._items: list[T] = []
+
+          def push(self, item: T) -> Self:
+              self._items.append(item)
+              return self
+
+          def pop(self) -> T:
+              if not self._items:
+                  raise IndexError("the stack is empty")
+              return self._items.pop()
+
+          def peek(self) -> T | None:
+              return self._items[-1] if self._items else None
+
+          def __len__(self) -> int:
+              return len(self._items)
+    hints:
+      - 'The class begins with `class Stack[T]:`.'
+      - The result type of `push` is `Self`.
+    explanation: |
+      With `Stack[int]()`, a checker knows that `pop()` gives an `int`, and it rejects `push("a")`. `pop` raises an error, and `peek` returns `None`. Both are possible designs, but the types say clearly which one was chosen.
+    tests:
+      - name: works like a stack
+        code: |
+          stack = Stack[int]()
+          assert stack.peek() is None and len(stack) == 0
+          assert stack.push(1).push(2) is stack
+          assert (stack.peek(), len(stack), stack.pop(), stack.pop()) == (2, 2, 2, 1)
+      - { name: an empty stack raises an error, call: 'Stack().pop()', raises: IndexError }
+      - name: is generic and has hints
+        code: |
+          from typing import Self
+          T, = Stack.__type_params__
+          assert Stack.push.__annotations__ == {"item": T, "return": Self}, "Check the hints of push"
+          assert Stack.pop.__annotations__ == {"return": T}, "Check the hint of pop"
+          assert Stack.peek.__annotations__ == {"return": T | None}, "Check the hint of peek"
+
+  - id: runtime-check
+    title: A decorator that checks hints
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Python does not check hints, but a decorator can. Write `checked(function)`. At each call, it compares every argument with its hint, and raises a `TypeError` if the type is wrong.
+
+      - It must work for positional arguments and for keyword arguments.
+      - Only simple classes and unions such as `int | None` are checked. Skip hints such as `list[int]`.
+      - Parameters without a hint are not checked.
+    starter: |
+      from functools import wraps
+
+
+      def checked(function):
+          @wraps(function)
+          def wrapper(*args, **kwargs):
+              return function(*args, **kwargs)
+
+          return wrapper
+    solution: |
+      import inspect
+      from collections.abc import Callable
+      from functools import wraps
+      from typing import get_type_hints
+
+
+      def checked[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+          signature = inspect.signature(function)
+          hints = get_type_hints(function)
+
+          @wraps(function)
+          def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+              bound = signature.bind(*args, **kwargs)
+              for name, value in bound.arguments.items():
+                  if name not in hints:
+                      continue
+                  try:
+                      fits = isinstance(value, hints[name])
+                  except TypeError:
+                      continue
+                  if not fits:
+                      raise TypeError(f"{name} must be {hints[name]}, got {value!r}")
+              return function(*args, **kwargs)
+
+          return wrapper
+    hints:
+      - '`inspect.signature(function).bind(*args, **kwargs).arguments` connects names and values.'
+      - '`isinstance(5, int | None)` works. `isinstance([], list[int])` raises a `TypeError`.'
+    explanation: |
+      `signature` and `hints` are calculated only once, when the function is decorated. Libraries such as `typeguard` and `beartype` do this completely, including the items of a list. In a normal program, a static checker and validation at the border are enough, because this check costs time at every call.
+    tests:
+      - name: accepts good arguments
+        code: |
+          @checked
+          def send(text: str, times: int | None = None, tags: list[str] = []) -> str:
+              return f"{text} {times}"
+          assert send("a", 2) == "a 2"
+          assert send(text="a", tags=[1]) == "a None"
+      - name: refuses wrong arguments
+        code: |
+          @checked
+          def send(text: str, times: int | None = None, free=0) -> str:
+              return f"{text} {times}"
+          for args, kwargs in [((5,), {}), (("a", "2"), {}), (("a",), {"times": "2"})]:
+              try:
+                  send(*args, **kwargs)
+              except TypeError:
+                  pass
+              else:
+                  raise AssertionError(f"{args} {kwargs} was accepted")
+          assert send("a", free="x") == "a None"

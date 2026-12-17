@@ -1,0 +1,173 @@
+items:
+  - id: not-checked
+    title: A wrong type
+    type: predict-the-output
+    difficulty: easy
+    prompt: Does Python stop this program?
+    code: |
+      def repeat(text: str, times: int) -> str:
+          return text * times
+
+
+      print(repeat("ab", 2))
+      print(repeat([1], 2))
+    output: |
+      abab
+      [1, 1]
+    explanation: |
+      Python does not compare values with hints. `[1] * 2` is a valid operation, so the second call works. Only a type checker would report it.
+
+  - id: add-hints
+    title: Add the hints
+    type: implement
+    difficulty: easy
+    prompt: |
+      Add type hints to both functions, and do not change the code in their bodies.
+
+      - `average(numbers)` takes a list of `float` and returns a `float`.
+      - `find_index(names, name)` takes a list of `str` and a `str`. It returns an `int`, or `None`.
+    starter: |
+      def average(numbers):
+          return sum(numbers) / len(numbers)
+
+
+      def find_index(names, name):
+          if name in names:
+              return names.index(name)
+          return None
+    solution: |
+      def average(numbers: list[float]) -> float:
+          return sum(numbers) / len(numbers)
+
+
+      def find_index(names: list[str], name: str) -> int | None:
+          if name in names:
+              return names.index(name)
+          return None
+    hints:
+      - The type of the items stands in square brackets.
+      - '`X | None` says that the result may be missing.'
+    explanation: |
+      For a real project, `Sequence[float]` would be even better for `average`, because the function also works with a tuple. The result `int | None` warns every caller that the name may not exist.
+    tests:
+      - { name: hints of average, call: 'average.__annotations__', expected: "{'numbers': list[float], 'return': float}" }
+      - { name: hints of find_index, call: 'find_index.__annotations__', expected: "{'names': list[str], 'name': str, 'return': int | None}" }
+      - { name: the functions still work, call: "(average([1, 2]), find_index(['a'], 'b'))", expected: '(1.5, None)' }
+
+  - id: missing-none
+    title: The hint promises too much
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `discount_for` says that it always returns an `int`. But for an unknown code, it returns `None`, and `final_price` fails. Correct the hint, and correct `final_price`, so that an unknown code means no discount.
+    starter: |
+      def discount_for(code: str) -> int:
+          return {"NEW10": 10, "HALF": 50}.get(code)
+
+
+      def final_price(price: int, code: str) -> float:
+          return price * (100 - discount_for(code)) / 100
+    solution: |
+      def discount_for(code: str) -> int | None:
+          return {"NEW10": 10, "HALF": 50}.get(code)
+
+
+      def final_price(price: int, code: str) -> float:
+          percent = discount_for(code)
+          if percent is None:
+              percent = 0
+          return price * (100 - percent) / 100
+    hints:
+      - '`dict.get` gives `None` if the key is missing.'
+      - Check for `None` before you calculate.
+    explanation: |
+      A wrong hint is worse than no hint, because people trust it. A type checker would have reported the first function at once. Another good solution is `.get(code, 0)`, where the function really always returns an `int`. But then nobody can tell an unknown code from a discount of 0.
+    tests:
+      - { name: has the right hint, call: "discount_for.__annotations__['return']", expected: 'int | None' }
+      - { name: uses a known code, call: "final_price(200, 'NEW10')", expected: '180.0' }
+      - { name: accepts an unknown code, call: "final_price(200, 'XYZ')", expected: '200.0' }
+
+  - id: wide-parameter
+    title: Not only for lists
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `count_long(words, length)` **with hints**. It returns how many words have more than `length` characters. The parameter `words` should accept everything that can be used in a `for` loop, including a generator.
+    starter: |
+      def count_long(words: list[str], length: int) -> int:
+          return len([word for word in words if len(word) > length]) if len(words) else 0
+    solution: |
+      from collections.abc import Iterable
+
+
+      def count_long(words: Iterable[str], length: int) -> int:
+          return sum(1 for word in words if len(word) > length)
+    hints:
+      - The type is in `collections.abc`.
+      - A generator has no `len`.
+    explanation: |
+      The hint and the code must fit together. `Iterable` promises only a loop, so a checker reports `len(words)`.
+    tests:
+      - { name: accepts a list, call: "count_long(['tea', 'coffee'], 3)", expected: '1' }
+      - { name: accepts a generator, call: "count_long((word for word in ['tea', 'coffee', 'juice']), 3)", expected: '2' }
+      - name: has the right hints
+        code: |
+          from collections.abc import Iterable
+          from typing import get_type_hints
+          hints = get_type_hints(count_long)
+          assert hints == {"words": Iterable[str], "length": int, "return": int}, hints
+
+  - id: read-hints
+    title: Read the hints
+    type: concept
+    difficulty: medium
+    prompt: |
+      Explain each type in one sentence:
+
+      1. `dict[str, list[int]]`
+      2. `tuple[int, ...]`
+      3. `Callable[[str], bool]`
+      4. `list[str] | None`
+      5. `list[str | None]`
+    explanation: |
+      1. A dictionary whose keys are texts, and whose values are lists of whole numbers.
+      2. A tuple of any length that contains only whole numbers.
+      3. A function that takes one text and returns `True` or `False`.
+      4. A list of texts, or no list at all.
+      5. Always a list, but each item is a text or `None`.
+
+      The difference between 4 and 5 is important: in 4, you must check the list, and in 5 every item.
+
+  - id: any-or-object
+    title: Any or object?
+    type: interview
+    difficulty: medium
+    prompt: |
+      Write `describe(value)` with hints. It accepts **every** value, and returns a text:
+
+      - for a `str`, the text in quotation marks, such as `"tea"`
+      - for a `list`, `list with 3 items`
+      - for everything else, the name of the type, such as `int`
+
+      Do not use `Any`.
+    starter: |
+      from typing import Any
+
+
+      def describe(value: Any) -> Any:
+          return type(value).__name__
+    solution: |
+      def describe(value: object) -> str:
+          if isinstance(value, str):
+              return f'"{value}"'
+          if isinstance(value, list):
+              return f"list with {len(value)} items"
+          return type(value).__name__
+    hints:
+      - Which type is the base of all others?
+      - Inside `if isinstance(value, list)`, a checker allows `len(value)`.
+    explanation: |
+      With `object`, the checker allows only what every object can do, until `isinstance` has narrowed the type. With `Any`, it would also accept a mistake such as `value.uper()`. So use `object` for "every type is fine", and `Any` for "I do not want a check".
+    tests:
+      - { name: describes values, call: "(describe('tea'), describe([1, 2, 3]), describe(5))", expected: "('\"tea\"', 'list with 3 items', 'int')" }
+      - { name: has the right hints, call: 'describe.__annotations__', expected: "{'value': object, 'return': str}" }

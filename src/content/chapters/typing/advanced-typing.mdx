@@ -1,0 +1,378 @@
+---
+title: Advanced Typing
+summary: Describe generic functions and classes, the exact shape of a dictionary, fixed choices, and decorators that keep the types.
+runtime: browser
+outcomes:
+  - Write a generic function and a generic class.
+  - Describe a dictionary with TypedDict and fixed values with Literal.
+  - Use a Protocol for everything that has a certain method.
+  - Keep the types of a function in a decorator.
+prerequisites:
+  - typing/type-hints-basics
+  - oop/abstract-classes-and-protocols
+  - decorators-context-managers/decorators
+concepts:
+  - { id: the-same-type-in-and-out, title: Generic functions }
+  - { id: generic-classes, title: Generic classes }
+  - { id: limits-for-a-type, title: Bounds }
+  - { id: anything-with-this-method, title: Protocol }
+  - { id: the-shape-of-a-dictionary, title: TypedDict }
+  - { id: only-certain-values, title: 'Literal and Final' }
+  - { id: types-of-equal-shape, title: NewType }
+  - { id: returning-self-and-overriding, title: 'Self and override' }
+  - { id: several-signatures, title: overload }
+  - { id: typing-a-decorator, title: ParamSpec }
+  - { id: how-far-to-go, title: When to stop }
+---
+
+With the [basic hints](/learn/typing/type-hints-basics/), you can describe most functions. This chapter shows the tools for the rest. You do not need them every day, but you will meet them in good libraries, and in the messages of your editor.
+
+## The same type in and out
+
+What is the type of a function that returns the first item of **any** list? `object` is too weak, because the caller loses the information. A **type parameter** solves this:
+
+<Example title="T stands for one type">
+
+```python
+def first[T](items: list[T], default: T) -> T:
+    return items[0] if items else default
+
+
+print(first([3, 4], 0) + 1)
+print(first(["tea", "milk"], "").upper())
+```
+
+```text
+4
+TEA
+```
+
+</Example>
+
+Read it like this: "For any type `T`: give me a list of `T` and one `T`, and you get a `T`." In the first call, `T` is `int`, so the checker allows `+ 1`. In the second call, `T` is `str`.
+
+Such a function is called **generic**. The square brackets after the name came with Python 3.12. Older code creates `T` separately:
+
+```python
+from typing import TypeVar
+
+T = TypeVar("T")
+
+
+def first(items: list[T], default: T) -> T: ...
+```
+
+A type parameter is useful only if it appears **at least twice**. It connects types with each other.
+
+## Generic classes
+
+A class can have a type parameter too. `list[int]` is nothing else.
+
+<Example title="A box for one type">
+
+```python
+class Queue[T]:
+    def __init__(self) -> None:
+        self._items: list[T] = []
+
+    def add(self, item: T) -> None:
+        self._items.append(item)
+
+    def next(self) -> T | None:
+        return self._items.pop(0) if self._items else None
+
+
+names = Queue[str]()
+names.add("Asha")
+print(names.next(), names.next())
+```
+
+```text
+Asha None
+```
+
+</Example>
+
+A checker now reports `names.add(5)`. Python itself does not: `Queue[str]()` creates a normal `Queue`.
+
+## Limits for a type
+
+Sometimes not every type is allowed. After a colon, you give a limit, the **bound**:
+
+<Example title="Only for animals">
+
+```python
+class Animal:
+    def __init__(self, name: str, weight: int) -> None:
+        self.name = name
+        self.weight = weight
+
+
+class Dog(Animal):
+    def bark(self) -> str:
+        return f"{self.name} barks"
+
+
+def heaviest[A: Animal](animals: list[A]) -> A:
+    return max(animals, key=lambda animal: animal.weight)
+
+
+print(heaviest([Dog("Moti", 20), Dog("Tiger", 35)]).bark())
+```
+
+```text
+Tiger barks
+```
+
+</Example>
+
+With `def heaviest(animals: list[Animal]) -> Animal`, the checker would reject `.bark()`, because it knows only an `Animal`. `[N: (int, float)]`, with a tuple, means "exactly one of these types".
+
+## Anything with this method
+
+A [`Protocol`](/learn/oop/abstract-classes-and-protocols/) describes what an object must be able to do. The class does not need to know the protocol, and does not inherit from it.
+
+<Example title="Everything that can be closed">
+
+```python
+from typing import Protocol
+
+
+class Closable(Protocol):
+    def close(self) -> None: ...
+
+
+class Door:
+    def close(self) -> None:
+        print("The door is closed")
+
+
+def close_all(things: list[Closable]) -> None:
+    for thing in things:
+        thing.close()
+
+
+close_all([Door(), Door()])
+```
+
+```text
+The door is closed
+The door is closed
+```
+
+</Example>
+
+This is duck typing that a tool can check. A protocol can also contain attributes, for example `name: str`. Keep it small: one or two methods are normal.
+
+## The shape of a dictionary
+
+`dict[str, object]` says little about data such as `{"name": "pen", "price": 10}`. `TypedDict` names each key and its type:
+
+<Example title="Known keys">
+
+```python
+from typing import NotRequired, TypedDict
+
+
+class Product(TypedDict):
+    name: str
+    price: int
+    colour: NotRequired[str]
+
+
+def label(product: Product) -> str:
+    return f"{product['name']}: {product['price']}"
+
+
+pen: Product = {"name": "pen", "price": 10}
+print(label(pen))
+print(type(pen))
+```
+
+```text
+pen: 10
+<class 'dict'>
+```
+
+</Example>
+
+A checker finds a misspelled key such as `product["prise"]`. At run time, it is a normal dictionary, and nothing is checked. `TypedDict` is good for JSON that you only pass on. For data in your own program, a [dataclass](/learn/oop/dataclasses/) is better.
+
+## Only certain values
+
+`Literal` allows only the listed values. `Final` says that a name never gets a new value.
+
+<Example title="Fixed choices">
+
+```python
+from typing import Final, Literal
+
+type Size = Literal["S", "M", "L"]
+
+MAX_ITEMS: Final = 10
+
+
+def order(size: Size, count: int = 1) -> str:
+    return f"{min(count, MAX_ITEMS)} x {size}"
+
+
+print(order("M", 50))
+```
+
+```text
+10 x M
+```
+
+</Example>
+
+`order("XL")` is an error for the checker, and your editor suggests the three values while you type. If the values also need methods, or if you want to loop over them, use an [enum](/learn/oop/enums/).
+
+## Types of equal shape
+
+A user number and an order number are both an `int`. Nothing stops you from mixing them. `NewType` gives them different names:
+
+<Example title="Two kinds of numbers">
+
+```python
+from typing import NewType
+
+UserId = NewType("UserId", int)
+OrderId = NewType("OrderId", int)
+
+
+def load_user(user_id: UserId) -> str:
+    return f"user {user_id}"
+
+
+print(load_user(UserId(7)))
+print(type(UserId(7)))
+```
+
+```text
+user 7
+<class 'int'>
+```
+
+</Example>
+
+The checker rejects `load_user(OrderId(7))` and `load_user(7)`. At run time, the value is a normal `int`, so this costs almost nothing.
+
+This is different from `type UserId = int`, which is only a second name for the same type, and prevents no mistake.
+
+## Returning self and overriding
+
+`Self` is the type of the present object, also in a subclass. `@override`, from Python 3.12, says that a method replaces one of the base class.
+
+<Example title="A chain of calls in a subclass">
+
+```python
+from typing import Self, override
+
+
+class Query:
+    def __init__(self) -> None:
+        self.parts: list[str] = []
+
+    def where(self, rule: str) -> Self:
+        self.parts.append(rule)
+        return self
+
+    def text(self) -> str:
+        return " and ".join(self.parts)
+
+
+class UserQuery(Query):
+    def active(self) -> Self:
+        return self.where("active = 1")
+
+    @override
+    def text(self) -> str:
+        return "users: " + super().text()
+
+
+print(UserQuery().where("age > 18").active().text())
+```
+
+```text
+users: age > 18 and active = 1
+```
+
+</Example>
+
+With `-> Query`, the checker would not know `.active()` after `.where(...)`. And if somebody renames `Query.text` later, it reports that `@override` replaces nothing any more.
+
+## Several signatures
+
+Sometimes the type of the result depends on an argument. `@overload` describes each case. The last definition, without it, contains the real code.
+
+<Example title="With and without a list">
+
+```python
+from typing import overload
+
+
+@overload
+def double(value: int) -> int: ...
+@overload
+def double(value: list[int]) -> list[int]: ...
+def double(value: int | list[int]) -> int | list[int]:
+    if isinstance(value, list):
+        return [number * 2 for number in value]
+    return value * 2
+
+
+print(double(5) + 1, double([1, 2]))
+```
+
+```text
+11 [2, 4]
+```
+
+</Example>
+
+Without `overload`, the result would be `int | list[int]` in both cases, and `+ 1` would be an error. But two functions with different names are often the better design.
+
+## Typing a decorator
+
+A decorator should not destroy the types of the function. `**P` stands for **all parameters** of a function, and `R` for its result. This is called a `ParamSpec`.
+
+<Example title="The signature is kept">
+
+```python
+from collections.abc import Callable
+from functools import wraps
+
+
+def announce[**P, R](function: Callable[P, R]) -> Callable[P, R]:
+    @wraps(function)
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        print("calling", function.__name__)
+        return function(*args, **kwargs)
+
+    return wrapper
+
+
+@announce
+def add(a: int, b: int) -> int:
+    return a + b
+
+
+print(add(2, 3))
+```
+
+```text
+calling add
+5
+```
+
+</Example>
+
+The checker still knows that `add` takes two whole numbers, and it reports `add("2")`. With `Callable[..., Any]`, this knowledge would be lost. You can copy this form for your own decorators.
+
+## How far to go
+
+Types should make code easier to understand. Stop when the hint is harder to read than the function.
+
+- Begin with normal types. Add a type parameter only when the caller loses information without it.
+- A function with four `overload` cases probably does too many things.
+- Not every fact can be expressed. "A positive number" or "a sorted list" belongs into the name, the docstring, or a check at run time.

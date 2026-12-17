@@ -129,7 +129,7 @@ TypeError: unhashable type: 'list'
 
 ## A cache on a method
 
-With `@cache` above a method, `self` is a part of the key. So the cache holds a reference to every object that was ever used, and these objects **stay in memory** as long as the class exists. Their class must also be hashable.
+With `@cache` above a method, `self` is a part of the key. So the cache holds a reference to every object that was ever used, and these objects **stay in memory** as long as the class exists. The objects must also be hashable.
 
 For a value that belongs to one object, use `cached_property`.
 
