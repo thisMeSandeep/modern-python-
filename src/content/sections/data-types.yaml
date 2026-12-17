@@ -1,0 +1,11 @@
+title: Variables, Data Types and Operators
+summary: Understand names, numbers, text, operators and truthiness.
+level: Beginner
+order: 2
+part: 1
+chapters:
+  - { slug: variables-and-names, title: "Variables and Names" }
+  - { slug: numbers, title: "Numbers and Booleans" }
+  - { slug: strings, title: "Strings" }
+  - { slug: operators, title: "Operators and Expressions" }
+  - { slug: none-truthiness-conversion, title: "None, Truthiness and Type Conversion" }

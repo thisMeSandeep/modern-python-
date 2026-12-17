@@ -1,0 +1,11 @@
+title: Functions and Scope
+summary: Write reusable functions and understand how names are resolved.
+level: Beginner
+order: 5
+part: 1
+chapters:
+  - { slug: defining-functions, title: "Defining Functions" }
+  - { slug: function-arguments, title: "Arguments in Depth" }
+  - { slug: scope, title: "Scope and Namespaces" }
+  - { slug: first-class-functions, title: "First-Class Functions and Lambda" }
+  - { slug: recursion, title: "Recursion" }

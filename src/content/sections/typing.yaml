@@ -1,0 +1,9 @@
+title: Type Hints and Modern Typing
+summary: Annotate code so tools and teammates can understand it.
+level: Intermediate
+order: 13
+part: 2
+chapters:
+  - { slug: type-hints-basics, title: "Type Hint Basics" }
+  - { slug: advanced-typing, title: "Advanced Typing" }
+  - { slug: static-type-checking, title: "Static Type Checking in Practice" }

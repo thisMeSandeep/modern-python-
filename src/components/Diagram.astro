@@ -1,0 +1,19 @@
+---
+// Frame for an SVG diagram. Use the classes in prose.css, so it follows the theme.
+// Keep the viewBox about 480 wide, so the text stays readable on a phone.
+interface Props {
+  /** Describes the diagram for a learner who cannot see it. */
+  label: string;
+  caption: string;
+  width: number;
+  height: number;
+}
+const { label, caption, width, height } = Astro.props;
+---
+
+<figure class="diagram">
+  <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+    <slot />
+  </svg>
+  <figcaption>{caption}</figcaption>
+</figure>

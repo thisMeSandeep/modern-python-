@@ -1,0 +1,145 @@
+---
+import Search from '../islands/Search';
+import Icon from './Icon.astro';
+import PythonMark from './PythonMark.astro';
+
+interface Props {
+  hasSidebar: boolean;
+}
+const { hasSidebar } = Astro.props;
+---
+
+<header class="site-header">
+  <div class:list={['site-header-inner', !hasSidebar && 'site-header-narrow']}>
+    {hasSidebar && (
+      <button
+        type="button"
+        class="icon-button drawer-button"
+        data-sidebar-toggle
+        aria-controls="sidebar"
+      >
+        <Icon name="sidebar" size={20} />
+        <span class="visually-hidden">Curriculum</span>
+      </button>
+    )}
+    <a class="brand" href="/">
+      <PythonMark />
+      <span>Modern Python</span>
+    </a>
+    <div class="site-header-actions">
+      <button type="button" class="search-button" data-open-search>
+        <Icon name="search" />
+        <span>Search</span>
+        <kbd>/</kbd>
+      </button>
+      <button type="button" class="icon-button" data-theme-toggle>
+        <span data-icon="light">
+          <Icon name="sun" size={20} />
+        </span>
+        <span data-icon="dark">
+          <Icon name="moon" size={20} />
+        </span>
+        <span data-icon="system">
+          <Icon name="system" size={20} />
+        </span>
+        <span class="visually-hidden" data-theme-label>
+          Theme
+        </span>
+      </button>
+    </div>
+  </div>
+  <div class="reading-progress" data-reading-progress hidden></div>
+</header>
+<Search client:idle />
+
+<script>
+  import { load, save } from '../lib/storage';
+
+  const root = document.documentElement;
+
+  // Theme: system, then light, then dark.
+  const themes = ['system', 'light', 'dark'];
+  const button = document.querySelector<HTMLButtonElement>('[data-theme-toggle]')!;
+  const showTheme = (theme: string) => {
+    if (theme === 'system') delete root.dataset.theme;
+    else root.dataset.theme = theme;
+    button.dataset.current = theme;
+    button.title = `Theme: ${theme}`;
+    button.querySelector('[data-theme-label]')!.textContent = `Theme: ${theme}. Change theme`;
+  };
+  const savedTheme = load('theme', 'system');
+  showTheme(themes.includes(savedTheme) ? savedTheme : 'system');
+  button.addEventListener('click', () => {
+    const next = themes[(themes.indexOf(button.dataset.current!) + 1) % themes.length]!;
+    showTheme(next);
+    save('theme', next);
+  });
+
+  // Sidebar: beside the text on a wide screen, over the text on a narrow one.
+  const toggles = [...document.querySelectorAll<HTMLButtonElement>('[data-sidebar-toggle]')];
+  if (toggles.length) {
+    const wide = matchMedia('(min-width: 64rem)');
+    const isOpen = () =>
+      wide.matches ? root.dataset.sidebar !== 'closed' : 'drawer' in root.dataset;
+    const update = () => {
+      for (const toggle of toggles) toggle.setAttribute('aria-expanded', String(isOpen()));
+    };
+    const setOpen = (open: boolean) => {
+      if (wide.matches) {
+        root.dataset.sidebar = open ? 'open' : 'closed';
+        save('sidebar', root.dataset.sidebar);
+      } else if (open) {
+        root.dataset.drawer = '';
+      } else {
+        delete root.dataset.drawer;
+      }
+      update();
+      // The pressed button may be hidden now, so focus moves to the one that undoes the action.
+      const name = open ? '.sidebar-header button' : '.sidebar-rail button, .drawer-button';
+      for (const button of document.querySelectorAll<HTMLElement>(name)) button.focus();
+    };
+    const closeDrawer = () => {
+      if ('drawer' in root.dataset) setOpen(false);
+    };
+    for (const toggle of toggles) toggle.addEventListener('click', () => setOpen(!isOpen()));
+    document.querySelector('[data-backdrop]')?.addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', (event) => event.key === 'Escape' && closeDrawer());
+    wide.addEventListener('change', update);
+    update();
+  }
+
+  // Reading progress, on chapter pages only.
+  const article = document.querySelector<HTMLElement>('[data-chapter]');
+  const bar = document.querySelector<HTMLElement>('[data-reading-progress]')!;
+  if (article) {
+    bar.hidden = false;
+    const draw = () => {
+      const distance = article.offsetTop + article.offsetHeight - innerHeight;
+      const progress = distance > 0 ? Math.min(1, Math.max(0, scrollY / distance)) : 1;
+      bar.style.transform = `scaleX(${progress})`;
+    };
+    addEventListener('scroll', draw, { passive: true });
+    addEventListener('resize', draw);
+    draw();
+  }
+
+  // Marks the current heading in "On this page".
+  const links = new Map(
+    [...document.querySelectorAll<HTMLAnchorElement>('.toc-side a')].map((link) => [
+      link.hash.slice(1),
+      link,
+    ]),
+  );
+  const targets = [...links.keys()].flatMap((id) => document.getElementById(id) ?? []);
+  if (targets.length) {
+    const mark = () => {
+      const current = targets.findLast((item) => item.getBoundingClientRect().top < 140);
+      for (const [id, link] of links) {
+        if (id === current?.id) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      }
+    };
+    addEventListener('scroll', mark, { passive: true });
+    mark();
+  }
+</script>

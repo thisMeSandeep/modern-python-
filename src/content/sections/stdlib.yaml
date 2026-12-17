@@ -1,0 +1,12 @@
+title: Important Standard Library Modules
+summary: Know what is already included before installing anything.
+level: Intermediate
+order: 18
+part: 3
+chapters:
+  - { slug: stdlib-tour, title: "A Tour of the Standard Library" }
+  - { slug: dates-and-times, title: "Dates and Times" }
+  - { slug: math-random-statistics, title: "Math, Randomness and Statistics" }
+  - { slug: system-and-cli, title: "System, Environment and Command-Line Programs" }
+  - { slug: sqlite, title: "SQLite and Persistent Data" }
+  - { slug: hashing-encoding-ids, title: "Hashing, Encoding and Identifiers" }

@@ -1,0 +1,9 @@
+title: Closures, Decorators and Context Managers
+summary: Wrap and manage behaviour using functions.
+level: Intermediate
+order: 11
+part: 2
+chapters:
+  - { slug: closures, title: "Closures" }
+  - { slug: decorators, title: "Decorators" }
+  - { slug: context-managers, title: "Context Managers" }

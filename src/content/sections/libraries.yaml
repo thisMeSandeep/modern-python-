@@ -1,0 +1,7 @@
+title: Popular Third-Party Libraries
+summary: Know what the major libraries are for and when to choose each one.
+level: Intermediate
+order: 20
+part: 3
+chapters:
+  - { slug: popular-libraries, title: "Popular Third-Party Libraries" }

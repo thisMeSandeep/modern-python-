@@ -1,0 +1,9 @@
+title: Exception Handling
+summary: Handle failures in a controlled way.
+level: Beginner
+order: 6
+part: 1
+chapters:
+  - { slug: try-except, title: "try, except, else and finally" }
+  - { slug: raising-exceptions, title: "Raising and Custom Exceptions" }
+  - { slug: exception-practices, title: "Exception Practices and Modern Features" }

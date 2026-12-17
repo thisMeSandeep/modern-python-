@@ -1,0 +1,9 @@
+title: Control Flow
+summary: Make decisions and repeat work.
+level: Beginner
+order: 3
+part: 1
+chapters:
+  - { slug: conditionals, title: "Conditionals" }
+  - { slug: loops, title: "Loops" }
+  - { slug: pattern-matching, title: "Pattern Matching" }

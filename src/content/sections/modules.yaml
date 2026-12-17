@@ -1,0 +1,9 @@
+title: Modules and Packages
+summary: Split code into files and import it correctly.
+level: Beginner
+order: 8
+part: 1
+chapters:
+  - { slug: modules-and-imports, title: "Modules and Imports" }
+  - { slug: packages, title: "Packages" }
+  - { slug: import-system, title: "How Imports Are Found, and Common Import Problems" }

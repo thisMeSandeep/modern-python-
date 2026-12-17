@@ -1,0 +1,257 @@
+/* Code is dark in both themes. --astro-code-* colours the static code. */
+pre,
+.editor,
+.console {
+  --astro-code-foreground: var(--code-text);
+  --astro-code-background: var(--code-bg);
+  --astro-code-token-constant: var(--code-number);
+  --astro-code-token-string: var(--code-string);
+  --astro-code-token-string-expression: var(--code-string);
+  --astro-code-token-comment: var(--code-comment);
+  --astro-code-token-keyword: var(--code-keyword);
+  --astro-code-token-parameter: var(--code-text);
+  --astro-code-token-function: var(--code-function);
+  --astro-code-token-punctuation: var(--code-text);
+  --astro-code-token-link: var(--code-string);
+}
+pre {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) 1.25rem;
+  overflow-x: auto;
+  color: var(--code-text);
+  background: var(--code-bg);
+  border-radius: var(--radius);
+  font: var(--size-small) / 1.65 var(--font-code);
+  font-variant-ligatures: none;
+  tab-size: 4;
+}
+
+.example,
+.exercise-runner {
+  position: relative;
+  margin: var(--space-4) 0;
+  overflow: hidden;
+  color: var(--code-text);
+  background: var(--code-bg);
+  border: 1px solid var(--code-border);
+  border-radius: var(--radius);
+}
+.example pre,
+.exercise-runner pre {
+  margin: 0;
+  border-radius: 0;
+}
+.example :focus-visible,
+.exercise-runner :focus-visible {
+  outline-color: var(--code-string);
+  outline-offset: -2px;
+}
+.example figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-2) 10.5rem var(--space-2) 1.25rem;
+  color: var(--code-muted);
+  background: var(--code-raised);
+  font-size: var(--size-small);
+  line-height: 1.4;
+}
+.example .badge {
+  color: var(--code-text);
+  background: var(--code-bg);
+}
+
+/* The second block in an example is the expected output. Running replaces it. */
+.example > pre + pre {
+  background: var(--code-sunken) !important;
+  border-top: 1px solid var(--code-border);
+}
+.example > pre + pre::before {
+  content: 'Output';
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--code-muted);
+  font: var(--size-label) / 1.5 var(--font-body);
+}
+.example:has(.console) > pre + pre {
+  display: none;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.example-toolbar {
+  position: absolute;
+  top: 0;
+  right: var(--space-2);
+  gap: 0;
+  height: 2.75rem;
+}
+.exercise-runner .toolbar {
+  padding: var(--space-2) var(--space-3);
+  background: var(--code-raised);
+}
+.code-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.6rem;
+  color: var(--code-text);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  font-size: var(--size-small);
+}
+.code-button:hover:not(:disabled) {
+  background: var(--code-border);
+}
+.code-button:disabled {
+  opacity: 0.6;
+}
+.code-button-main {
+  background: var(--code-border);
+}
+.code-button-stop {
+  color: var(--code-bad);
+}
+
+/* Editor */
+.editor {
+  font-size: var(--size-small);
+}
+.editor .cm-editor.cm-focused {
+  outline: 0;
+}
+.editor .cm-scroller {
+  font-family: var(--font-code);
+  font-variant-ligatures: none;
+  line-height: 1.65;
+}
+.editor .cm-content {
+  padding: var(--space-3) 0;
+  caret-color: var(--code-text);
+}
+.editor .cm-line {
+  padding: 0 1.25rem 0 var(--space-2);
+}
+.editor .cm-editor .cm-cursor {
+  border-left-color: var(--code-text);
+}
+.editor .cm-editor .cm-selectionBackground,
+.editor .cm-editor.cm-focused .cm-selectionBackground {
+  background: #3d4b5c !important;
+}
+.editor .cm-editor .cm-gutters {
+  color: var(--code-comment);
+  background: none;
+  border: 0;
+}
+.editor .cm-editor .cm-tooltip {
+  color: var(--code-text);
+  background: var(--code-raised);
+  border: 1px solid var(--code-border);
+}
+.editor .cm-editor .cm-tooltip li[aria-selected] {
+  color: var(--code-text);
+  background: var(--code-border);
+}
+/* iOS zooms into a field with text smaller than 16px. */
+@media (pointer: coarse) {
+  .editor {
+    font-size: 1rem;
+  }
+}
+
+/* Output */
+.console {
+  background: var(--code-sunken);
+  border-top: 1px solid var(--code-border);
+}
+.console-header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 1.25rem var(--space-1);
+  color: var(--code-muted);
+  font-size: var(--size-label);
+  line-height: 1.5;
+}
+.console pre {
+  max-height: 24rem;
+  padding-top: 0;
+  overflow: auto;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.console-stderr {
+  color: var(--code-bad);
+}
+.console-stdin {
+  color: var(--code-string);
+}
+.console-notice,
+.console-empty {
+  color: var(--code-muted);
+}
+.console-empty {
+  margin: 0;
+  padding: 0 1.25rem var(--space-3);
+  font-size: var(--size-small);
+}
+.console-input {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 1.25rem var(--space-3);
+}
+.console-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  background: var(--code-bg);
+  border: 1px solid var(--code-muted);
+  border-radius: 6px;
+  font-family: var(--font-code);
+  font-size: 1rem;
+}
+.console img {
+  display: block;
+  max-width: 100%;
+  padding: 0 1.25rem var(--space-3);
+}
+
+/* Test results */
+.test-summary {
+  margin: 0;
+  padding: var(--space-3) 1.25rem 0;
+  font-weight: 600;
+}
+.test-results {
+  margin: 0 !important;
+  padding: var(--space-2) 1.25rem var(--space-3) !important;
+  font-size: var(--size-small);
+  list-style: none;
+}
+.test-results strong {
+  color: inherit;
+}
+.test-results .icon {
+  vertical-align: -0.2em;
+}
+.test-results pre {
+  padding: var(--space-1) 0 0 var(--space-4);
+  white-space: pre-wrap;
+}
+.test-passed {
+  color: var(--code-good);
+}
+.test-failed {
+  color: var(--code-bad);
+}

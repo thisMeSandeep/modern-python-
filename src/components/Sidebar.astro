@@ -1,0 +1,61 @@
+---
+import type { SectionLink } from '../lib/curriculum';
+import Icon from './Icon.astro';
+
+interface Props {
+  curriculum: SectionLink[];
+  currentId: string;
+}
+const { curriculum, currentId } = Astro.props;
+---
+
+<div class="backdrop" data-backdrop></div>
+<div class="sidebar-rail">
+  <button
+    type="button"
+    class="icon-button"
+    title="Show the curriculum"
+    aria-label="Show the curriculum"
+    aria-controls="sidebar"
+    data-sidebar-toggle
+  >
+    <Icon name="expand" size={20} />
+  </button>
+</div>
+<nav id="sidebar" class="sidebar" aria-label="Curriculum">
+  <div class="sidebar-header">
+    <p class="label">Curriculum</p>
+    <button
+      type="button"
+      class="icon-button"
+      title="Hide the curriculum"
+      aria-label="Hide the curriculum"
+      aria-controls="sidebar"
+      data-sidebar-toggle
+    >
+      <Icon name="collapse" size={20} />
+    </button>
+  </div>
+  {curriculum.map((section) => (
+    <details open={currentId.startsWith(`${section.id}/`)}>
+      <summary>
+        <Icon name="chevron" size={14} />
+        <span class="sidebar-number">{section.number}</span>
+        <span>{section.title}</span>
+      </summary>
+      <ol>
+        {section.chapters.map((chapter) => (
+          <li>
+            {chapter.href ? (
+              <a href={chapter.href} aria-current={chapter.id === currentId ? 'page' : undefined}>
+                {chapter.title}
+              </a>
+            ) : (
+              <span class="unwritten">{chapter.title}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
+  ))}
+</nav>

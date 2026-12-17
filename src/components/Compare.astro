@@ -1,0 +1,11 @@
+---
+// Wraps a Markdown table, so that wide tables can scroll on a phone.
+interface Props {
+  label: string;
+}
+const { label } = Astro.props;
+---
+
+<div class="compare" role="region" aria-label={label} tabindex="0">
+  <slot />
+</div>

@@ -1,0 +1,16 @@
+---
+// Small python for the logo. The same shape is in public/favicon.svg.
+interface Props {
+  size?: number;
+}
+const { size = 28 } = Astro.props;
+---
+
+<svg class="python-mark" width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
+  <path
+    class="python-mark-body"
+    d="M19.500 6.500H9a3.750 3.750 0 0 0 0 7.500h9.500a3.750 3.750 0 0 1 0 7.500H6"
+  ></path>
+  <path class="python-mark-tongue" d="M22 6.500h2.500m2-1.500-2 1.500 2 1.500"></path>
+  <circle class="python-mark-eye" cx="19.800" cy="5.800" r="0.900"></circle>
+</svg>

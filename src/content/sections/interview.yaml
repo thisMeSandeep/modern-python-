@@ -1,0 +1,12 @@
+title: Interview Preparation
+summary: Revise and apply the whole course.
+level: All levels
+order: 21
+part: 3
+chapters:
+  - { slug: interview-core-python, title: "Core Python Questions" }
+  - { slug: interview-gotchas, title: "Predict-the-Output and Gotchas" }
+  - { slug: interview-patterns-1, title: "Problem Patterns: Arrays, Strings and Hashing" }
+  - { slug: interview-patterns-2, title: "Problem Patterns: Recursion, Trees, Graphs and Dynamic Programming" }
+  - { slug: interview-design, title: "Class, API and System Design Problems" }
+  - { slug: interview-mock, title: "Mock Interview Sets" }

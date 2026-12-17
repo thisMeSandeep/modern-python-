@@ -1,0 +1,69 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={312}
+  label="With cart=[] as the default, both calls point to the same list. With cart=None, each call points to its own new list."
+  caption="A mutable default is one object, shared by every call. With None, each call makes its own list."
+>
+  <defs>
+    <marker
+      id="shared-default-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="10" y="20">
+    def add_item(item, cart=[])
+  </text>
+  <rect class="d-box" x="10" y="38" width="176" height="38" rx="6"></rect>
+  <text class="d-code" x="98" y="62" text-anchor="middle">
+    add_item("pen")
+  </text>
+  <rect class="d-box" x="10" y="90" width="176" height="38" rx="6"></rect>
+  <text class="d-code" x="98" y="114" text-anchor="middle">
+    add_item("book")
+  </text>
+  <path class="d-line" d="M188 57L302 76" marker-end="url(#shared-default-arrow)"></path>
+  <path class="d-line" d="M188 109L302 90" marker-end="url(#shared-default-arrow)"></path>
+  <rect class="d-box d-warn" x="306" y="64" width="164" height="38" rx="6"></rect>
+  <text class="d-code" x="388" y="88" text-anchor="middle">
+    ['pen', 'book']
+  </text>
+  <text class="d-note" x="388" y="122" text-anchor="middle">
+    one shared list
+  </text>
+
+  <path class="d-rule" d="M10 156h460"></path>
+
+  <text class="d-title" x="10" y="188">
+    def add_item(item, cart=None)
+  </text>
+  <rect class="d-box" x="10" y="206" width="176" height="38" rx="6"></rect>
+  <text class="d-code" x="98" y="230" text-anchor="middle">
+    add_item("pen")
+  </text>
+  <rect class="d-box" x="10" y="258" width="176" height="38" rx="6"></rect>
+  <text class="d-code" x="98" y="282" text-anchor="middle">
+    add_item("book")
+  </text>
+  <path class="d-line" d="M188 225h114" marker-end="url(#shared-default-arrow)"></path>
+  <path class="d-line" d="M188 277h114" marker-end="url(#shared-default-arrow)"></path>
+  <rect class="d-box d-good" x="306" y="206" width="164" height="38" rx="6"></rect>
+  <text class="d-code" x="388" y="230" text-anchor="middle">
+    ['pen']
+  </text>
+  <rect class="d-box d-good" x="306" y="258" width="164" height="38" rx="6"></rect>
+  <text class="d-code" x="388" y="282" text-anchor="middle">
+    ['book']
+  </text>
+</Diagram>

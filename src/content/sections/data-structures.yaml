@@ -1,0 +1,14 @@
+title: Built-in Data Structures
+summary: Use lists, tuples, dicts and sets confidently and know how objects are shared.
+level: Beginner
+order: 4
+part: 1
+chapters:
+  - { slug: lists, title: "Lists" }
+  - { slug: tuples-and-unpacking, title: "Tuples and Unpacking" }
+  - { slug: dictionaries, title: "Dictionaries" }
+  - { slug: sets, title: "Sets and Frozensets" }
+  - { slug: comprehensions, title: "Comprehensions" }
+  - { slug: mutability-and-copying, title: "Mutability, Identity and Copying" }
+  - { slug: sorting-and-searching, title: "Sorting and Searching" }
+  - { slug: collections-and-choosing, title: "The collections Module and Choosing a Structure" }

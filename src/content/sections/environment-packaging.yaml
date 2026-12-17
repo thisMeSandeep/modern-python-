@@ -1,0 +1,11 @@
+title: Environment, Dependencies and Packaging
+summary: Install, isolate and publish Python code reliably.
+level: Intermediate
+order: 19
+part: 3
+chapters:
+  - { slug: virtual-environments, title: "Python Versions and Virtual Environments" }
+  - { slug: pip, title: "pip and Dependency Basics" }
+  - { slug: uv, title: "uv" }
+  - { slug: pyproject-toml, title: "pyproject.toml" }
+  - { slug: building-and-publishing, title: "Building and Publishing Packages" }

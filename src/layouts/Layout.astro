@@ -1,0 +1,52 @@
+---
+import { Font } from 'astro:assets';
+import Header from '../components/Header.astro';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/prose.css';
+import '../styles/code.css';
+
+interface Props {
+  title: string;
+  description: string;
+  hasSidebar?: boolean;
+}
+const { title, description, hasSidebar = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+    <Font cssVariable="--font-inter" />
+    <Font cssVariable="--font-jetbrains" />
+    <Font cssVariable="--font-gelasio" />
+    <script is:inline>
+      // Runs before the first paint, so the page does not flash or move.
+      for (const key of ['theme', 'sidebar']) {
+        try {
+          const value = JSON.parse(localStorage.getItem('modern-python:v1:' + key));
+          if (value && value !== 'system') document.documentElement.dataset[key] = value;
+        } catch {}
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#content">
+      Skip to content
+    </a>
+    <Header hasSidebar={hasSidebar} />
+    <slot />
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <span class="brand">Modern Python</span>
+        <span>Read, run and practise. All Python code runs in your own browser.</span>
+      </div>
+    </footer>
+  </body>
+</html>

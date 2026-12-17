@@ -1,0 +1,8 @@
+title: Memory Management and the Object Model
+summary: Understand what happens to objects in memory.
+level: Intermediate
+order: 14
+part: 2
+chapters:
+  - { slug: object-model, title: "Objects, Reference Counting and Interning" }
+  - { slug: garbage-collection, title: "Garbage Collection and Weak References" }

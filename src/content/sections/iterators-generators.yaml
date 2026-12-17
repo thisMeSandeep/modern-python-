@@ -1,0 +1,9 @@
+title: Iterators and Generators
+summary: Process data lazily and understand how `for` works.
+level: Intermediate
+order: 10
+part: 2
+chapters:
+  - { slug: iterators, title: "Iterables and Iterators" }
+  - { slug: generators, title: "Generators" }
+  - { slug: itertools, title: "itertools" }

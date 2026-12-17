@@ -1,0 +1,10 @@
+title: Getting Started
+summary: Run a Python program, understand what happens, and read the first errors.
+level: Beginner
+order: 1
+part: 1
+chapters:
+  - { slug: how-python-works, title: "How Python Works" }
+  - { slug: installing-python, title: "Installing Python and Running Programs" }
+  - { slug: syntax-basics, title: "Syntax Basics" }
+  - { slug: reading-errors, title: "Reading Error Messages" }

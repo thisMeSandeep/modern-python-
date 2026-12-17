@@ -1,0 +1,12 @@
+title: Concurrency and Asynchronous Programming
+summary: Choose the right concurrency model and use it safely.
+level: Advanced
+order: 15
+part: 3
+chapters:
+  - { slug: concurrency-overview, title: "Concurrency Overview" }
+  - { slug: threading, title: "Threading" }
+  - { slug: multiprocessing, title: "Multiprocessing" }
+  - { slug: concurrent-futures, title: "concurrent.futures" }
+  - { slug: asyncio-fundamentals, title: "asyncio Fundamentals" }
+  - { slug: asyncio-in-practice, title: "asyncio in Practice" }

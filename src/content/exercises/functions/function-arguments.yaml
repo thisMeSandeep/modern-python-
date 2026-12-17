@@ -1,0 +1,305 @@
+items:
+  - id: match-the-arguments
+    title: Match the arguments
+    type: predict-the-output
+    difficulty: easy
+    prompt: Read the calls carefully. Notice which arguments are passed by name.
+    code: |
+      def describe(name, role="student", city="Pune"):
+          print(name, role, city)
+
+      describe("Meera")
+      describe("Meera", city="Goa")
+      describe("Meera", "teacher")
+    output: |
+      Meera student Pune
+      Meera student Goa
+      Meera teacher Pune
+    explanation: |
+      `name` always gets the first positional argument. In the second call, `city` is passed by name, so `role` keeps its default value. In the third call, `"teacher"` is the second positional argument, so it goes to `role`.
+
+  - id: delivery-charge
+    title: Delivery charge
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `delivery_charge(distance, rate=8, minimum=40)`.
+
+      The charge is `distance * rate`, but it is never lower than `minimum`. Return the charge.
+
+      ```text
+      delivery_charge(10)             returns 80
+      delivery_charge(2)              returns 40
+      delivery_charge(2, minimum=0)   returns 16
+      ```
+    starter: |
+      def delivery_charge(distance):
+          pass
+    solution: |
+      def delivery_charge(distance, rate=8, minimum=40):
+          return max(distance * rate, minimum)
+    hints:
+      - Add the two optional parameters to the signature first.
+      - The built-in `max` returns the larger of two values.
+    explanation: |
+      Both options have defaults, so most callers pass only the distance. `max` handles the lower limit without an `if` statement.
+    tests:
+      - { name: uses the default rate, call: delivery_charge(10), expected: '80' }
+      - { name: applies the minimum charge, call: delivery_charge(2), expected: '40' }
+      - { name: accepts a different minimum, call: 'delivery_charge(2, minimum=0)', expected: '16' }
+      - { name: accepts a different rate, call: 'delivery_charge(10, 12)', expected: '120' }
+
+  - id: shared-history
+    title: The history that remembers too much
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `record` should start a new history when the caller does not pass one. Instead, old scores appear in the new history. Fix the function.
+
+      If the caller passes a list, even an empty one, the function must add the score to that same list.
+    starter: |
+      def record(score, history=[]):
+          history.append(score)
+          return history
+
+
+      print(record(10))
+      print(record(20))  # should print [20]
+    solution: |
+      def record(score, history=None):
+          if history is None:
+              history = []
+          history.append(score)
+          return history
+
+
+      print(record(10))
+      print(record(20))
+    hints:
+      - When is the default list created? How many times is it created?
+      - Use `None` as the default value, and create the list inside the function.
+    explanation: |
+      The default list was created once, when Python ran the `def` statement, and all calls shared it. Now each call creates its own list. The check must be `is None`. With `if not history`, an empty list from the caller would be replaced, and the last test would fail.
+    tests:
+      - name: starts a new history for each call
+        code: |
+          record(1)
+          assert record(2) == [2], f"The second call returned {record(2)}"
+      - { name: continues a given history, call: 'record(3, [1, 2])', expected: '[1, 2, 3]' }
+      - name: updates an empty list given by the caller
+        code: |
+          mine = []
+          record(5, mine)
+          assert mine == [5], f"The caller's list is {mine}"
+
+  - id: collect-and-count
+    title: Collect the extras
+    type: predict-the-output
+    difficulty: medium
+    prompt: Think about which values each parameter collects, and the type of each collection.
+    code: |
+      def collect(first, *rest, **options):
+          print(first)
+          print(rest)
+          print(options)
+
+      collect("a", "b", "c", sep="-")
+      collect(*"xy")
+    output: |
+      a
+      ('b', 'c')
+      {'sep': '-'}
+      x
+      ('y',)
+      {}
+    explanation: |
+      `first` takes one value, `*rest` collects the other positional arguments into a tuple, and `**options` collects keyword arguments into a dictionary. A string is iterable, so `*"xy"` spreads into `"x"` and `"y"`. A tuple with one item is printed with a comma.
+
+  - id: join-words
+    title: Flexible join
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `join_words`. It accepts any number of words and returns them joined into one string.
+
+      - `sep` is the text between words. The default is one space.
+      - `upper` returns the result in capital letters when it is `True`. The default is `False`.
+
+      Both options must be keyword-only.
+
+      ```text
+      join_words("good", "morning")                  returns 'good morning'
+      join_words("a", "b", "c", sep="-", upper=True) returns 'A-B-C'
+      join_words()                                   returns ''
+      ```
+    starter: |
+      def join_words():
+          pass
+    solution: |
+      def join_words(*words, sep=" ", upper=False):
+          result = sep.join(words)
+          return result.upper() if upper else result
+    hints:
+      - Use `*words` to collect the words.
+      - Parameters after `*words` are keyword-only without any extra symbol.
+    explanation: |
+      `*words` takes all positional arguments, so `sep` and `upper` can be passed only by name. This is the same design as the built-in `print`.
+    tests:
+      - { name: joins with a space, call: 'join_words("good", "morning")', expected: '"good morning"' }
+      - { name: uses both options, call: 'join_words("a", "b", "c", sep="-", upper=True)', expected: '"A-B-C"' }
+      - { name: accepts no words, call: join_words(), expected: '""' }
+      - { name: treats every positional argument as a word, call: 'join_words("a", "b", "-")', expected: '"a b -"' }
+
+  - id: merge-settings
+    title: Application settings
+    type: real-world
+    difficulty: medium
+    prompt: |
+      An application has default settings. A user can save their own settings, and can also change a setting for one run.
+
+      Write `build_settings(saved=None, **changes)` that returns one dictionary:
+
+      1. Start with `DEFAULTS`.
+      2. Apply `saved`, if it is given.
+      3. Apply `changes`. These have the highest priority.
+
+      Do not modify `DEFAULTS` or `saved`.
+    starter: |
+      DEFAULTS = {"theme": "light", "font_size": 14, "autosave": True}
+
+
+      def build_settings(saved=None, **changes):
+          pass
+    solution: |
+      DEFAULTS = {"theme": "light", "font_size": 14, "autosave": True}
+
+
+      def build_settings(saved=None, **changes):
+          return {**DEFAULTS, **(saved or {}), **changes}
+    hints:
+      - '`**` also works inside a dictionary literal, as in `{**first, **second}`.'
+      - When the same key appears more than once, the last value is used.
+      - '`saved` can be `None`, and `None` cannot be spread. Use `saved or {}`.'
+    explanation: |
+      The dictionary literal creates a new dictionary, so the originals do not change. Later values replace earlier ones, which gives the required priority. Here `saved or {}` is safe, because an empty dictionary and `None` should give the same result.
+    tests:
+      - name: returns the defaults
+        call: build_settings()
+        expected: '{"theme": "light", "font_size": 14, "autosave": True}'
+      - name: applies saved settings
+        call: 'build_settings({"theme": "dark"})'
+        expected: '{"theme": "dark", "font_size": 14, "autosave": True}'
+      - name: gives changes the highest priority
+        call: 'build_settings({"theme": "dark", "font_size": 16}, font_size=20)'
+        expected: '{"theme": "dark", "font_size": 20, "autosave": True}'
+      - name: does not modify the originals
+        code: |
+          saved = {"theme": "dark"}
+          build_settings(saved, theme="blue")
+          assert saved == {"theme": "dark"}, "saved was modified"
+          assert DEFAULTS["theme"] == "light", "DEFAULTS was modified"
+
+  - id: clearer-signature
+    title: Make the call readable
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Calls to this function look like `resize(800, 600, True, False)`, and nobody remembers what the last two values mean.
+
+      Change the signature so that `keep_ratio` and `overwrite` must be passed by name. Give them safe defaults: keep the ratio, and do not overwrite. The returned text must stay the same.
+    starter: |
+      def resize(width, height, keep_ratio, overwrite):
+          return f"{width}x{height} ratio={keep_ratio} overwrite={overwrite}"
+    solution: |
+      def resize(width, height, *, keep_ratio=True, overwrite=False):
+          return f"{width}x{height} ratio={keep_ratio} overwrite={overwrite}"
+    hints:
+      - A single `*` in the signature makes the parameters after it keyword-only.
+    explanation: |
+      A call now reads `resize(800, 600, overwrite=True)`. Width and height stay positional, because their order is well known. The default for `overwrite` is `False`, so a file is replaced only when the caller asks for it.
+    tests:
+      - name: has safe defaults
+        call: resize(800, 600)
+        expected: '"800x600 ratio=True overwrite=False"'
+      - name: accepts options by name
+        call: 'resize(800, 600, overwrite=True, keep_ratio=False)'
+        expected: '"800x600 ratio=False overwrite=True"'
+      - name: rejects options by position
+        call: 'resize(800, 600, True, False)'
+        raises: TypeError
+
+  - id: explain-default-evaluation
+    title: When are defaults evaluated?
+    type: concept
+    difficulty: medium
+    prompt: |
+      An interviewer asks: "Why is `def f(items=[])` considered a bug, while `def f(count=0)` is fine? Both defaults are created only once."
+
+      Write or say your answer before you open the model answer.
+    explanation: |
+      Both defaults are evaluated once, when the `def` statement runs, and both are shared by all calls. The difference is **mutability**.
+
+      A list can be changed in place. If the function calls `items.append(...)`, the shared default itself changes, and the next call sees that change.
+
+      An integer cannot be changed. `count += 1` creates a new integer and binds the local name `count` to it. The stored default is still `0`.
+
+      So a mutable default is a problem when the function changes it, or returns it to a caller who might change it. The usual solution is a default of `None`, with the list created inside the function.
+
+  - id: call-with-retry
+    title: Pass everything through
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `call_until(function, *args, attempts=3, **kwargs)`.
+
+      It calls `function` with the given arguments. If the result is not `None`, return it immediately. If the result is `None`, try again, up to `attempts` calls in total. Return `None` if every call gives `None`.
+
+      `attempts` belongs to `call_until`. It must not be passed to `function`.
+    starter: |
+      def call_until(function):
+          pass
+    solution: |
+      def call_until(function, *args, attempts=3, **kwargs):
+          for _ in range(attempts):
+              result = function(*args, **kwargs)
+              if result is not None:
+                  return result
+          return None
+    hints:
+      - Collect the arguments with `*args` and `**kwargs`, and spread them again in the inner call.
+      - Check `is not None`. A result such as `0` is a valid result.
+    explanation: |
+      `*args` and `**kwargs` collect whatever the caller passes, and the same stars spread it into the inner call. `attempts` is a named keyword-only parameter, so Python does not put it in `kwargs`. The check uses `is not None`, because `0`, `""` and `[]` are falsy but valid results.
+    tests:
+      - name: passes all arguments
+        code: |
+          def area(width, height, scale=1):
+              return width * height * scale
+
+          result = call_until(area, 2, height=3, scale=10)
+          assert result == 60, f"The result is {result}"
+      - name: tries again after None
+        code: |
+          calls = []
+
+          def third_time():
+              calls.append(1)
+              return "done" if len(calls) == 3 else None
+
+          assert call_until(third_time) == "done", "It should succeed on the third call"
+      - name: stops after the given number of attempts
+        code: |
+          calls = []
+          result = call_until(calls.append, "x", attempts=5)
+          assert result is None, f"The result is {result}"
+          assert len(calls) == 5, f"The function was called {len(calls)} times"
+      - name: accepts 0 as a result
+        code: |
+          calls = []
+
+          def zero():
+              calls.append(1)
+              return 0
+
+          assert call_until(zero) == 0, "0 is a valid result"
+          assert len(calls) == 1, f"The function was called {len(calls)} times"

@@ -1,0 +1,8 @@
+title: Functional Programming
+summary: Use functional ideas where they make Python code simpler.
+level: Intermediate
+order: 12
+part: 2
+chapters:
+  - { slug: functional-concepts, title: "Functional Concepts in Python" }
+  - { slug: functools-and-operator, title: "functools and operator" }

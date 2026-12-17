@@ -1,0 +1,14 @@
+title: Object-Oriented Programming
+summary: Model real problems with classes and understand Python's object protocols.
+level: Intermediate
+order: 9
+part: 2
+chapters:
+  - { slug: classes-and-objects, title: "Classes and Objects" }
+  - { slug: attributes-and-methods, title: "Attributes and Methods" }
+  - { slug: inheritance, title: "Inheritance and super()" }
+  - { slug: special-methods, title: "Special (Dunder) Methods" }
+  - { slug: properties, title: "Properties and Attribute Access" }
+  - { slug: dataclasses, title: "Dataclasses" }
+  - { slug: enums, title: "Enums" }
+  - { slug: abstract-classes-and-protocols, title: "Abstract Classes and Protocols" }

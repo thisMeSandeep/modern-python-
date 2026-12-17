@@ -1,0 +1,26 @@
+---
+// Write one ```python block inside, then an optional ```text block with the expected output.
+// `pnpm validate:content` checks that the output is correct.
+import ExampleRunner from '../islands/ExampleRunner';
+
+interface Props {
+  title: string;
+  runtime?: 'browser' | 'local';
+  /** Input lines, separated by \n. */
+  stdin?: string;
+  /** Name of the exception that ends the program on purpose. */
+  raises?: string;
+}
+const { title, runtime = 'browser', stdin } = Astro.props;
+---
+
+<figure class="example">
+  <figcaption>
+    {title}
+    {runtime === 'local' && <span class="badge">Run this on your computer</span>}
+  </figcaption>
+  <slot />
+  {runtime === 'browser' && (
+    <ExampleRunner client:visible label={title} stdin={stdin?.split('\n') ?? []} />
+  )}
+</figure>

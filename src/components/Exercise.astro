@@ -1,0 +1,59 @@
+---
+import type { Exercise } from '../content.config';
+import ExerciseRunner from '../islands/ExerciseRunner';
+import PredictOutput from '../islands/PredictOutput';
+import { renderMarkdown, renderPython } from '../lib/render';
+
+interface Props {
+  exercise: Exercise;
+  number: number;
+}
+const { exercise, number } = Astro.props;
+const labels: Record<Exercise['type'], string> = {
+  implement: 'Write code',
+  'fix-the-bug': 'Fix the bug',
+  'real-world': 'Real-world problem',
+  refactor: 'Improve the code',
+  interview: 'Interview question',
+  'predict-the-output': 'Predict the output',
+  concept: 'Explain',
+};
+const prompt = await renderMarkdown(exercise.prompt);
+const hints = await Promise.all(exercise.hints.map(renderMarkdown));
+const explanation = await renderMarkdown(exercise.explanation);
+const code = 'code' in exercise && (await renderPython(exercise.code));
+const solution = 'solution' in exercise && (await renderPython(exercise.solution));
+---
+
+<section class="exercise" id={`exercise-${exercise.id}`}>
+  <h3>
+    {number}. {exercise.title}
+  </h3>
+  <p class="exercise-meta">
+    <span class="badge">{labels[exercise.type]}</span>
+    <span class="badge">{exercise.difficulty}</span>
+  </p>
+  <Fragment set:html={prompt} />
+  {code && <Fragment set:html={code} />}
+  {'tests' in exercise && (
+    <ExerciseRunner
+      client:visible
+      title={exercise.title}
+      starter={exercise.starter.trimEnd()}
+      tests={exercise.tests}
+    />
+  )}
+  {'output' in exercise && <PredictOutput client:visible output={exercise.output} />}
+  {hints.map((hint, index) => (
+    <details>
+      <summary>Hint {hints.length > 1 ? index + 1 : ''}</summary>
+      <Fragment set:html={hint} />
+    </details>
+  ))}
+  <details>
+    <summary>{exercise.type === 'concept' ? 'Show answer' : 'Show solution'}</summary>
+    {solution && <Fragment set:html={solution} />}
+    {'output' in exercise && <pre class="plain-output">{exercise.output.trimEnd()}</pre>}
+    <Fragment set:html={explanation} />
+  </details>
+</section>

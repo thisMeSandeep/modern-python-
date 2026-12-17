@@ -1,0 +1,9 @@
+title: File Handling
+summary: Read and write files and structured data safely.
+level: Beginner
+order: 7
+part: 1
+chapters:
+  - { slug: reading-writing-files, title: "Reading and Writing Files" }
+  - { slug: paths-and-filesystem, title: "Paths and the File System" }
+  - { slug: json-csv-toml, title: "JSON, CSV and TOML" }

@@ -1,0 +1,10 @@
+title: Design Patterns and Pythonic Practices
+summary: Write code that others can read and change.
+level: Advanced
+order: 17
+part: 3
+chapters:
+  - { slug: pythonic-idioms, title: "Pythonic Idioms" }
+  - { slug: clean-code, title: "Clean Code and Design Principles" }
+  - { slug: creational-structural-patterns, title: "Creational and Structural Patterns" }
+  - { slug: behavioural-patterns, title: "Behavioural Patterns" }

@@ -1,0 +1,85 @@
+---
+import Icon from '../components/Icon.astro';
+import PythonArt from '../components/PythonArt.astro';
+import Layout from '../layouts/Layout.astro';
+import { getCurriculum, parts } from '../lib/curriculum';
+
+const curriculum = await getCurriculum();
+const chapters = curriculum.flatMap((section) => section.chapters);
+// Until chapter 1.1 is written, the button names the chapter that it opens.
+const first = chapters.find((chapter) => chapter.href);
+const unwritten = chapters.some((chapter) => !chapter.href);
+---
+
+<Layout
+  title="Modern Python: learn Python from the basics to professional code"
+  description="A structured Python course with short explanations, examples that run in your browser, and practice questions in every chapter."
+>
+  <main id="content" class="page">
+    <section class="hero">
+      <div>
+        <h1>Modern Python</h1>
+        <p class="lead">
+          Learn Python from your first program to professional code. Read a short explanation, run
+          the example on the page, then practise.
+        </p>
+        <div class="hero-actions">
+          {first && (
+            <a class="button button-solid" href={first.href}>
+              <span>
+                {first === chapters[0] ? 'Start learning' : `Read chapter ${first.number}`}
+              </span>
+              <Icon name="arrow-right" />
+            </a>
+          )}
+          <button type="button" class="button" data-open-search>
+            <Icon name="search" />
+            <span>Search the course</span>
+          </button>
+        </div>
+      </div>
+      <PythonArt />
+    </section>
+
+    <nav class="part-nav" aria-label="Parts of the course">
+      {parts.map((part, index) => (
+        <a href={`#${part.id}`}>
+          <span class="label">Part {index + 1}</span>
+          <span>{part.title}</span>
+        </a>
+      ))}
+    </nav>
+
+    {unwritten && <p class="course-note">Chapters in grey are still being written.</p>}
+
+    {parts.map((part, index) => (
+      <section class="part" id={part.id}>
+        <h2>{part.title}</h2>
+        <p>{part.description}</p>
+        {curriculum
+          .filter((section) => section.part === index + 1)
+          .map((section) => (
+            <section class="course-section" id={section.id}>
+              <div class="course-heading">
+                <span class="course-number">{section.number}</span>
+                <h3>{section.title}</h3>
+                <p>{section.summary}</p>
+              </div>
+              <ol>
+                {section.chapters.map((chapter) => (
+                  <li>
+                    <span class="course-number">{chapter.number}</span>
+                    {chapter.href ? (
+                      <a href={chapter.href}>{chapter.title}</a>
+                    ) : (
+                      <span class="unwritten">{chapter.title}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+      </section>
+    ))}
+  </main>
+</Layout>

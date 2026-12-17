@@ -1,0 +1,10 @@
+title: Performance and Optimisation
+summary: Measure first, then make the right changes.
+level: Advanced
+order: 16
+part: 3
+chapters:
+  - { slug: measuring-performance, title: "Measuring Performance" }
+  - { slug: faster-python, title: "Writing Faster Python" }
+  - { slug: memory-usage, title: "Memory Usage" }
+  - { slug: beyond-pure-python, title: "Going Beyond Pure Python" }

@@ -1,0 +1,64 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={206}
+  label="In the call show(1, 2, colour='red', size=10), the values 1 and 2 go into the tuple args. The named values colour and size go into the dictionary kwargs."
+  caption="Values without a name go into the args tuple. Values with a name go into the kwargs dictionary."
+>
+  <defs>
+    <marker
+      id="collect-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="10" y="20">
+    The call: show(1, 2, colour="red", size=10)
+  </text>
+  <rect class="d-box" x="30" y="38" width="44" height="36" rx="6"></rect>
+  <text class="d-code" x="52" y="61" text-anchor="middle">
+    1
+  </text>
+  <rect class="d-box" x="88" y="38" width="44" height="36" rx="6"></rect>
+  <text class="d-code" x="110" y="61" text-anchor="middle">
+    2
+  </text>
+  <rect class="d-box" x="190" y="38" width="138" height="36" rx="6"></rect>
+  <text class="d-code" x="259" y="61" text-anchor="middle">
+    colour="red"
+  </text>
+  <rect class="d-box" x="342" y="38" width="98" height="36" rx="6"></rect>
+  <text class="d-code" x="391" y="61" text-anchor="middle">
+    size=10
+  </text>
+
+  <path class="d-line" d="M52 76L70 118" marker-end="url(#collect-arrow)"></path>
+  <path class="d-line" d="M110 76L92 118" marker-end="url(#collect-arrow)"></path>
+  <path class="d-line" d="M259 76L286 118" marker-end="url(#collect-arrow)"></path>
+  <path class="d-line" d="M391 76L362 118" marker-end="url(#collect-arrow)"></path>
+
+  <rect class="d-box d-good" x="30" y="122" width="102" height="40" rx="6"></rect>
+  <text class="d-code" x="81" y="147" text-anchor="middle">
+    (1, 2)
+  </text>
+  <text class="d-note" x="81" y="186" text-anchor="middle">
+    args, a tuple
+  </text>
+  <rect class="d-box d-good" x="166" y="122" width="304" height="40" rx="6"></rect>
+  <text class="d-code" x="318" y="147" text-anchor="middle">
+    &#123;'colour': 'red', 'size': 10&#125;
+  </text>
+  <text class="d-note" x="318" y="186" text-anchor="middle">
+    kwargs, a dictionary
+  </text>
+</Diagram>
