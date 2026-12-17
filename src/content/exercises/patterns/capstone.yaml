@@ -1,0 +1,467 @@
+items:
+  - id: small-shop
+    title: Refactor the order desk
+    type: refactor
+    difficulty: hard
+    prompt: |
+      A **god class** is a class that has taken on too many unrelated responsibilities. The 150-line `Shop` below validates orders, calculates charges, prints receipts, manages order states and sends messages. A change to standard delivery currently needs three edits.
+
+      Refactor the class in steps. Keep the constructor `Shop(send)` and all its public methods. Keep the messages, receipts, errors, order numbers and revenue unchanged. The inputs use whole rupees and positive integer quantities.
+
+      1. Extract `delivery_fee(method, subtotal)`. Use it for all three calculations. Pickup is free, standard costs 40 below Rs 500 and is free from Rs 500, and express costs 80. Reject unknown methods.
+      2. Move the calculations and receipt for one order into an `Order` class with `total()` and `receipt()`. Keep the orders in `shop.orders` by number.
+      3. Separate validation from storage. A rejected order must use no number and send no message.
+      4. Keep the transitions and their notifications together. Only new orders can be paid or cancelled. Only paid orders can be dispatched.
+
+      Run the starter first. The behaviour checks should already pass. The checks for the new structure will pass as you extract the parts.
+    starter: |
+      class Shop:
+          """Keep orders and notify the customer after each change."""
+
+          def __init__(self, send):
+              self.send = send
+              self.orders = {}
+              self.next_number = 1
+
+          def place(self, name, items, method):
+              name = name.strip()
+              if not name:
+                  raise ValueError("Name required")
+
+              lines = []
+              subtotal = 0
+              for code, price, quantity in items:
+                  code = code.strip().upper()
+                  if not code:
+                      raise ValueError("Code required")
+                  if price < 0:
+                      raise ValueError("Negative price")
+                  if quantity < 1:
+                      raise ValueError("Bad quantity")
+                  amount = price * quantity
+                  subtotal += amount
+                  lines.append((code, price, quantity))
+
+              if not lines:
+                  raise ValueError("Empty order")
+
+              if method == "pickup":
+                  fee = 0
+              elif method == "standard":
+                  if subtotal >= 500:
+                      fee = 0
+                  else:
+                      fee = 40
+              elif method == "express":
+                  fee = 80
+              else:
+                  raise ValueError("Unknown method")
+
+              number = self.next_number
+              self.next_number = self.next_number + 1
+              self.orders[number] = {
+                  "name": name,
+                  "lines": lines,
+                  "method": method,
+                  "status": "new",
+              }
+
+              total = subtotal + fee
+              message = f"Order {number} for {name}: Rs {total}"
+              self.send(message)
+              return number
+
+          def total(self, number):
+              order = self.orders[number]
+              subtotal = 0
+              for code, price, quantity in order["lines"]:
+                  subtotal = subtotal + price * quantity
+
+              method = order["method"]
+              if method == "pickup":
+                  fee = 0
+              elif method == "standard":
+                  if subtotal >= 500:
+                      fee = 0
+                  else:
+                      fee = 40
+              elif method == "express":
+                  fee = 80
+              else:
+                  raise ValueError("Unknown method")
+
+              return subtotal + fee
+
+          def receipt(self, number):
+              order = self.orders[number]
+              name = order["name"]
+              rows = []
+              rows.append(f"Order {number} for {name}")
+
+              subtotal = 0
+              for code, price, quantity in order["lines"]:
+                  amount = price * quantity
+                  subtotal = subtotal + amount
+                  rows.append(f"{code} x {quantity}: Rs {amount}")
+
+              method = order["method"]
+              if method == "pickup":
+                  fee = 0
+              elif method == "standard":
+                  if subtotal >= 500:
+                      fee = 0
+                  else:
+                      fee = 40
+              elif method == "express":
+                  fee = 80
+              else:
+                  raise ValueError("Unknown method")
+
+              rows.append(f"Delivery: Rs {fee}")
+              rows.append(f"Total: Rs {subtotal + fee}")
+              return "\n".join(rows)
+
+          def pay(self, number):
+              order = self.orders[number]
+              status = order["status"]
+              if status != "new":
+                  raise ValueError("Cannot pay")
+
+              order["status"] = "paid"
+              message = f"Order {number} paid"
+              self.send(message)
+
+          def cancel(self, number):
+              order = self.orders[number]
+              status = order["status"]
+              if status != "new":
+                  raise ValueError("Cannot cancel")
+
+              order["status"] = "cancelled"
+              message = f"Order {number} cancelled"
+              self.send(message)
+
+          def dispatch(self, number):
+              order = self.orders[number]
+              status = order["status"]
+              if status != "paid":
+                  raise ValueError("Cannot dispatch")
+
+              order["status"] = "sent"
+              message = f"Order {number} sent"
+              self.send(message)
+
+          def status(self, number):
+              order = self.orders[number]
+              return order["status"]
+
+          def revenue(self):
+              """Return paid and dispatched sales in whole rupees."""
+              amount = 0
+              for number in self.orders:
+                  order = self.orders[number]
+                  if order["status"] == "paid":
+                      amount += self.total(number)
+                  elif order["status"] == "sent":
+                      amount += self.total(number)
+              return amount
+    solution: |
+      from dataclasses import dataclass
+
+
+      def delivery_fee(method, subtotal):
+          if method == "pickup":
+              return 0
+          if method == "standard":
+              return 0 if subtotal >= 500 else 40
+          if method == "express":
+              return 80
+          raise ValueError("Unknown method")
+
+
+      def checked_lines(items):
+          lines = []
+          for code, price, quantity in items:
+              code = code.strip().upper()
+              if not code:
+                  raise ValueError("Code required")
+              if price < 0:
+                  raise ValueError("Negative price")
+              if quantity < 1:
+                  raise ValueError("Bad quantity")
+              lines.append((code, price, quantity))
+          if not lines:
+              raise ValueError("Empty order")
+          return lines
+
+
+      @dataclass
+      class Order:
+          number: int
+          name: str
+          lines: list[tuple[str, int, int]]
+          method: str
+          status: str = "new"
+
+          def charges(self):
+              subtotal = sum(price * qty for code, price, qty in self.lines)
+              return subtotal, delivery_fee(self.method, subtotal)
+
+          def total(self):
+              return sum(self.charges())
+
+          def receipt(self):
+              rows = [f"Order {self.number} for {self.name}"]
+              for code, price, qty in self.lines:
+                  rows.append(f"{code} x {qty}: Rs {price * qty}")
+              subtotal, fee = self.charges()
+              rows.append(f"Delivery: Rs {fee}")
+              rows.append(f"Total: Rs {subtotal + fee}")
+              return "\n".join(rows)
+
+
+      class Shop:
+          def __init__(self, send):
+              self.send = send
+              self.orders = {}
+              self.next_number = 1
+
+          def place(self, name, items, method):
+              name = name.strip()
+              if not name:
+                  raise ValueError("Name required")
+              number = self.next_number
+              order = Order(number, name, checked_lines(items), method)
+              total = order.total()
+              self.orders[number] = order
+              self.next_number += 1
+              self.send(f"Order {number} for {name}: Rs {total}")
+              return number
+
+          def total(self, number):
+              return self.orders[number].total()
+
+          def receipt(self, number):
+              return self.orders[number].receipt()
+
+          def status(self, number):
+              return self.orders[number].status
+
+          def _change(self, number, required, target, action):
+              order = self.orders[number]
+              if order.status != required:
+                  raise ValueError(f"Cannot {action}")
+              order.status = target
+              self.send(f"Order {number} {target}")
+
+          def pay(self, number):
+              self._change(number, "new", "paid", "pay")
+
+          def cancel(self, number):
+              self._change(number, "new", "cancelled", "cancel")
+
+          def dispatch(self, number):
+              self._change(number, "paid", "sent", "dispatch")
+
+          def revenue(self):
+              return sum(order.total() for order in self.orders.values()
+                         if order.status in ("paid", "sent"))
+    hints:
+      - "Start with the fee function and run the checks before moving anything else."
+      - "Have the order calculate both the subtotal and the fee in one place."
+      - "Keep the existing method names on `Shop` and let them delegate to the smaller parts."
+    explanation: |
+      The order desk now manages numbers, storage and notifications. The order owns its lines and receipt. The charge is one function shared by both paths. A new delivery price can be checked without placing an order.
+
+      The refactor preserves the original sequence of saving a change before sending the message. If the sender fails, the change has already happened. Deciding how to retry a notification is a separate requirement.
+    tests:
+      - name: the original receipt and message
+        code: |
+          messages = []
+          s = Shop(messages.append)
+          n = s.place(" Mira ", iter([(" pen ", 20, 2), ("pad", 10, 1)]), "standard")
+          assert n == 1 and s.total(n) == 90
+          assert messages == ["Order 1 for Mira: Rs 90"], messages
+          assert s.receipt(n) == "Order 1 for Mira\nPEN x 2: Rs 40\nPAD x 1: Rs 10\nDelivery: Rs 40\nTotal: Rs 90", s.receipt(n)
+      - name: failed orders leave no trace
+        code: |
+          messages = []
+          s = Shop(messages.append)
+          for name, rows, method in [
+              (" ", [("A", 1, 1)], "pickup"), ("A", [], "pickup"),
+              ("A", [(" ", 1, 1)], "pickup"), ("A", [("A", -1, 1)], "pickup"),
+              ("A", [("A", 1, 0)], "pickup"), ("A", [("A", 1, 1)], "other")
+          ]:
+              try:
+                  s.place(name, rows, method)
+              except ValueError:
+                  continue
+              assert False, "Reject invalid orders"
+          assert messages == [] and not s.orders
+          assert s.place("A", [("A", 10, 1)], "pickup") == 1
+      - name: transitions and revenue
+        code: |
+          messages = []
+          s = Shop(messages.append)
+          a = s.place("A", [("X", 250, 2)], "standard")
+          b = s.place("B", [("Y", 50, 1)], "express")
+          assert s.total(b) == 130 and s.revenue() == 0
+          s.pay(a)
+          assert s.revenue() == 500
+          s.cancel(b)
+          s.dispatch(a)
+          assert s.status(a) == "sent" and s.status(b) == "cancelled"
+          assert s.revenue() == 500
+          assert messages[-3:] == ["Order 1 paid", "Order 2 cancelled", "Order 1 sent"]
+      - name: invalid moves are silent
+        code: |
+          messages = []
+          s = Shop(messages.append)
+          n = s.place("A", [("X", 5, 1)], "pickup")
+          def reject(change, expected):
+              before = len(messages)
+              try:
+                  change(n)
+              except ValueError:
+                  assert s.status(n) == expected and len(messages) == before
+              else:
+                  assert False, "Reject the invalid move"
+          reject(s.dispatch, "new")
+          s.pay(n)
+          reject(s.cancel, "paid")
+          reject(s.pay, "paid")
+          s.dispatch(n)
+          reject(s.dispatch, "sent")
+      - name: extracted delivery rule
+        code: |
+          assert delivery_fee("standard", 499) == 40
+          assert delivery_fee("standard", 500) == 0
+          assert delivery_fee("pickup", 1) == 0
+          assert delivery_fee("express", 800) == 80
+          try:
+              delivery_fee("missing", 0)
+          except ValueError:
+              pass
+          else:
+              assert False, "Reject unknown delivery methods"
+      - name: orders share the extracted rule
+        code: |
+          delivery_fee = lambda method, subtotal: 7
+          messages = []
+          s = Shop(messages.append)
+          n = s.place("A", [("X", 10, 1)], "pickup")
+          order = s.orders[n]
+          assert isinstance(order, Order), "Store an Order"
+          assert order.total() == s.total(n) == 17
+          assert messages == ["Order 1 for A: Rs 17"]
+          assert order.receipt() == s.receipt(n)
+          assert "Delivery: Rs 7" in order.receipt()
+
+  - id: plugins
+    title: A registry for report formats
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write `Registry`. Each instance has its own formats. Use `@registry.register("name")` to register a function taking a list of codes. The original function must still be callable. Trim spaces and ignore case in names. Reject a blank or duplicate name with `ValueError`.
+
+      `render(name, codes)` returns the function's answer. Raise `KeyError` for an unknown name. Let errors inside the plugin reach the caller unchanged.
+    starter: |
+      class Registry:
+          pass
+    solution: |
+      class Registry:
+          def __init__(self):
+              self.formats = {}
+
+          def register(self, name):
+              key = name.strip().casefold()
+
+              def decorate(function):
+                  if not key or key in self.formats:
+                      raise ValueError("Invalid format")
+                  self.formats[key] = function
+                  return function
+
+              return decorate
+
+          def render(self, name, codes):
+              function = self.formats[name.strip().casefold()]
+              return function(codes)
+    hints:
+      - "Return a decorator that remembers the name."
+      - "Check for duplicates when the decorator receives the function."
+    explanation: |
+      The decorator saves the function when the definition runs. Returning the function preserves direct calls. A dictionary lookup already gives the required error for a missing format. Keeping the plugin call separate avoids hiding its own errors.
+    tests:
+      - name: normalised names and direct calls
+        code: |
+          r = Registry()
+          @r.register(" CSV ")
+          def csv(codes):
+              return ",".join(codes)
+          assert r.render(" cSv ", ["A", "B"]) == "A,B"
+          assert csv(["A"]) == "A"
+      - name: no accidental replacement
+        code: |
+          r = Registry()
+          r.register("Count")(len)
+          for key in [" COUNT ", " "]:
+              try:
+                  r.register(key)(str)
+              except ValueError:
+                  continue
+              assert False, "Reject blank and duplicate names"
+          assert r.render("count", ["a"]) == 1
+      - name: independent registries
+        code: |
+          r = Registry()
+          r.register("x")(len)
+          try:
+              Registry().render("x", [])
+          except KeyError:
+              pass
+          else:
+              assert False, "A new registry must be empty"
+      - name: keeps the original error
+        code: |
+          r = Registry()
+          @r.register("first")
+          def first(codes):
+              return codes[0]
+          try:
+              r.render("first", [])
+          except IndexError:
+              pass
+          else:
+              assert False, "Let the plugin error through"
+
+  - id: review
+    title: Rank the problems in a receipt sender
+    type: concept
+    difficulty: hard
+    prompt: |
+      Review this code. Every customer must receive only their own receipts. Each amount must go to the matching address, including zero amounts. The two inputs can have different lengths by mistake. Rank the problems by the harm they could cause and suggest the first changes.
+
+      ```python
+      def go(a, b, send, history=[]):
+          for address, amount in zip(a, b):
+              if amount:
+                  history.append(str(amount))
+                  send(address, history)
+      ```
+    explanation: |
+      1. **Receipts can reach the wrong person.** The list contains earlier customers' amounts even within one call. The mutable default also shares them across calls. Send a fresh message containing only the current customer's amount.
+      2. **A mismatch can silently drop receipts.** Validate every pair before sending the first one. For a small batch use `list(zip(addresses, amounts, strict=True))`.
+      3. **Zero amounts disappear.** The truth test drops a valid amount. Remove it.
+      4. **The names hide the contract.** Rename the function and parameters once the behaviour is clear.
+
+      One version for a small batch, keeping the sender's list interface, is
+
+      ```python
+      def send_receipts(addresses, amounts, send):
+          pairs = list(zip(addresses, amounts, strict=True))
+          for address, amount in pairs:
+              send(address, [str(amount)])
+      ```
+
+      The order of the middle two fixes depends on the data. The first issue deserves immediate attention because it discloses one customer's details to another.

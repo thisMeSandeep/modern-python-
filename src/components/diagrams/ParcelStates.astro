@@ -1,0 +1,48 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={184}
+  label="A waiting parcel can be sent or cancelled. Only a sent parcel can be delivered. There are no further actions after cancellation or delivery."
+  caption="Follow an arrow for each permitted action. There is no path from sent to cancelled."
+>
+  <defs>
+    <marker
+      id="parcel-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+  {['waiting', 'sent', 'delivered'].map((state, i) => (
+    <g transform={`translate(${6 + i * 178} 34)`}>
+      <rect class="d-box" width="112" height="40" rx="6" />
+      <text class="d-code" x="56" y="25" text-anchor="middle">
+        {state}
+      </text>
+    </g>
+  ))}
+  <path class="d-line" d="M120 54h60" marker-end="url(#parcel-arrow)" />
+  <path class="d-line" d="M298 54h60" marker-end="url(#parcel-arrow)" />
+  <text class="d-note" x="150" y="43" text-anchor="middle">
+    send
+  </text>
+  <text class="d-note" x="328" y="43" text-anchor="middle">
+    deliver
+  </text>
+  <path class="d-line" d="M62 76v70h118" marker-end="url(#parcel-arrow)" />
+  <text class="d-note" x="120" y="135" text-anchor="middle">
+    cancel
+  </text>
+  <rect class="d-box" x="184" y="126" width="112" height="40" rx="6" />
+  <text class="d-code" x="240" y="151" text-anchor="middle">
+    cancelled
+  </text>
+</Diagram>

@@ -1,0 +1,380 @@
+---
+title: Creational and Structural Patterns
+summary: Choose how to create objects, fit an old interface to a new one and wrap a service without changing its callers.
+runtime: browser
+outcomes:
+  - Use a function or class method to create an object.
+  - Recognise when keyword arguments or a module are sufficient.
+  - Choose a wrapper by what the caller needs from it.
+prerequisites:
+  - patterns/clean-code
+concepts:
+  - { id: a-function-that-chooses, title: "Factory function" }
+  - { id: another-way-to-make-the-same-object, title: "Factory class method" }
+  - { id: one-shared-object, title: "Singleton and modules" }
+  - { id: building-in-steps, title: "Builder and keyword arguments" }
+  - { id: fitting-an-existing-service, title: "Adapter" }
+  - { id: one-call-for-several-steps, title: "Facade" }
+  - { id: adding-behaviour, title: "Decorator pattern" }
+  - { id: controlling-access, title: "Proxy" }
+  - { id: which-wrapper-fits, title: "Comparing the patterns" }
+---
+
+Your shop has started using a second courier. The old courier expects grams. The new one expects kilograms and a destination code. Must every checkout page know which courier is in use?
+
+A **design pattern** is a named solution to a recurring design problem. A **creational** pattern deals with how you make objects. A **structural** pattern deals with how objects fit together. The names help you discuss a design, even when the Python solution takes just a few lines.
+
+## A function that chooses
+
+A **factory** creates and returns an object. A factory function is useful when several callers would otherwise repeat the same choice and preparation.
+
+<Example title="Choose a way to deliver the parcel">
+
+```python
+class Pickup:
+    def fee(self, grams):
+        return 0
+
+
+class Courier:
+    def __init__(self, rate):
+        self.rate = rate
+
+    def fee(self, grams):
+        return self.rate * ((grams + 999) // 1000)
+
+
+def delivery(method):
+    if method == "pickup":
+        return Pickup()
+    if method == "courier":
+        return Courier(rate=60)
+    raise ValueError(f"Unknown delivery method: {method}")
+
+
+for method in ["pickup", "courier"]:
+    service = delivery(method)
+    print(method, service.fee(1200))
+```
+
+```text
+pickup 0
+courier 120
+```
+
+</Example>
+
+The checkout needs only `fee(grams)`. The factory knows which services exist and how to initialise them. A wrong name gets a clear error. A default that silently chose free pickup could lose money.
+
+If you already know the class and all its arguments, just call the class. A function whose only job is to repeat the constructor call has little to offer.
+
+## Another way to make the same object
+
+Sometimes the choice is about the **input format**. A parcel always stores its weight in grams. The warehouse also sends lines such as `"P42,1200"`.
+
+<Example title="Create a parcel from a line">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Parcel:
+    code: str
+    grams: int
+
+    @classmethod
+    def from_line(cls, line):
+        code, weight = line.strip().split(",")
+        return cls(code, int(weight))
+
+
+print(Parcel("P42", 1200))
+print(Parcel.from_line("P42,1200"))
+```
+
+```text
+Parcel(code='P42', grams=1200)
+Parcel(code='P42', grams=1200)
+```
+
+</Example>
+
+The [class method](/learn/oop/attributes-and-methods/) gives this second constructor a name. `cls` is the class on which the method was called. A subclass with a compatible constructor can reuse the method and receive its own type.
+
+Here the format has exactly two fields and no quoting. For a proper CSV file use the [csv module](/learn/files/json-csv-toml/).
+
+## One shared object
+
+A **Singleton** is a design that restricts a class to one instance and gives callers a shared way to reach it. Often the actual need is much simpler. Several modules need the same settings in one running program.
+
+<Example title="Two imports of one settings module">
+
+```python
+# file: delivery_settings.py
+rates = {"standard": 60, "express": 100}
+
+# file: checkout.py
+import delivery_settings
+
+
+def fee(method):
+    return delivery_settings.rates[method]
+
+# file: main.py
+import checkout
+import delivery_settings
+
+print(checkout.delivery_settings is delivery_settings)
+print(checkout.fee("standard"))
+```
+
+```text
+True
+60
+```
+
+</Example>
+
+Python normally reuses a module already imported under the same name. [How Imports Are Found](/learn/modules/import-system/#the-memory-of-imports) explains the module cache. A separate process has its own interpreter and can have a separate copy.
+
+<Callout type="mistake" title="one set of rates for every shop">
+If shops can have different rates, a shared dictionary lets one shop's changes affect another. Pass the rates to the checkout instead. A shared module is convenient for constants. Shared mutable state needs a reason.
+</Callout>
+
+## Building in steps
+
+A **Builder** collects choices over several steps and produces the finished object at the end. First ask whether the caller already knows all the choices.
+
+<Example title="One call with named options">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(kw_only=True)
+class Label:
+    address: str
+    express: bool = False
+    fragile: bool = False
+
+
+print(Label(address="Pune", fragile=True))
+```
+
+```text
+Label(address='Pune', express=False, fragile=True)
+```
+
+</Example>
+
+The [keyword arguments](/learn/functions/function-arguments/#keyword-only-parameters) make the choices clear. Adding `set_address`, `set_express` and `set_fragile` would make a simple call longer.
+
+Now suppose a packing desk scans one parcel at a time. The dispatch list is ready only after the last scan. Each completed list must stay unchanged even when more parcels are scanned.
+
+<Example title="Build a dispatch list over several scans">
+
+```python
+class DispatchBuilder:
+    def __init__(self):
+        self.codes = []
+
+    def scan(self, code):
+        if code in self.codes:
+            raise ValueError("Already scanned")
+        self.codes.append(code)
+
+    def build(self):
+        if not self.codes:
+            raise ValueError("No parcels")
+        return tuple(self.codes)
+
+
+desk = DispatchBuilder()
+desk.scan("P42")
+desk.scan("P57")
+first = desk.build()
+desk.scan("P63")
+print(first)
+print(desk.build())
+```
+
+```text
+('P42', 'P57')
+('P42', 'P57', 'P63')
+```
+
+</Example>
+
+The builder holds unfinished work. `build` checks that a dispatch is possible and returns a snapshot. For a large dispatch list, keep a set alongside the list for [fast membership checks](/learn/performance/faster-python/).
+
+## Fitting an existing service
+
+An **Adapter** gives an existing object the interface a caller expects. This solves the courier problem. Our checkout calls `fee(grams)`. The new service offers `quote(zone, kilograms)` and charges for each started kilogram.
+
+<Example title="Keep the checkout in grams">
+
+```python
+class NewCourier:
+    def quote(self, zone, kilograms):
+        rate = {"local": 40, "outside": 70}[zone]
+        return rate * kilograms
+
+
+class CourierAdapter:
+    def __init__(self, courier, zone):
+        self.courier = courier
+        self.zone = zone
+
+    def fee(self, grams):
+        kilograms = (grams + 999) // 1000
+        return self.courier.quote(self.zone, kilograms)
+
+
+service = CourierAdapter(NewCourier(), "outside")
+print(service.fee(1000))
+print(service.fee(1001))
+```
+
+```text
+70
+140
+```
+
+</Example>
+
+The adapter stores the zone, converts the unit and calls the right method. All three decisions stay in one place. Check both sides of a boundary such as 1,000 grams. A conversion that rounds down would make the second result wrong.
+
+## One call for several steps
+
+A **Facade** gives callers a simpler way to use several parts of a system. A dispatch clerk wants to book a parcel and get the label. The clerk should not have to know the order of the calls.
+
+<Example title="One operation for the dispatch desk">
+
+```python
+class Dispatch:
+    def __init__(self, book, label):
+        self.book = book
+        self.label = label
+
+    def prepare(self, code, address):
+        if not address.strip():
+            raise ValueError("Address required")
+        tracking = self.book(code)
+        return self.label(tracking, address)
+
+
+def book(code):
+    return "IN-" + code
+
+
+def label(tracking, address):
+    return f"{tracking} to {address}"
+
+
+desk = Dispatch(book, label)
+print(desk.prepare("P42", "Kochi"))
+```
+
+```text
+IN-P42 to Kochi
+```
+
+</Example>
+
+The facade checks the address before booking. If label printing can fail **after** a real booking, keep the tracking number so the clerk can try printing again without booking twice. A single method call does not make several operations succeed or fail together.
+
+## Adding behaviour
+
+A **Decorator** wraps an object and offers the same operations with some extra behaviour. A parcel can have a normal delivery fee plus an optional insurance charge.
+
+<Example title="Add insurance to an existing service">
+
+```python
+class Local:
+    def fee(self, grams):
+        return 40
+
+
+class Insured:
+    def __init__(self, service):
+        self.service = service
+
+    def fee(self, grams):
+        return self.service.fee(grams) + 15
+
+
+regular = Local()
+insured = Insured(regular)
+print(regular.fee(500))
+print(insured.fee(500))
+```
+
+```text
+40
+55
+```
+
+</Example>
+
+The caller still uses `fee`. It can wrap a different delivery service in exactly the same way. The original object remains available for customers who decline insurance.
+
+A [Python decorator](/learn/decorators-context-managers/decorators/) is the language feature written with `@`. It applies a callable when a function or class is defined. It can implement wrapping, but it can also do something else, such as [register a plugin](/learn/patterns/behavioural-patterns/). The object above uses the design pattern without any `@` syntax.
+
+## Controlling access
+
+A **Proxy** stands in for another object and controls when the caller reaches it. For example, a rate table may be expensive to load. There is no need to load it for a customer who never asks for a quote.
+
+<Example title="Load the table on the first request">
+
+```python
+class RateTable:
+    def __init__(self):
+        print("Loading rates")
+        self.rates = {"Goa": 60, "Pune": 40}
+
+    def lookup(self, city):
+        return self.rates[city]
+
+
+class LazyRates:
+    def __init__(self):
+        self.table = None
+
+    def lookup(self, city):
+        if self.table is None:
+            self.table = RateTable()
+        return self.table.lookup(city)
+
+
+rates = LazyRates()
+print("Ready")
+print(rates.lookup("Goa"))
+print(rates.lookup("Pune"))
+```
+
+```text
+Ready
+Loading rates
+60
+40
+```
+
+</Example>
+
+The proxy and the real table both offer `lookup`. Only the first lookup pays for loading. The caller also finds out about a loading error later. If every run requires the table, loading it at start-up may give a clearer failure.
+
+## Which wrapper fits
+
+<Compare label="What does the caller need?">
+
+| Need | Choice | Example |
+| ---- | ------ | ------- |
+| Use an incompatible service | Adapter | Convert grams to kilograms |
+| Ask for one operation across several services | Facade | Book and prepare the label |
+| Add an optional feature to an existing operation | Decorator | Add insurance |
+| Control access to the real object | Proxy | Load the rates on demand |
+
+</Compare>
+
+Two wrappers can look almost identical in code. Ask why the extra object exists. If the only change you need is to rename a method in your own class and all its callers are easy to update, rename it directly.

@@ -1,0 +1,187 @@
+items:
+  - id: name-the-unit
+    title: Name the unit
+    type: concept
+    difficulty: easy
+    prompt: |
+      A function `calc(x, t)` returns `x * t`. The first value is an hourly rate in rupees and the second is a duration in hours. Suggest a name, parameters and a one-line docstring. What mistake do the new names help prevent?
+    explanation: |
+      One possible version is
+
+      ```python
+      def earnings(rate_per_hour, hours):
+          """Return the earnings in rupees for the given hours."""
+          return rate_per_hour * hours
+      ```
+
+      The caller can see that a duration in minutes must be converted first. The docstring explains the result's unit.
+
+  - id: boundary
+    title: One pass rule
+    type: refactor
+    difficulty: easy
+    prompt: |
+      Extract `passed(mark)` and use it in `count_passes(marks)`. A missing mark fails. The pass mark is 40.
+    starter: |
+      def count_passes(marks):
+          return len([m for m in marks if m is not None and m >= 40])
+    solution: |
+      def passed(mark):
+          return mark is not None and mark >= 40
+
+
+      def count_passes(marks):
+          return sum(passed(mark) for mark in marks)
+    hints:
+      - "Check for `None` before comparing numbers."
+    explanation: |
+      Keeping the rule in one function lets a report and a count use the same boundary. Each true value contributes one to the sum.
+    tests:
+      - { name: the boundary, call: "passed(40)", expected: "True" }
+      - { name: missing, call: "passed(None)", expected: "False" }
+      - { name: mixed marks, call: "count_passes(iter([None, 0, 39, 40, 90]))", expected: "2" }
+      - name: uses the rule
+        code: |
+          passed = lambda mark: mark == 7
+          assert count_passes([7, 7, 60]) == 2, "Use passed for each mark"
+
+  - id: different-rules
+    title: Two limits of 50
+    type: concept
+    difficulty: easy
+    prompt: |
+      A parcel costs Rs 50 to deliver and can weigh at most 50 kg. A reviewer wants one constant `LIMIT = 50` for both to follow DRY. Would you accept the change?
+    explanation: |
+      Keep separate names, such as `DELIVERY_RUPEES` and `MAX_WEIGHT_KG`. The price and weight are separate decisions. A change of price should leave the weight limit alone. DRY applies when the same rule appears in several places.
+
+  - id: clock
+    title: Supply the clock
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The reminder always uses the computer’s date. Change `overdue(due, today)` to accept a function returning the current date. Return the number of days late, with a minimum of zero. Call the clock once.
+    starter: |
+      from datetime import date
+
+
+      def overdue(due, today):
+          return (date.today() - due).days
+    solution: |
+      from datetime import date
+
+
+      def overdue(due, today):
+          return max(0, (today() - due).days)
+    hints:
+      - "Call `today` instead of reaching for `date.today` inside the calculation."
+    explanation: |
+      The caller supplies a dependency. Passing `date.today` uses the real date. A function returning a fixed date makes the result repeatable.
+    tests:
+      - { name: a future date, call: "overdue(date(2026, 5, 9), lambda: date(2026, 5, 1))", expected: "0" }
+      - { name: across a year, call: "overdue(date(2025, 12, 30), lambda: date(2026, 1, 2))", expected: "3" }
+      - name: one reading
+        code: |
+          ticks = iter([date(2026, 2, 3)])
+          assert overdue(date(2026, 2, 3), ticks.__next__) == 0
+          assert next(ticks, None) is None, "Read the clock once"
+
+  - id: substitution
+    title: A square in a drawing program
+    type: concept
+    difficulty: medium
+    prompt: |
+      A rectangle promises that `resize(width, height)` will set the two dimensions independently. A square subclass keeps both sides equal by ignoring the height. Which SOLID principle is at risk? How could both shapes still share code?
+    explanation: |
+      Liskov substitution fails. A caller asking for width 3 and height 5 would get a different shape from the one promised. Give both shapes an `area` method and let code that needs only an area use that smaller interface. Give each shape its own resizing operation.
+
+  - id: notify
+    title: A report with its own sender
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `Report(sender)`. Its `publish(name, mark)` method calls `sender.send(text)` with `"Asha: 70"` for Asha and 70. Use `"Pending"` for `None` only. Return the result of `send`. Do not require a particular sender class.
+    starter: |
+      class Report:
+          pass
+    solution: |
+      class Report:
+          def __init__(self, sender):
+              self.sender = sender
+
+          def publish(self, name, mark):
+              value = "Pending" if mark is None else mark
+              return self.sender.send(f"{name}: {value}")
+    hints:
+      - "Store the sender on the instance."
+    explanation: |
+      Composition keeps the delivery method separate from the formatting rule. Each report has its own sender and needs only its `send` operation.
+    tests:
+      - name: returns the answer
+        code: |
+          class Echo:
+              def send(self, text):
+                  return text
+          report = Report(Echo())
+          assert report.publish("Asha", 70) == "Asha: 70"
+          assert report.publish("Ravi", 0) == "Ravi: 0"
+      - name: independent destinations
+        code: |
+          class Box:
+              def __init__(self):
+                  self.messages = []
+              def send(self, text):
+                  self.messages.append(text)
+          a, b = Box(), Box()
+          first, second = Report(a), Report(b)
+          first.publish("Mira", None)
+          assert a.messages == ["Mira: Pending"] and not b.messages
+
+  - id: split-checkout
+    title: Separate the calculation from delivery
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Split `checkout` into two functions. `amount(items, fee)` adds the prices and applies `fee(subtotal)` once. `checkout(items, fee, send)` sends one message such as `"Pay Rs 80"` and returns the total. Reject negative prices before calling either dependency. The input can be an iterator.
+    starter: |
+      def checkout(items, fee, send):
+          total = sum(items) + 20
+          print(total)
+    solution: |
+      def amount(items, fee):
+          subtotal = 0
+          for price in items:
+              if price < 0:
+                  raise ValueError("Negative price")
+              subtotal += price
+          return subtotal + fee(subtotal)
+
+
+      def checkout(items, fee, send):
+          total = amount(items, fee)
+          send(f"Pay Rs {total}")
+          return total
+    hints:
+      - "Validate while adding in one pass."
+      - "Call `amount` from `checkout`."
+    explanation: |
+      One function validates and calculates. The other coordinates the call and delivery. A different charge or destination can now be supplied without changing either function.
+    tests:
+      - { name: a different fee, call: "amount(iter([30, 10]), lambda n: n // 2)", expected: "60" }
+      - name: one message
+        code: |
+          events = []
+          def fee(n):
+              events.append(n)
+              return 10
+          assert checkout(iter([50, 20]), fee, events.append) == 80
+          assert events == [70, "Pay Rs 80"], events
+      - name: no calls for invalid input
+        code: |
+          def unexpected(value):
+              raise AssertionError("Validate first")
+          try:
+              checkout([5, -2], unexpected, unexpected)
+          except ValueError:
+              pass
+          else:
+              assert False, "Reject a negative price"

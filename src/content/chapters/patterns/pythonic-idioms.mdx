@@ -1,0 +1,284 @@
+---
+title: Pythonic Idioms
+summary: Rewrite everyday loops, lookups and error handling so that the intention is clear and unusual inputs still work.
+runtime: browser
+outcomes:
+  - Recognise common Python idioms and explain why they help.
+  - Choose between a default, a check and an exception.
+  - Keep valid empty values and avoid unnecessary work.
+prerequisites:
+  - data-structures/comprehensions
+  - exceptions/exception-practices
+  - oop/abstract-classes-and-protocols
+  - decorators-context-managers/context-managers
+concepts:
+  - { id: what-makes-code-pythonic, title: "The Zen of Python" }
+  - { id: give-the-parts-names, title: "Unpacking and enumerate" }
+  - { id: reading-two-inputs-together, title: "zip" }
+  - { id: missing-and-empty-values, title: "Truthiness and dict.get" }
+  - { id: grouping-as-you-go, title: "setdefault" }
+  - { id: try-the-operation, title: "EAFP" }
+  - { id: ask-for-the-operation-you-need, title: "Duck typing and with" }
+  - { id: choose-a-loop-or-an-expression, title: "Comprehensions and generators" }
+  - { id: when-a-function-is-enough, title: "Common anti-patterns" }
+---
+
+Which version would you prefer to correct if a student said that her marks were missing?
+
+<Example title="Two ways to print the register">
+
+```python
+rows = [("Asha", 80), ("Ravi", 0)]
+
+for i in range(len(rows)):
+    print(i + 1, rows[i][0], rows[i][1])
+
+for number, (name, mark) in enumerate(rows, start=1):
+    print(number, name, mark)
+```
+
+```text
+1 Asha 80
+2 Ravi 0
+1 Asha 80
+2 Ravi 0
+```
+
+</Example>
+
+The second loop gives names to the parts of each row. You can see what the zero stands for without looking up the format of the register.
+
+## What makes code Pythonic
+
+An **idiom** is a familiar way of expressing an idea in a language. Python programmers recognise `for item in items` immediately. Code that makes good use of such conventions is often called **Pythonic**.
+
+The [Zen of Python](https://peps.python.org/pep-0020/) is a short collection of ideas by Tim Peters. You can read it by typing `import this` in a fresh interpreter. One line is particularly useful during a review. “Readability counts.”
+
+For the register, removing the index calculations made the loop easier to read. Combining the whole report into one long expression would make it harder. Judge a change by what the next reader has to work out.
+
+## Give the parts names
+
+**Unpacking** assigns items from an iterable to several names. Use `enumerate` when you need a position as well as the item. You can choose the first number to match the original data.
+
+<Example title="Find the line in the original file">
+
+```python
+rows = [("Asha", 80), ("Ravi", 0), ("Mira", None)]
+
+for line, (name, mark) in enumerate(rows, start=2):
+    if mark is None:
+        print(f"Line {line}: missing mark for {name}")
+```
+
+```text
+Line 4: missing mark for Mira
+```
+
+</Example>
+
+The heading took line 1, so the first record belongs to line 2. Unpacking also checks the shape of a row. A third field would raise `ValueError`. If extra fields are expected and irrelevant, write `name, mark, *rest = row`.
+
+## Reading two inputs together
+
+Use `zip` when items belong together by position. It also works when the inputs are iterators with no length or index.
+
+<Example title="A missing entry in the marks file">
+
+```python
+names = ["Asha", "Ravi", "Mira"]
+marks = [80, 0]
+
+print(list(zip(names, marks)))
+try:
+    pairs = list(zip(names, marks, strict=True))
+except ValueError:
+    print("Check the number of marks")
+```
+
+```text
+[('Asha', 80), ('Ravi', 0)]
+Check the number of marks
+```
+
+</Example>
+
+Ordinary `zip` stops with the shorter input. That is useful when comparing neighbours with `zip(values, values[1:])`. For the register it silently loses Mira. Use `strict=True` when the lengths must agree.
+
+<Callout type="mistake" title="finding out too late">
+The length check happens as you read the pairs. If you send a message in the loop, some messages may already have gone out when the error occurs. Validate the whole batch first when a partial result would cause trouble.
+</Callout>
+
+## Missing and empty values
+
+A truth test answers a particular question. For a list, `if names` asks whether there is at least one name. For a mark, `if mark` rejects both zero and `None`.
+
+<Example title="A zero is still a mark">
+
+```python
+marks = {"Asha": 80, "Ravi": 0}
+
+for name in ["Asha", "Ravi", "Mira"]:
+    print(name, marks.get(name, "Absent"))
+```
+
+```text
+Asha 80
+Ravi 0
+Mira Absent
+```
+
+</Example>
+
+`get` uses the default only if the key is missing. If Mira's entry is present with value `None`, the call gives `None`. Decide whether that means absent, awaiting a result or an error.
+
+<Compare label="Choose the question you mean">
+
+| Question | Expression |
+| -------- | ---------- |
+| Is the name present, even with a missing mark? | `name in marks` |
+| Is a mark available, including zero? | `marks.get(name) is not None` |
+| Is there at least one entry? | `bool(marks)` |
+| Is this required entry available, with an error if missing? | `marks[name]` |
+
+</Compare>
+
+## Grouping as you go
+
+`get` leaves the dictionary alone. `setdefault` inserts the default when the key is absent and returns the value now stored under that key.
+
+<Example title="One list for each class">
+
+```python
+students = [("A", "Asha"), ("B", "Ravi"), ("A", "Mira")]
+classes = {}
+
+for section, name in students:
+    classes.setdefault(section, []).append(name)
+
+print(classes)
+```
+
+```text
+{'A': ['Asha', 'Mira'], 'B': ['Ravi']}
+```
+
+</Example>
+
+Try replacing `setdefault` with `get`. Each new name goes into a temporary list and the dictionary stays empty.
+
+Both methods evaluate the default argument before the call. In `prices.get(code, fetch(code))`, the fetch runs even for a known code. For an expensive calculation, check the key first. For repeated grouping, [defaultdict](/learn/data-structures/collections-and-choosing/) can create the list only when needed.
+
+## Try the operation
+
+**EAFP** is short for “easier to ask forgiveness than permission”. Try an operation and handle the specific failure you expect. A separate check can easily disagree with the real operation.
+
+<Example title="Let the conversion decide">
+
+```python
+def read_change(text):
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+for value in [" 15 ", "-3", "absent"]:
+    print(read_change(value))
+```
+
+```text
+15
+-3
+None
+```
+
+</Example>
+
+`isdigit` would reject a valid negative adjustment. The conversion already knows the rules. Keep the `try` small. Catching `Exception` around the entire import could hide a spelling mistake or an unrelated failure.
+
+If an adjustment must be between −10 and 10, check the range after conversion. Python cannot infer this rule from `int`. See [Exception Practices](/learn/exceptions/exception-practices/#ask-first-or-try-first) for when to check first.
+
+## Ask for the operation you need
+
+Suppose a report can go to a file or into a message. The part that writes the report only needs a `write` method. This is [duck typing](/learn/oop/abstract-classes-and-protocols/#duck-typing).
+
+<Example title="Use the same writer twice">
+
+```python
+from io import StringIO
+from pathlib import Path
+
+
+def write_result(output, name, mark):
+    output.write(f"{name}: {mark}\n")
+
+
+message = StringIO()
+write_result(message, "Ravi", 0)
+print(message.getvalue().strip())
+
+path = Path("results.txt")
+with path.open("w", encoding="utf-8") as file:
+    write_result(file, "Asha", 80)
+
+print(path.read_text(encoding="utf-8").strip())
+```
+
+```text
+Ravi: 0
+Asha: 80
+```
+
+</Example>
+
+The function leaves the output open. The caller who opened the file uses [with](/learn/decorators-context-managers/context-managers/) to close it even on an error. The caller who created the message can still read it afterwards.
+
+## Choose a loop or an expression
+
+A comprehension works well when each input gives one clear result and the filter is short. A generator expression is useful when the next operation can consume items one at a time.
+
+<Example title="A list for display and a check for the teacher">
+
+```python
+marks = {"Asha": 80, "Ravi": 0, "Mira": 62}
+
+passed = [name for name, mark in marks.items() if mark >= 40]
+needs_help = any(mark < 40 for mark in marks.values())
+print(passed)
+print(needs_help)
+```
+
+```text
+['Asha', 'Mira']
+True
+```
+
+</Example>
+
+`passed` holds the names for later use. `any` can stop at Ravi. For several steps or a separate action for every student, use a loop. A comprehension such as `[print(name) for name in passed]` creates a list of `None` values just to print the names.
+
+## When a function is enough
+
+An **anti-pattern** is a recurring solution that tends to cause problems. One example when moving from Java is creating a class for every group of functions, even when an instance has nothing to remember.
+
+<Example title="A module can hold the function">
+
+```python
+def result(mark):
+    if mark is None:
+        return "Pending"
+    return "Pass" if mark >= 40 else "Fail"
+
+
+print([result(mark) for mark in [None, 0, 40]])
+```
+
+```text
+['Pending', 'Fail', 'Pass']
+```
+
+</Example>
+
+A caller can import `result` directly. A `ResultManager` with one static method would give the caller another name to learn. Similarly, an ordinary attribute often replaces a pair of methods that only get and set it. If later you need validation, a [property](/learn/oop/properties/) can keep the same public name.
+
+Do use a class when the data and operations belong together. A register that remembers marks over many calls and prevents duplicate entries has a reason to exist. [Clean Code and Design Principles](/learn/patterns/clean-code/) looks at how much work to give it.

@@ -1,0 +1,339 @@
+---
+title: Clean Code and Design Principles
+summary: Review names, split responsibilities and use composition and dependency injection to make Python code easier to change.
+runtime: browser
+outcomes:
+  - Recognise when a function or class has too many responsibilities.
+  - Separate a calculation from the way its result is delivered.
+  - Apply the SOLID principles with ordinary Python functions and objects.
+prerequisites:
+  - oop/abstract-classes-and-protocols
+  - functions/function-arguments
+concepts:
+  - { id: names-that-carry-information, title: "Naming and PEP 8" }
+  - { id: how-large-should-a-function-be, title: "Function size and responsibilities" }
+  - { id: what-to-explain, title: "Comments and PEP 257" }
+  - { id: one-place-for-a-rule, title: "DRY and YAGNI" }
+  - { id: composition-and-inheritance, title: "Composition over inheritance" }
+  - { id: passing-in-a-dependency, title: "Dependency injection" }
+  - { id: five-questions-for-a-design, title: "SOLID in Python" }
+  - { id: reviewing-a-change, title: "Refactoring smells" }
+---
+
+A school changes its pass mark. A week later it changes the format of the result message. Why do both changes need an edit to the same function?
+
+<Example title="One function with two reasons to change">
+
+```python
+def process(d, f):
+    for k, v in d.items():
+        if v is not None:
+            if v >= 40:
+                f.write(k + " passed\n")
+
+
+from io import StringIO
+
+out = StringIO()
+process({"Asha": 70, "Ravi": 0, "Mira": None}, out)
+print(out.getvalue().strip())
+```
+
+```text
+Asha passed
+```
+
+</Example>
+
+The output is correct. Before changing the code, keep a small example like this one. **Refactoring** means changing the structure of working code while preserving its observable behaviour. Changing the pass mark is a separate step.
+
+## Names that carry information
+
+Which name tells you most about `40` here? `limit` could mean a class size or a fee. `pass_mark` tells you what the comparison means. Likewise, `marks_by_name` explains both sides of the dictionary.
+
+[PEP 8](https://peps.python.org/pep-0008/) is the usual Python style guide. A **PEP** is a Python Enhancement Proposal. Some PEPs describe conventions.
+
+- Use lower case with underscores for functions and variables, as in `write_results` and `amount_paise`.
+- Use capitalised words for classes such as `MarkSheet`. Use capitals and underscores for module constants such as `PASS_MARK`.
+- Indent with four spaces. Keep imports near the top. Follow the surrounding project's conventions when editing existing code.
+
+A short name can be clear in a short calculation. `x` and `y` are useful coordinates. `x` is a poor name for a delivery charge.
+
+## How large should a function be
+
+Look for a part that you can name, explain and use on its own. The pass rule is such a part.
+
+<Example title="Separate the decision from the writing">
+
+```python
+from io import StringIO
+
+
+def passed(mark, pass_mark=40):
+    return mark is not None and mark >= pass_mark
+
+
+def write_passes(marks_by_name, output):
+    for name, mark in marks_by_name.items():
+        if passed(mark):
+            output.write(f"{name} passed\n")
+
+
+out = StringIO()
+write_passes({"Asha": 70, "Ravi": 0, "Mira": None}, out)
+print(out.getvalue().strip())
+print(passed(39), passed(40), passed(None))
+```
+
+```text
+Asha passed
+False True False
+```
+
+</Example>
+
+The boundary of 40 is easy to check without making a file. A new wording affects only `write_passes`. This is a better guide to function size than a fixed number of lines. If you have to jump through five one-line functions to read a simple calculation, put the related steps back together.
+
+## What to explain
+
+A useful comment records a reason that the next reader cannot find in the expression. A **docstring** is the string at the beginning of a module, class or function that documents how to use it.
+
+<Example title="The rule for a late return">
+
+```python
+def late_fee(days):
+    """Return the fee in rupees for a non-negative number of late days.
+
+    Raise ValueError if days is negative.
+    """
+    if days < 0:
+        raise ValueError("Negative days")
+
+    # The library allows one day for the return box to be cleared.
+    return max(days - 1, 0) * 5
+
+
+print(late_fee(1), late_fee(3))
+print(late_fee.__doc__.splitlines()[0])
+```
+
+```text
+0 10
+Return the fee in rupees for a non-negative number of late days.
+```
+
+</Example>
+
+[PEP 257](https://peps.python.org/pep-0257/) describes docstring conventions. Use a brief summary on the first line. For a longer explanation, leave a blank line after the summary. Mention units, side effects and exceptions when they affect the caller.
+
+A comment saying “subtract one” would repeat the code. The reason for the extra day helps a future maintainer decide whether to keep it.
+
+## One place for a rule
+
+**DRY** stands for “Don't Repeat Yourself”. Keep one authoritative definition of a rule. If the report and the admission form both need the same pass rule, call `passed` from both.
+
+Two similar expressions can also describe independent rules. A minimum pass mark of 40 and a minimum attendance of 40 days might change separately. Giving them a common constant called `MINIMUM` would connect two unrelated decisions.
+
+**YAGNI** stands for “You Aren't Gonna Need It”. Avoid building features only because you might want them later. If the school prints one report, start with a function. Wait for a second format before deciding what the formats share.
+
+<Callout type="mistake" title="an option for every new request">
+A call such as `report(rows, True, False, True)` is hard to review. Give the options [keyword-only names](/learn/functions/function-arguments/#keyword-only-parameters). If the options select completely different jobs, consider separate functions.
+</Callout>
+
+## Composition and inheritance
+
+With **inheritance**, a subclass takes behaviour from a parent class. It must also meet the expectations of code that uses the parent. With **composition**, an object keeps another object and asks it to do part of the work.
+
+A report needs a way to send a message. Making `Report` a subclass of `EmailSender` would also suggest that a report can be used anywhere an email sender is expected. Instead, give the report a sender.
+
+<Example title="Change the sender without changing the report">
+
+```python
+class Mailbox:
+    def __init__(self):
+        self.messages = []
+
+    def send(self, text):
+        self.messages.append(text)
+
+
+class Report:
+    def __init__(self, sender):
+        self.sender = sender
+
+    def publish(self, name, mark):
+        self.sender.send(f"{name}: {mark}")
+
+
+box = Mailbox()
+report = Report(box)
+report.publish("Asha", 70)
+print(box.messages)
+```
+
+```text
+['Asha: 70']
+```
+
+</Example>
+
+`Report` needs only `send(text)`. The mailbox can be replaced by a sender that queues messages for delivery. A single sender can also serve several reports.
+
+Use [inheritance](/learn/oop/inheritance/) when each child can genuinely stand in for the parent and shared behaviour belongs there. For example, different kinds of account can share a balance calculation if they all follow the same rules. Prefer composition when two features vary independently, such as the report format and the delivery method.
+
+## Passing in a dependency
+
+A **dependency** is something a function or class needs to do its work. When the caller supplies it, we call this **dependency injection**. The sender in the previous example is one dependency. Sometimes a function argument is enough.
+
+<Example title="A reminder that you can check on any day">
+
+```python
+from datetime import date
+
+
+def reminder(due, today):
+    days = (due - today()).days
+    return f"Due in {days} days"
+
+
+def monday():
+    return date(2026, 1, 5)
+
+
+print(reminder(date(2026, 1, 8), monday))
+```
+
+```text
+Due in 3 days
+```
+
+</Example>
+
+The running application can pass `date.today`. We supply a fixed clock to check the result. If the caller already has today's date, passing that value directly is even simpler. You do not need a special framework.
+
+## Five questions for a design
+
+**SOLID** is a set of five design principles. Each letter names a question you can ask about a change.
+
+### S for single responsibility
+
+Which requests would make this code change? A change to a pass rule and a change to the wording come from different decisions. Separating them gave us `passed` and `write_passes`. A class can have many methods that serve one responsibility.
+
+### O for open and closed
+
+Can you add another choice without editing a working calculation each time? The **open/closed principle** suggests leaving a place for new behaviour where change is frequent.
+
+<Example title="Add a new fee rule">
+
+```python
+def total(amount, fee):
+    return amount + fee(amount)
+
+
+def standard(amount):
+    return 20
+
+
+def free_above_500(amount):
+    return 0 if amount >= 500 else 20
+
+
+print(total(600, standard))
+print(total(600, free_above_500))
+```
+
+```text
+620
+600
+```
+
+</Example>
+
+The arithmetic in `total` stays the same when the fee rule changes. This is a small example of the [Strategy pattern](/learn/patterns/behavioural-patterns/).
+
+### L for Liskov substitution
+
+Can every replacement keep the promises made to the caller? If a sender promises to accept any text, a replacement that rejects every message over 20 characters breaks that promise. Matching method names and type hints alone cannot guarantee this.
+
+<Example title="A replacement that loses messages">
+
+```python
+class ShortMailbox:
+    def __init__(self):
+        self.messages = []
+
+    def send(self, text):
+        self.messages.append(text[:20])
+
+
+box = ShortMailbox()
+text = "Please collect the certificate"
+box.send(text)
+print(box.messages[0])
+print(box.messages[0] == text)
+```
+
+```text
+Please collect the c
+False
+```
+
+</Example>
+
+Silently cutting a message can be worse than an error. Give a short preview its own operation, or require a sender that delivers the complete message.
+
+### I for interface segregation
+
+Does the caller need every operation you are asking for? If a report only sends text, it should be able to use a sender without methods to read, delete and archive messages.
+
+### D for dependency inversion
+
+Does the rule for preparing a report depend on the details of a particular mail service? Let the report describe the small interface it needs. The application can choose a particular service when it creates the report.
+
+<Example title="Describe just the operation the report needs">
+
+```python
+from typing import Protocol
+
+
+class Sender(Protocol):
+    def send(self, text: str) -> None: ...
+
+
+def publish(sender: Sender, title: str) -> None:
+    sender.send(title.upper())
+
+
+class Console:
+    def send(self, text: str) -> None:
+        print(text)
+
+
+publish(Console(), "March results")
+```
+
+```text
+MARCH RESULTS
+```
+
+</Example>
+
+The [protocol](/learn/oop/abstract-classes-and-protocols/#protocols) records that small interface for a type checker. `Console` can satisfy it without inheriting from it. Passing the sender in is how we supply it. Depending only on the small interface is the design decision.
+
+## Reviewing a change
+
+A **code smell** is a clue that a design may be getting difficult to change. Investigate it before deciding on a rewrite.
+
+<Compare label="Questions for a code review">
+
+| What you notice | What to ask |
+| --------------- | ----------- |
+| The same edit in three files | Is there one rule with three copies? |
+| A deeply nested function | Can an early return handle an exceptional case? |
+| A class that calculates, saves and sends | Which parts have separate reasons to change? |
+| A new subclass for every combination | Can two independent choices be passed in separately? |
+| An abstraction with one trivial use | Would a function and a clear name be enough? |
+
+</Compare>
+
+First check the behaviour at the boundaries, including empty input and failures. Make one small change and compare the results. If you discover a bug during the review, record the correct result and fix it separately. Otherwise it is difficult to tell which change altered the behaviour.

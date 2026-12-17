@@ -1,0 +1,254 @@
+items:
+  - id: factory
+    title: Choose a container
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `make(kind)`. Return a fresh list for `"ordered"` and a fresh set for `"unique"`. Raise `ValueError` for any other name.
+    starter: |
+      def make(kind):
+          return []
+    solution: |
+      def make(kind):
+          if kind == "ordered":
+              return []
+          if kind == "unique":
+              return set()
+          raise ValueError(kind)
+    hints:
+      - "Call the constructor each time."
+    explanation: |
+      The factory keeps the choice in one place. Constructing a new container each time prevents one caller from changing another caller’s data.
+    tests:
+      - { name: ordered, call: "make(\"ordered\")", expected: "[]" }
+      - { name: unique, call: "make(\"unique\")", expected: "set()" }
+      - { name: unknown, call: "make(\"other\")", raises: ValueError }
+      - name: independent calls
+        code: |
+          assert make("ordered") is not make("ordered")
+          assert make("unique") is not make("unique")
+
+  - id: named-constructor
+    title: A parcel from a line
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Fix `Parcel.from_line` so that calling it on a subclass returns an instance of that subclass. Keep the integer conversion.
+    starter: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Parcel:
+          code: str
+          grams: int
+
+          @classmethod
+          def from_line(cls, line):
+              code, grams = line.split(",")
+              return Parcel(code, int(grams))
+    solution: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Parcel:
+          code: str
+          grams: int
+
+          @classmethod
+          def from_line(cls, line):
+              code, grams = line.split(",")
+              return cls(code, int(grams))
+    hints:
+      - "Which parameter already knows the class?"
+    explanation: |
+      A class method receives the class used for the call. Constructing `cls` preserves that choice even when the method is inherited.
+    tests:
+      - { name: ordinary parcel, call: "Parcel.from_line(\"A,20\")", expected: "Parcel(\"A\", 20)" }
+      - name: inherited method
+        code: |
+          class Gift(Parcel):
+              pass
+          gift = Gift.from_line("B,50")
+          assert type(gift) is Gift and gift.grams == 50
+
+  - id: settings
+    title: A shared basket
+    type: concept
+    difficulty: medium
+    prompt: |
+      A developer wants a Singleton for the current shopping basket so that every page can find it. The same process handles many customers. What is likely to go wrong? Would a module variable fix it?
+    explanation: |
+      A shared mutable basket can mix the purchases of different customers. A module variable in the same process has the same problem. Keep a separate basket per customer and pass the correct one to the page. Shared constants such as currency codes can live in a module.
+
+  - id: builder
+    title: An earlier dispatch changes
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `build` should return a list of all the codes scanned so far. Later scans and changes made by the caller must leave earlier results independent. The codes are strings. Reject an empty dispatch with `ValueError`.
+    starter: |
+      class Dispatch:
+          def __init__(self):
+              self.codes = []
+
+          def scan(self, code):
+              self.codes.append(code)
+
+          def build(self):
+              return self.codes
+    solution: |
+      class Dispatch:
+          def __init__(self):
+              self.codes = []
+
+          def scan(self, code):
+              self.codes.append(code)
+
+          def build(self):
+              if not self.codes:
+                  raise ValueError("Empty dispatch")
+              return self.codes.copy()
+    hints:
+      - "Return a snapshot of the list."
+    explanation: |
+      A shallow copy gives each result its own list. The strings are immutable, so they can be shared.
+    tests:
+      - { name: rejects empty, call: "Dispatch().build()", raises: ValueError }
+      - name: independent results
+        code: |
+          d = Dispatch()
+          d.scan("A")
+          first = d.build()
+          d.scan("B")
+          assert first == ["A"]
+          first.clear()
+          assert d.build() == ["A", "B"]
+
+  - id: courier
+    title: Adapt a courier
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `Adapter(service, zone)` with a `fee(grams)` method. The service has `quote(zone, kg)`. Round positive integer grams up to whole kilograms and return the quote. Reject zero or negative weights with `ValueError` before contacting the service.
+    starter: |
+      class Adapter:
+          pass
+    solution: |
+      class Adapter:
+          def __init__(self, service, zone):
+              self.service = service
+              self.zone = zone
+
+          def fee(self, grams):
+              if grams <= 0:
+                  raise ValueError("Invalid weight")
+              return self.service.quote(self.zone, (grams + 999) // 1000)
+    hints:
+      - "Check 1,000 and 1,001 grams separately."
+    explanation: |
+      The adapter changes both the method name and the units. Integer division after adding 999 rounds each started kilogram up.
+    tests:
+      - name: passes the zone and units
+        code: |
+          class Service:
+              def quote(self, zone, kg):
+                  return zone, kg
+          a = Adapter(Service(), "B")
+          assert a.fee(1000) == ("B", 1)
+          assert a.fee(1001) == ("B", 2)
+          assert a.fee(1) == ("B", 1)
+      - { name: zero, call: "Adapter(None, \"B\").fee(0)", raises: ValueError }
+      - { name: negative, call: "Adapter(None, \"B\").fee(-1)", raises: ValueError }
+
+  - id: wrapper-order
+    title: Which charge comes first?
+    type: predict-the-output
+    difficulty: medium
+    prompt: |
+      One wrapper doubles the fee and another adds Rs 10. Read each call from the inside out.
+    code: |
+      class Base:
+          def fee(self):
+              return 40
+
+      class Change:
+          def __init__(self, service, rule):
+              self.service = service
+              self.rule = rule
+
+          def fee(self):
+              return self.rule(self.service.fee())
+
+      def add(n):
+          return n + 10
+
+      def double(n):
+          return n * 2
+
+      print(Change(Change(Base(), add), double).fee())
+      print(Change(Change(Base(), double), add).fee())
+    output: |
+      100
+      90
+    explanation: |
+      The outer wrapper receives the inner result. In the first call the extra ten is doubled too. In the second call it is added after doubling.
+
+  - id: lazy-table
+    title: A proxy that can try again
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `LazyTable(load)`. On the first `lookup(key)` call, use `load()` to get a dictionary. Reuse it even if it is empty. Return `None` for an absent key. If loading raises an error, let the caller see it and try loading again on the next call.
+    starter: |
+      class LazyTable:
+          pass
+    solution: |
+      class LazyTable:
+          def __init__(self, load):
+              self.load = load
+              self.table = None
+
+          def lookup(self, key):
+              if self.table is None:
+                  self.table = self.load()
+              return self.table.get(key)
+    hints:
+      - "Keep a separate marker for a table that has never loaded."
+      - "An exception interrupts the assignment."
+    explanation: |
+      The assignment takes place only after a successful return. An empty dictionary is a loaded table. Checking `is None` distinguishes it from a table we have yet to load.
+    tests:
+      - name: loads once and only on demand
+        code: |
+          calls = []
+          def load():
+              calls.append(1)
+              return {"A": 0}
+          proxy = LazyTable(load)
+          assert calls == []
+          assert proxy.lookup("A") == 0
+          assert proxy.lookup("B") is None
+          assert calls == [1]
+      - name: an empty table
+        code: |
+          tables = iter([{}])
+          p = LazyTable(tables.__next__)
+          assert p.lookup("a") is None and p.lookup("b") is None
+      - name: recovers from failure
+        code: |
+          calls = []
+          def load():
+              calls.append(1)
+              if len(calls) == 1:
+                  raise OSError("Offline")
+              return {"A": 8}
+          p = LazyTable(load)
+          try:
+              p.lookup("A")
+          except OSError:
+              pass
+          else:
+              assert False, "Report the first failure"
+          assert p.lookup("A") == 8

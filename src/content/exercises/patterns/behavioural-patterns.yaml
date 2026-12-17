@@ -1,0 +1,216 @@
+items:
+  - id: pick-rule
+    title: Use the supplied rule
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `payable(amount, discount)`. Call the given function with the amount. Subtract its answer and return the price, with a minimum of zero.
+    starter: |
+      def payable(amount, discount):
+          return amount
+    solution: |
+      def payable(amount, discount):
+          return max(0, amount - discount(amount))
+    hints:
+      - "The function returns the saving."
+    explanation: |
+      A strategy can be any callable with the agreed behaviour. The minimum applies to the final price for every rule.
+    tests:
+      - { name: percentage, call: "payable(200, lambda n: n // 10)", expected: "180" }
+      - { name: large coupon, call: "payable(30, lambda n: 50)", expected: "0" }
+      - { name: no discount, call: "payable(80, lambda n: 0)", expected: "80" }
+
+  - id: later
+    title: When does a job run?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Which values are already bound when the loop ends?
+    code: |
+      from functools import partial
+
+      jobs = []
+      for n in range(3):
+          jobs.append(partial(print, "Job", n))
+      print("Ready")
+      for job in reversed(jobs):
+          job()
+    output: |
+      Ready
+      Job 2
+      Job 1
+      Job 0
+    explanation: |
+      Each call to `partial` remembers the current integer. The jobs do their printing only when the second loop calls them, in reverse order.
+
+  - id: moves
+    title: An order cannot be sent twice
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      Fix `advance(state, action)`. A new order can be paid or cancelled. Only a paid order can be sent. No other transition is allowed. Raise `ValueError` on any invalid move.
+    starter: |
+      def advance(state, action):
+          return {"pay": "paid", "send": "sent", "cancel": "cancelled"}[action]
+    solution: |
+      def advance(state, action):
+          moves = {
+              ("new", "pay"): "paid",
+              ("new", "cancel"): "cancelled",
+              ("paid", "send"): "sent",
+          }
+          if (state, action) not in moves:
+              raise ValueError("Invalid move")
+          return moves[state, action]
+    hints:
+      - "Use a pair as the dictionary key."
+    explanation: |
+      A key made from the old state and the requested action describes exactly one transition. Looking up only the action loses the condition on the old state.
+    tests:
+      - { name: payment, call: "advance(\"new\", \"pay\")", expected: "\"paid\"" }
+      - { name: send, call: "advance(\"paid\", \"send\")", expected: "\"sent\"" }
+      - { name: cancel, call: "advance(\"new\", \"cancel\")", expected: "\"cancelled\"" }
+      - { name: already sent, call: "advance(\"sent\", \"send\")", raises: ValueError }
+      - { name: unpaid, call: "advance(\"new\", \"send\")", raises: ValueError }
+      - { name: unknown, call: "advance(\"paid\", \"refund\")", raises: ValueError }
+
+  - id: first-handler
+    title: The first quote
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `quote(code, handlers)`. Ask each handler in turn by calling it with the code. A handler that cannot help returns `None`. Return the first available price, including zero. Return `None` if nobody can help.
+    starter: |
+      def quote(code, handlers):
+          pass
+    solution: |
+      def quote(code, handlers):
+          for handler in handlers:
+              price = handler(code)
+              if price is not None:
+                  return price
+          return None
+    hints:
+      - "Return from the loop at the first usable answer."
+    explanation: |
+      A free delivery is an answer. Checking explicitly for `None` lets the chain stop even for a zero price.
+    tests:
+      - { name: no match, call: "quote(\"A\", [lambda code: None])", expected: "None" }
+      - { name: no handlers, call: "quote(\"B\", [])", expected: "None" }
+      - { name: uses the code, call: "quote(\"ABC\", [len])", expected: "3" }
+      - name: free quote ends the search
+        code: |
+          def fail(code):
+              raise AssertionError("Stop at zero")
+          assert quote("A", [lambda c: None, lambda c: 0, fail]) == 0
+
+  - id: shelves
+    title: Walk through a warehouse
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `Shelves(rows)` for a list of lists. Iterating over the object must yield each item in order, skipping empty shelves. Each new iteration should see the latest contents. Do not build a combined list.
+    starter: |
+      class Shelves:
+          def __init__(self, rows):
+              self.rows = rows
+    solution: |
+      class Shelves:
+          def __init__(self, rows):
+              self.rows = rows
+
+          def __iter__(self):
+              for row in self.rows:
+                  yield from row
+    hints:
+      - "Use `yield from` inside `__iter__`."
+    explanation: |
+      Each call to `__iter__` creates a fresh generator. The next shelf is read only when the current one runs out.
+    tests:
+      - { name: empty shelves, call: "list(Shelves([[], [1, 2], [], [3]]))", expected: "[1, 2, 3]" }
+      - name: latest contents
+        code: |
+          rows = [[1]]
+          s = Shelves(rows)
+          assert list(s) == [1]
+          rows[0].append(2)
+          assert list(s) == [1, 2]
+      - name: reads lazily
+        code: |
+          class Later:
+              def __iter__(self):
+                  raise AssertionError("Too early")
+          assert next(iter(Shelves([[1], Later()]))) == 1
+
+  - id: template
+    title: Which part should vary?
+    type: concept
+    difficulty: medium
+    prompt: |
+      An exporter reads rows, validates them, formats them and saves the result. Only formatting differs between two exports. Would you begin with Template Method or a Strategy? What change might make you reconsider?
+    explanation: |
+      One formatting function passed as a strategy is enough. The caller can choose the format while one function handles the rest. If a family of exporters later needs several related steps to vary together, a base class with a fixed sequence and overridable steps may make that relationship clearer.
+
+  - id: subscriptions
+    title: A listener that leaves
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `Bus` with `on(event, callback)`, `off(event, callback)` and `emit(event, value)`. Each callback should run once per event in registration order. Ignore duplicate registrations and removals of absent callbacks. Use the listeners present at the start of each emission. A change inside a callback applies on the next emission.
+    starter: |
+      class Bus:
+          pass
+    solution: |
+      class Bus:
+          def __init__(self):
+              self.listeners = {}
+
+          def on(self, event, callback):
+              group = self.listeners.setdefault(event, [])
+              if callback not in group:
+                  group.append(callback)
+
+          def off(self, event, callback):
+              group = self.listeners.get(event, [])
+              if callback in group:
+                  group.remove(callback)
+
+          def emit(self, event, value):
+              for callback in tuple(self.listeners.get(event, ())):
+                  callback(value)
+    hints:
+      - "Group callbacks by event name."
+      - "Make a snapshot before you start calling listeners."
+    explanation: |
+      A separate list per event preserves order. The tuple captures the current listeners, so removing a listener cannot change the iteration in progress. Each bus owns its own dictionary.
+    tests:
+      - name: independent events and buses
+        code: |
+          a = Bus()
+          out = []
+          a.on("paid", out.append)
+          a.on("paid", out.append)
+          Bus().emit("paid", 1)
+          a.emit("sent", 2)
+          a.emit("paid", 3)
+          a.off("paid", out.append)
+          a.off("paid", out.append)
+          a.emit("paid", 4)
+          assert out == [3], out
+      - name: changes take effect next time
+        code: |
+          bus = Bus()
+          log = []
+          def first(n):
+              log.append(n)
+              bus.off("go", second)
+              bus.on("go", third)
+          def second(n):
+              log.append(n * 10)
+          def third(n):
+              log.append(n * 100)
+          bus.on("go", first)
+          bus.on("go", second)
+          bus.emit("go", 1)
+          bus.emit("go", 2)
+          assert log == [1, 10, 2, 200], log

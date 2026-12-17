@@ -1,0 +1,175 @@
+items:
+  - id: zero-stock
+    title: The last item was sold
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Which products have a known stock count? Compare the two defaults.
+    code: |
+      stock = {"pen": 0, "book": 3}
+      for code in ["pen", "bag"]:
+          print(stock.get(code, "unknown"), stock.get(code) or "unknown")
+    output: |
+      0 unknown
+      unknown unknown
+    explanation: |
+      `get` supplies its default only for a missing key. The `or` expression also replaces a valid zero.
+
+  - id: line-numbers
+    title: Number the missing marks
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `missing(rows)`. Each pair contains a name and a mark. Return the line numbers where the mark is `None`. The first row comes from line 2. The input may be an iterator.
+    starter: |
+      def missing(rows):
+          return []
+    solution: |
+      def missing(rows):
+          return [line for line, (name, mark) in enumerate(rows, 2) if mark is None]
+    hints:
+      - "Start `enumerate` at 2."
+    explanation: |
+      Unpacking gives each mark a name. Using `is None` keeps zero separate from a missing entry.
+    tests:
+      - { name: zero is a mark, call: "missing(iter([(\"A\", 0), (\"B\", None), (\"C\", None)]))", expected: "[3, 4]" }
+      - { name: no rows, call: "missing([])", expected: "[]" }
+      - { name: first row, call: "missing([(\"A\", None)])", expected: "[2]" }
+
+  - id: strict-pairs
+    title: Do not lose a student
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Fix `register(names, marks)`. Return a list of pairs. Raise `ValueError` if either input has extra entries. Both can be iterators.
+    starter: |
+      def register(names, marks):
+          return list(zip(names, marks))
+    solution: |
+      def register(names, marks):
+          return list(zip(names, marks, strict=True))
+    hints:
+      - "Which option of `zip` checks both lengths?"
+    explanation: |
+      `strict=True` checks for a mismatch as the list consumes the pairs. Neither input needs a length.
+    tests:
+      - { name: a pair, call: "register(iter([\"A\"]), iter([0]))", expected: "[(\"A\", 0)]" }
+      - { name: extra mark, call: "register([], [5])", raises: ValueError }
+      - { name: missing mark, call: "register([\"A\"], [])", raises: ValueError }
+
+  - id: group
+    title: Lists that disappear
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      Group the pairs `(city, name)` by city. Keep names in input order, including repeats. Fix the starter so that it saves each list.
+    starter: |
+      def group(rows):
+          result = {}
+          for city, name in rows:
+              result.get(city, []).append(name)
+          return result
+    solution: |
+      def group(rows):
+          result = {}
+          for city, name in rows:
+              result.setdefault(city, []).append(name)
+          return result
+    hints:
+      - "Which method inserts a missing value?"
+    explanation: |
+      `get` returned a fresh list and the code lost it immediately. `setdefault` stores the first list and returns it on later visits.
+    tests:
+      - { name: two cities, call: "group([(\"Goa\", \"A\"), (\"Pune\", \"B\"), (\"Goa\", \"C\"), (\"Goa\", \"A\")])", expected: "{\"Goa\": [\"A\", \"C\", \"A\"], \"Pune\": [\"B\"]}" }
+      - { name: no rows, call: "group([])", expected: "{}" }
+
+  - id: first-number
+    title: The first valid adjustment
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Return the first text that `int` can convert, as an integer. Accept signs, spaces and zero. Stop reading immediately. Return `None` if no text works. Let a `TypeError` reach the caller.
+    starter: |
+      def adjustment(values):
+          for text in values:
+              if text.isdigit():
+                  return int(text)
+    solution: |
+      def adjustment(values):
+          for text in values:
+              try:
+                  return int(text)
+              except ValueError:
+                  continue
+          return None
+    hints:
+      - "Use EAFP for one value at a time."
+    explanation: |
+      Trying the conversion gives exactly the rules of `int`. A small `try` and a specific exception keep other errors visible.
+    tests:
+      - { name: a refund, call: "adjustment([\"bad\", \" -3 \", \"4\"])", expected: "-3" }
+      - { name: no number, call: "adjustment([\"\"])", expected: "None" }
+      - { name: wrong type, call: "adjustment([None])", raises: TypeError }
+      - name: stops at zero
+        code: |
+          def values():
+              yield "0"
+              raise AssertionError("Read too far")
+          assert adjustment(values()) == 0, "Keep zero"
+
+  - id: file-owner
+    title: Who closes the file?
+    type: concept
+    difficulty: medium
+    prompt: |
+      A helper accepts an open file, writes a heading and closes it with `with output:`. The caller then tries to write the rows. Why does this fail? How would you support an object with just a `write` method?
+    explanation: |
+      Leaving the helper closes the file before the caller can write the rows. Let the caller that opened the file manage the `with` block. The helper can just call `output.write`. It can then accept any object with the required method.
+
+  - id: write-missing
+    title: A register with line numbers
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write `write_missing(names, marks, output)`. Pair the inputs strictly. For each missing mark write a line like `3: Ravi` followed by a newline. Start numbering at 2. Return the number of lines written. On unequal lengths raise `ValueError` before writing anything. Leave the output open.
+    starter: |
+      def write_missing(names, marks, output):
+          return 0
+    solution: |
+      def write_missing(names, marks, output):
+          pairs = zip(names, marks, strict=True)
+          lines = [f"{i}: {name}\n" for i, (name, mark) in enumerate(pairs, 2)
+                   if mark is None]
+          for line in lines:
+              output.write(line)
+          return len(lines)
+    hints:
+      - "Collect only the messages that need to be written."
+      - "A mismatch can occur after several valid pairs."
+    explanation: |
+      Preparing the messages first lets `zip` finish its length check before the first write. This uses extra memory for missing entries. The caller owns the output.
+    tests:
+      - name: keeps zero and handles iterators
+        code: |
+          from io import StringIO
+          out = StringIO()
+          n = write_missing(iter(["A", "Ravi", "Mira"]), [0, None, None], out)
+          assert n == 2 and out.getvalue() == "3: Ravi\n4: Mira\n", "Check the lines"
+      - name: no partial output
+        code: |
+          from io import StringIO
+          out = StringIO()
+          try:
+              write_missing(["A", "B"], [None], out)
+          except ValueError:
+              assert out.getvalue() == "", "Check lengths before writing"
+          else:
+              assert False, "Reject a mismatch"
+      - name: only a write method
+        code: |
+          class Sink:
+              def write(self, text):
+                  self.text = text
+          sink = Sink()
+          assert write_missing(["A"], [None], sink) == 1
+          assert sink.text == "2: A\n"
