@@ -1,0 +1,253 @@
+items:
+  - id: two-objects
+    title: Two counters
+    type: predict-the-output
+    difficulty: easy
+    prompt: How many objects are there?
+    code: |
+      class Counter:
+          def __init__(self):
+              self.value = 0
+
+          def add(self):
+              self.value += 1
+
+
+      a = Counter()
+      b = Counter()
+      c = a
+      a.add()
+      c.add()
+      b.add()
+      print(a.value, b.value, c.value)
+    output: |
+      2 1 2
+    explanation: |
+      There are two objects. `c = a` only gives a second name to the first one, so both calls change the same counter.
+
+  - id: rectangle
+    title: A rectangle
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write a class `Rectangle` with the attributes `width` and `height`:
+
+      - `area()` returns the area.
+      - `scale(factor)` multiplies both sides, and returns nothing.
+      - The repr of a 3 by 4 rectangle is `Rectangle(3, 4)`.
+    starter: |
+      class Rectangle:
+          def __init__(self, width, height):
+              pass
+    solution: |
+      class Rectangle:
+          def __init__(self, width, height):
+              self.width = width
+              self.height = height
+
+          def area(self):
+              return self.width * self.height
+
+          def scale(self, factor):
+              self.width *= factor
+              self.height *= factor
+
+          def __repr__(self):
+              return f"Rectangle({self.width}, {self.height})"
+    hints:
+      - Store both values with `self.` in `__init__`.
+      - '`__repr__` must return a string.'
+    explanation: |
+      `area` only reads, and `scale` changes the object. `scale` returns nothing, like `list.sort`, so that nobody expects a new rectangle.
+    tests:
+      - { name: calculates the area, call: 'Rectangle(3, 4).area()', expected: '12' }
+      - { name: has a repr, call: 'repr(Rectangle(3, 4))', expected: '"Rectangle(3, 4)"' }
+      - name: changes its size
+        code: |
+          shape = Rectangle(3, 4)
+          assert shape.scale(2) is None
+          assert (shape.width, shape.height) == (6, 8)
+
+  - id: lost-steps
+    title: The steps are lost
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      After `walk(100)` and `walk(50)`, the attribute `steps` should be `150`. It stays `0`. Correct the class.
+    starter: |
+      class Tracker:
+          def __init__(self):
+              self.steps = 0
+
+          def walk(self, count):
+              steps = self.steps + count
+    solution: |
+      class Tracker:
+          def __init__(self):
+              self.steps = 0
+
+          def walk(self, count):
+              self.steps += count
+    hints:
+      - To what does the name `steps` belong in `walk`?
+    explanation: |
+      `steps` without `self.` is a local name. It disappears at the end of the method. Only `self.steps` belongs to the object.
+    tests:
+      - name: adds the steps
+        code: |
+          tracker = Tracker()
+          tracker.walk(100)
+          tracker.walk(50)
+          assert tracker.steps == 150, f"steps is {tracker.steps}"
+
+  - id: playlist
+    title: A playlist
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write a class `Playlist`. `Playlist("Morning")` creates an empty list with a `name`.
+
+      - `add(title, seconds)` adds a song. The seconds must be more than 0, otherwise raise a `ValueError`.
+      - `remove(title)` removes the first song with this title. If it does not exist, raise a `ValueError`.
+      - `duration()` returns the total time as text, such as `"6:05"`.
+    starter: |
+      class Playlist:
+          def __init__(self, name):
+              self.name = name
+
+          def add(self, title, seconds):
+              pass
+
+          def remove(self, title):
+              pass
+
+          def duration(self):
+              return "0:00"
+    solution: |
+      class Playlist:
+          def __init__(self, name):
+              self.name = name
+              self.songs = []
+
+          def add(self, title, seconds):
+              if seconds <= 0:
+                  raise ValueError(f"seconds must be positive, got {seconds}")
+              self.songs.append((title, seconds))
+
+          def remove(self, title):
+              for song in self.songs:
+                  if song[0] == title:
+                      self.songs.remove(song)
+                      return
+              raise ValueError(f"no song named {title!r}")
+
+          def duration(self):
+              total = sum(seconds for _, seconds in self.songs)
+              minutes, seconds = divmod(total, 60)
+              return f"{minutes}:{seconds:02}"
+    hints:
+      - Create an empty list in `__init__`, not in the parameter list.
+      - '`divmod(total, 60)` gives minutes and seconds.'
+      - '`{seconds:02}` always shows two digits.'
+    explanation: |
+      Removing an item during the loop is safe here, because the method returns at once. The rule for the seconds is in one place, so a wrong song can never get into the list through `add`.
+    tests:
+      - name: adds the time
+        code: |
+          songs = Playlist("Morning")
+          songs.add("One", 200)
+          songs.add("Two", 165)
+          assert songs.duration() == "6:05", songs.duration()
+          songs.remove("One")
+          assert songs.duration() == "2:45", songs.duration()
+      - { name: is empty at first, call: 'Playlist("x").duration()', expected: '"0:00"' }
+      - { name: refuses a wrong time, call: 'Playlist("x").add("One", 0)', raises: ValueError }
+      - { name: refuses an unknown title, call: 'Playlist("x").remove("One")', raises: ValueError }
+
+  - id: functions-to-class
+    title: From functions to a class
+    type: refactor
+    difficulty: medium
+    prompt: |
+      The three functions always need the same dictionary. Turn them into a class `Cart` with the methods `add(name, price)`, `total()` and `clear()`. Keep the rule for the price. The program should still print `910` and `0`.
+    starter: |
+      def new_cart():
+          return {"items": []}
+
+
+      def add_item(cart, name, price):
+          if price < 0:
+              raise ValueError("price must not be negative")
+          cart["items"].append((name, price))
+
+
+      def cart_total(cart):
+          return sum(price for _, price in cart["items"])
+
+
+      def clear_cart(cart):
+          cart["items"] = []
+
+
+      cart = new_cart()
+      add_item(cart, "pen", 10)
+      add_item(cart, "bag", 900)
+      print(cart_total(cart))
+      clear_cart(cart)
+      print(cart_total(cart))
+    solution: |
+      class Cart:
+          def __init__(self):
+              self.items = []
+
+          def add(self, name, price):
+              if price < 0:
+                  raise ValueError("price must not be negative")
+              self.items.append((name, price))
+
+          def total(self):
+              return sum(price for _, price in self.items)
+
+          def clear(self):
+              self.items = []
+
+
+      cart = Cart()
+      cart.add("pen", 10)
+      cart.add("bag", 900)
+      print(cart.total())
+      cart.clear()
+      print(cart.total())
+    hints:
+      - '`new_cart` becomes `__init__`.'
+      - The parameter `cart` becomes `self`.
+    explanation: |
+      The names became shorter, because `cart.total()` already says what is added. Everything about a cart is now in one place, and the data cannot be mixed up with another dictionary.
+    tests:
+      - name: prints the same
+        stdout: |
+          910
+          0
+      - name: has separate carts
+        code: |
+          first, second = Cart(), Cart()
+          first.add("pen", 10)
+          assert second.total() == 0, "The carts share their items"
+      - { name: keeps the rule, call: 'Cart().add("pen", -1)', raises: ValueError }
+
+  - id: class-or-function
+    title: Is a class needed?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Would you write a class? Give a reason.
+
+      1. Convert a date from one text format into another.
+      2. A game character with a name, health, a position, and the actions "move" and "take damage".
+      3. The answer of a weather service, from which you need only the temperature.
+      4. Five functions that all take `host`, `port` and `password` as their first arguments.
+    explanation: |
+      1. **No.** A function is enough. There is nothing to remember.
+      2. **Yes.** Data and behaviour belong together, and there are rules. For example, the health must not go below 0.
+      3. **No.** Read the value from the dictionary. A class would only copy the data.
+      4. **Yes.** The repeated arguments show that the functions share data. A class `Connection` stores the three values once.

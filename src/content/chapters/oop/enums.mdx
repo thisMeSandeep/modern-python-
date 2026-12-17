@@ -1,0 +1,330 @@
+---
+title: Enums
+summary: Describe a fixed set of choices, such as the states of an order, so that a misspelled value is found at once.
+runtime: browser
+outcomes:
+  - Define an enum and use its members.
+  - Convert between a stored value and a member.
+  - Choose between Enum, StrEnum, IntEnum and Flag.
+  - Use an enum with match.
+prerequisites:
+  - oop/classes-and-objects
+concepts:
+  - { id: the-problem-with-strings, title: Enums and string literals }
+  - { id: defining-an-enum, title: 'Enum, names and values' }
+  - { id: from-a-value-to-a-member, title: Lookup by value }
+  - { id: automatic-values, title: auto }
+  - { id: enums-with-match, title: match }
+  - { id: methods-in-an-enum, title: Methods and properties }
+  - { id: members-that-are-also-text-or-numbers, title: StrEnum and IntEnum }
+  - { id: combining-options, title: Flag }
+  - { id: when-an-enum-is-useful, title: Enums and constants }
+---
+
+An order is new, paid, shipped or cancelled. A traffic light is red, yellow or green. Such values come from a small, fixed set. An **enum**, short for "enumeration", describes this set.
+
+## The problem with strings
+
+Many programs use strings for this:
+
+<Example title="A misspelled state">
+
+```python
+def can_cancel(status):
+    return status == "new" or status == "paid"
+
+
+print(can_cancel("paid"))
+print(can_cancel("Paid"))
+print(can_cancel("payed"))
+```
+
+```text
+True
+False
+False
+```
+
+</Example>
+
+The last two calls contain mistakes, but there is no error, only a wrong answer. And where is the list of all possible states? You must search the whole program.
+
+## Defining an enum
+
+<Example title="The states of an order">
+
+```python
+from enum import Enum
+
+
+class Status(Enum):
+    NEW = "new"
+    PAID = "paid"
+    SHIPPED = "shipped"
+
+
+status = Status.PAID
+print(status)
+print(status.name, status.value)
+print(status is Status.PAID, status == Status.NEW)
+print([member.name for member in Status])
+```
+
+```text
+Status.PAID
+PAID paid
+True False
+['NEW', 'PAID', 'SHIPPED']
+```
+
+</Example>
+
+`Status.PAID` is a **member**. It has a name and a value. The members are created once, and no others can be added. They are constants, so their names are written in capital letters.
+
+A misspelled name is now an error at once:
+
+<Example title="The mistake is found" raises="AttributeError">
+
+```python
+from enum import Enum
+
+
+class Status(Enum):
+    NEW = "new"
+    PAID = "paid"
+
+
+print(Status.PAYED)
+```
+
+```text
+AttributeError: type object 'Status' has no attribute 'PAYED'. Did you mean: 'PAID'?
+```
+
+</Example>
+
+Editors can also offer the list of members while you type.
+
+<Callout type="mistake" title="comparing a member with a string">
+`Status.PAID == "paid"` is `False`. A member of a normal enum is equal only to itself. Convert the string first, as shown below, and compare members with members.
+</Callout>
+
+## From a value to a member
+
+Data from a file or a form contains the value, such as `"paid"`. Call the enum to get the member:
+
+<Example title="Reading stored values">
+
+```python
+from enum import Enum
+
+
+class Status(Enum):
+    NEW = "new"
+    PAID = "paid"
+
+
+print(Status("paid"))
+print(Status["PAID"])
+
+try:
+    Status("lost")
+except ValueError as error:
+    print(error)
+```
+
+```text
+Status.PAID
+Status.PAID
+'lost' is not a valid Status
+```
+
+</Example>
+
+Round brackets search by value, and square brackets search by name. A wrong value raises a `ValueError`, so the conversion is also a check. Do it where the data enters your program, and use only members inside. When you save, write `status.value`.
+
+## Automatic values
+
+If the value has no meaning, let `auto` choose it:
+
+<Example title="Numbers from auto">
+
+```python
+from enum import Enum, auto
+
+
+class Direction(Enum):
+    NORTH = auto()
+    EAST = auto()
+    SOUTH = auto()
+
+
+print(list(Direction))
+```
+
+```text
+[<Direction.NORTH: 1>, <Direction.EAST: 2>, <Direction.SOUTH: 3>]
+```
+
+</Example>
+
+Do not use `auto` with a normal enum if the values are stored in a file or a database. If somebody inserts a new member in the middle later, all the following numbers change, and the old data gets a different meaning.
+
+Two members with the same value are not two members. The second becomes another name for the first. The decorator `@unique` refuses this.
+
+## Enums with match
+
+Enums and [match](/learn/control-flow/pattern-matching/) work well together:
+
+<Example title="One case for each member">
+
+```python
+from enum import Enum
+
+
+class Status(Enum):
+    NEW = "new"
+    PAID = "paid"
+    SHIPPED = "shipped"
+
+
+def message(status):
+    match status:
+        case Status.NEW:
+            return "Please pay"
+        case Status.PAID:
+            return "We are packing"
+        case Status.SHIPPED:
+            return "On the way"
+
+
+print(message(Status("paid")))
+```
+
+```text
+We are packing
+```
+
+</Example>
+
+Write the full name, `Status.NEW`. A name without a dot, `case NEW:`, would be a new variable that matches everything.
+
+## Methods in an enum
+
+An enum is a class, so it can have methods and properties. Rules about the members belong here.
+
+<Example title="Which step is allowed?">
+
+```python
+from enum import Enum
+
+
+class Status(Enum):
+    NEW = "new"
+    PAID = "paid"
+    SHIPPED = "shipped"
+
+    @property
+    def can_cancel(self):
+        return self in {Status.NEW, Status.PAID}
+
+
+for status in Status:
+    print(status.value, status.can_cancel)
+```
+
+```text
+new True
+paid True
+shipped False
+```
+
+</Example>
+
+Members can be used in sets and as dictionary keys. A dictionary such as `LABELS = {Status.NEW: "New order"}` is often simpler than a method.
+
+## Members that are also text or numbers
+
+Sometimes a member must work directly as a string, for example for JSON or for an existing function. `StrEnum`, available from Python 3.11, is for this. With `IntEnum`, the members are also numbers and can be compared.
+
+<Example title="StrEnum and IntEnum">
+
+```python
+import json
+from enum import IntEnum, StrEnum, auto
+
+
+class Colour(StrEnum):
+    RED = auto()
+    GREEN = auto()
+
+
+class Priority(IntEnum):
+    LOW = 1
+    HIGH = 3
+
+
+print(Colour.RED, Colour.RED == "red")
+print(json.dumps({"colour": Colour.GREEN}))
+print(Priority.HIGH > Priority.LOW)
+print(sorted([Priority.HIGH, Priority.LOW])[0].name)
+```
+
+```text
+red True
+{"colour": "green"}
+True
+LOW
+```
+
+</Example>
+
+In a `StrEnum`, `auto()` gives the name in small letters. This convenience has a price: `Priority.HIGH == 3` is true, and so is a comparison with a member of a completely different `IntEnum` that has the value 3. So take a normal `Enum` first, and choose the others only for a reason.
+
+## Combining options
+
+A `Flag` is a set of options that can be combined with `|`. The typical example is permissions.
+
+<Example title="Permissions">
+
+```python
+from enum import Flag, auto
+
+
+class Permission(Flag):
+    READ = auto()
+    WRITE = auto()
+    DELETE = auto()
+
+
+editor = Permission.READ | Permission.WRITE
+print(Permission.WRITE in editor)
+print(Permission.DELETE in editor)
+print(editor)
+```
+
+```text
+True
+False
+Permission.READ|WRITE
+```
+
+</Example>
+
+A normal set of enum members, `{Permission.READ, Permission.WRITE}`, does the same, and many readers find it easier. `Flag` is useful when the combination must be stored as one number.
+
+## When an enum is useful
+
+<Compare label="Ways to describe a fixed choice">
+
+| Way                          | Good for                                                   |
+| ---------------------------- | ---------------------------------------------------------- |
+| `bool`                       | Exactly two states, which are clear as yes and no          |
+| Enum                         | Three or more choices that are used in several places      |
+| Constants, `MAX_SIZE = 10`   | Single values that do not belong to a set                  |
+| `Literal["asc", "desc"]`     | A small option of one function, checked by a type checker  |
+| A database table             | Choices that users can add, such as categories             |
+
+</Compare>
+
+If the set changes while the program runs, an enum is wrong. You would have to change the code for each new product category. [Advanced Typing](/learn/typing/advanced-typing/) explains `Literal`.

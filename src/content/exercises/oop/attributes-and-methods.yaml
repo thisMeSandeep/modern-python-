@@ -1,0 +1,180 @@
+items:
+  - id: class-or-object
+    title: Class or object?
+    type: predict-the-output
+    difficulty: medium
+    prompt: Reading goes up to the class. What about writing?
+    code: |
+      class Shop:
+          city = "Pune"
+
+          def move(self, city):
+              self.city = city
+
+
+      a = Shop()
+      b = Shop()
+      a.move("Goa")
+      Shop.city = "Delhi"
+      print(a.city, b.city, Shop().city)
+    output: |
+      Goa Delhi Delhi
+    explanation: |
+      `move` creates an attribute in the object `a`. It hides the class attribute, so the later change of `Shop.city` is not visible through `a`. `b` has no attribute of its own, and reads the one of the class.
+
+  - id: shared-marks
+    title: All students have the same marks
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The marks of one student also appear for all others. Correct the class. `passed` must stay a class attribute.
+    starter: |
+      class Student:
+          passed = 40
+          marks = []
+
+          def __init__(self, name):
+              self.name = name
+
+          def add_mark(self, mark):
+              self.marks.append(mark)
+
+          def has_passed(self):
+              return min(self.marks) >= self.passed
+    solution: |
+      class Student:
+          passed = 40
+
+          def __init__(self, name):
+              self.name = name
+              self.marks = []
+
+          def add_mark(self, mark):
+              self.marks.append(mark)
+
+          def has_passed(self):
+              return min(self.marks) >= self.passed
+    hints:
+      - How many lists does the class body create?
+    explanation: |
+      The list in the class body was created once, for all students. The number `passed` is different. It is the same for everybody on purpose, and it cannot be changed in place.
+    tests:
+      - name: has separate marks
+        code: |
+          asha, ravi = Student("Asha"), Student("Ravi")
+          asha.add_mark(80)
+          ravi.add_mark(30)
+          assert asha.marks == [80], f"The marks of Asha are {asha.marks}"
+          assert asha.has_passed() and not ravi.has_passed()
+      - name: keeps the class attribute
+        code: |
+          asha = Student("Asha")
+          asha.add_mark(45)
+          Student.passed = 50
+          assert not asha.has_passed(), "passed is no longer a class attribute"
+
+  - id: from-text
+    title: A second constructor
+    type: implement
+    difficulty: medium
+    prompt: |
+      Add a class method `from_text(text)` to `Colour`. `Colour.from_text("#ff8000")` creates a colour with `red=255`, `green=128` and `blue=0`. If the text does not begin with `#` or does not have 7 characters, raise a `ValueError`.
+
+      `int("ff", 16)` converts a number with base 16.
+    starter: |
+      class Colour:
+          def __init__(self, red, green, blue):
+              self.red = red
+              self.green = green
+              self.blue = blue
+    solution: |
+      class Colour:
+          def __init__(self, red, green, blue):
+              self.red = red
+              self.green = green
+              self.blue = blue
+
+          @classmethod
+          def from_text(cls, text):
+              if len(text) != 7 or not text.startswith("#"):
+                  raise ValueError(f"expected a colour such as #ff8000, got {text!r}")
+              return cls(int(text[1:3], 16), int(text[3:5], 16), int(text[5:7], 16))
+    hints:
+      - Use the decorator `@classmethod`, and `cls` as the first parameter.
+      - '`text[1:3]` contains the red part.'
+    explanation: |
+      `__init__` stays simple and takes three numbers. With `cls`, the method also creates the right type for a subclass.
+    tests:
+      - name: reads a colour
+        code: |
+          colour = Colour.from_text("#ff8000")
+          assert (colour.red, colour.green, colour.blue) == (255, 128, 0)
+      - name: works for a subclass
+        code: |
+          class Paint(Colour):
+              pass
+          assert type(Colour.from_text("#000000")) is Colour
+          assert type(Paint.from_text("#000000")) is Paint, "Use cls, not Colour"
+      - { name: refuses other text, call: 'Colour.from_text("red")', raises: ValueError }
+
+  - id: next-number
+    title: Numbers for tickets
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      Each new ticket should get the next number: 1, 2, 3. At present, every ticket has the number 1. Correct the class.
+    starter: |
+      class Ticket:
+          last_number = 0
+
+          def __init__(self, title):
+              self.title = title
+              self.last_number += 1
+              self.number = self.last_number
+    solution: |
+      class Ticket:
+          last_number = 0
+
+          def __init__(self, title):
+              self.title = title
+              Ticket.last_number += 1
+              self.number = Ticket.last_number
+    hints:
+      - '`self.last_number += 1` reads from the class. Where does it write?'
+    explanation: |
+      `self.last_number += 1` means `self.last_number = self.last_number + 1`. It reads 0 from the class, and writes 1 into the object. The class attribute stays 0. In a real system with several servers, such numbers come from the database.
+    tests:
+      - name: gives the next number
+        code: |
+          numbers = [Ticket("a").number, Ticket("b").number, Ticket("c").number]
+          assert numbers == [1, 2, 3], f"The numbers are {numbers}"
+
+  - id: choose-method
+    title: Which kind of method?
+    type: concept
+    difficulty: medium
+    prompt: |
+      The class `Recipe` has a title, a list of ingredients and a number of persons. Which kind of method fits?
+
+      1. `scale(persons)` changes the amounts.
+      2. `from_json(text)` creates a recipe from JSON.
+      3. `grams_to_cups(grams)` converts a number.
+      4. `is_vegetarian()` checks the ingredients.
+    explanation: |
+      1. **Instance method.** It changes one recipe.
+      2. **Class method.** There is no recipe yet. The method creates one with `cls(...)`.
+      3. **Static method, or better a function.** It needs neither a recipe nor the class. Other classes may need the conversion too, so a function in a module `units.py` is the best choice.
+      4. **Instance method.** It reads the data of one recipe.
+
+  - id: interview-classmethod
+    title: Why cls and not the name?
+    type: concept
+    difficulty: hard
+    prompt: |
+      An interviewer asks: "What is the difference between `@classmethod` and `@staticmethod`? And why should an alternative constructor return `cls(...)`, and not `Account(...)`?"
+    explanation: |
+      Both can be called without an object. A class method receives the **class** as its first argument, a static method receives nothing.
+
+      With inheritance, the difference matters. Suppose `SavingsAccount` is a subclass of `Account`. For `SavingsAccount.from_text("...")`, `cls` is `SavingsAccount`, so the result has the right type, and all methods of the subclass. With `Account(...)`, the result would be a plain `Account`, although the caller asked for something else.
+
+      So: a class method for constructors, and for work that concerns the whole class. A static method only for a helper that really belongs to the class. If in doubt, a normal function.

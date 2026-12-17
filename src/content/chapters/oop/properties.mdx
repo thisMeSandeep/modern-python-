@@ -1,0 +1,295 @@
+---
+title: Properties and Attribute Access
+summary: Check values when they are assigned, calculate attributes when they are read, and show which parts of a class are internal.
+runtime: browser
+outcomes:
+  - Mark internal attributes with an underscore.
+  - Turn an attribute into a property without changing the code that uses it.
+  - Validate a value with a setter.
+  - Explain how a property works inside.
+prerequisites:
+  - oop/attributes-and-methods
+  - exceptions/raising-exceptions
+concepts:
+  - { id: public-and-internal, title: Encapsulation by convention }
+  - { id: two-underscores, title: Name mangling }
+  - { id: a-property-that-calculates, title: property }
+  - { id: checking-with-a-setter, title: Setters and validation }
+  - { id: start-with-a-simple-attribute, title: No getters and setters }
+  - { id: when-a-property-is-wrong, title: Property or method }
+  - { id: attributes-that-do-not-exist, title: __getattr__ }
+  - { id: how-property-works, title: The descriptor idea }
+---
+
+An account should never have a negative balance. The method `withdraw` checks this. But what stops somebody from writing `account.balance = -500`? This chapter shows how a class protects its rules, and still stays simple to use.
+
+## Public and internal
+
+Some attributes are for everybody, and others only for the class itself. In Python, this is an agreement and not a lock. One underscore at the beginning means: **internal, please do not use from outside**.
+
+<Example title="An internal list">
+
+```python
+class Cart:
+    def __init__(self):
+        self._items = []
+
+    def add(self, name, price):
+        self._items.append((name, price))
+
+    def total(self):
+        return sum(price for _, price in self._items)
+
+
+cart = Cart()
+cart.add("pen", 10)
+print(cart.total())
+```
+
+```text
+10
+```
+
+</Example>
+
+`cart._items` would still work. Python trusts the developer. But everyone who writes it knows that it can break with the next version. The benefit is yours: you can change `_items` into a dictionary later, and no code outside is affected.
+
+This hiding of inner details is called **encapsulation**.
+
+## Two underscores
+
+With **two** underscores at the beginning, Python changes the name. It adds the name of the class.
+
+<Example title="The changed name">
+
+```python
+class Account:
+    def __init__(self):
+        self.__pin = 1234
+
+
+account = Account()
+print(vars(account))
+print(hasattr(account, "__pin"))
+```
+
+```text
+{'_Account__pin': 1234}
+False
+```
+
+</Example>
+
+This is called **name mangling**. It is not a protection for secrets, because `account._Account__pin` still works. Its purpose is another one: a subclass can have its own `__pin` without a conflict. You will need it rarely. One underscore is the normal choice.
+
+## A property that calculates
+
+A **property** looks like an attribute, but runs a method.
+
+<Example title="Always the right area">
+
+```python
+class Rectangle:
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+
+    @property
+    def area(self):
+        return self.width * self.height
+
+
+shape = Rectangle(3, 4)
+print(shape.area)
+shape.width = 10
+print(shape.area)
+```
+
+```text
+12
+40
+```
+
+</Example>
+
+You write `shape.area` without brackets. If `area` were stored in `__init__`, it would be wrong after the width changes. A value that can be calculated from others should normally not be stored.
+
+Without a setter, a property can only be read:
+
+<Example title="Read only" raises="AttributeError">
+
+```python
+class Circle:
+    def __init__(self, radius):
+        self.radius = radius
+
+    @property
+    def diameter(self):
+        return self.radius * 2
+
+
+Circle(5).diameter = 20
+```
+
+```text
+AttributeError: property 'diameter' of 'Circle' object has no setter
+```
+
+</Example>
+
+## Checking with a setter
+
+A **setter** runs at each assignment. Here it checks the new value.
+
+<Example title="No negative prices">
+
+```python
+class Product:
+    def __init__(self, name, price):
+        self.name = name
+        self.price = price
+
+    @property
+    def price(self):
+        return self._price
+
+    @price.setter
+    def price(self, value):
+        if value < 0:
+            raise ValueError(f"price must not be negative, got {value}")
+        self._price = value
+
+
+pen = Product("pen", 10)
+pen.price = 12
+print(pen.price)
+
+for action in [lambda: setattr(pen, "price", -5), lambda: Product("ink", -1)]:
+    try:
+        action()
+    except ValueError as error:
+        print(error)
+```
+
+```text
+12
+price must not be negative, got -5
+price must not be negative, got -1
+```
+
+</Example>
+
+The value is stored in `_price`, and the property `price` controls the access. Look at `__init__`: it assigns to `self.price`, **without** the underscore. So the check also runs for a new object, and the rule is written once.
+
+<Callout type="mistake" title="the property calls itself">
+Inside the getter, `return self.price` calls the getter again, without an end. You get a `RecursionError`. The inner name must be different, normally with an underscore.
+</Callout>
+
+## Start with a simple attribute
+
+In some languages, every attribute has two methods, `get_price` and `set_price`, from the beginning. The reason is that a later change would break all the code outside. In Python, this is not necessary.
+
+Start with a simple attribute:
+
+```python
+class Product:
+    def __init__(self, price):
+        self.price = price
+```
+
+If you need a check later, change it into a property. The code outside still writes `pen.price`, and notices nothing. So write a property only when you have a reason: a rule, a calculation, or a value that must not be changed.
+
+## When a property is wrong
+
+`shape.area` looks like reading a value. The reader expects that it is fast, and that nothing changes. So use a **method** if one of these is true:
+
+- It needs a lot of time, for example because it reads a file or asks a server.
+- It changes something.
+- It needs arguments.
+- It gives a different result each time.
+
+`user.load_orders()` is honest. `user.orders`, which secretly asks a database for two seconds, is a trap in a loop.
+
+If a calculation is slow and the object does not change, `functools.cached_property` calculates it once and keeps the result.
+
+## Attributes that do not exist
+
+Python calls the method `__getattr__` only when an attribute was **not** found in the normal way. It can pass the request on to another object:
+
+<Example title="Passing on to the inner object">
+
+```python
+class LoggedList:
+    def __init__(self, items):
+        self._items = items
+
+    def __getattr__(self, name):
+        print("using", name)
+        return getattr(self._items, name)
+
+
+numbers = LoggedList([3, 1, 2])
+numbers.append(4)
+print(numbers.count(1))
+```
+
+```text
+using append
+using count
+1
+```
+
+</Example>
+
+Use this with care. Editors cannot see which attributes exist, and a spelling mistake can get a strange answer. For an unknown name, `__getattr__` must raise an `AttributeError`. `getattr` does it for you here.
+
+The function `getattr(object, name, default)` reads an attribute whose name is in a string. `setattr` and `hasattr` belong to it.
+
+## How property works
+
+`property` is not a special rule of the language. Any object in a class can control the access to an attribute if it has the method `__get__`, and optionally `__set__`. Such an object is called a **descriptor**.
+
+<Example title="One check for many attributes">
+
+```python
+class Positive:
+    """A descriptor that accepts only numbers above 0."""
+
+    def __set_name__(self, owner, name):
+        self.name = "_" + name
+
+    def __get__(self, instance, owner):
+        return getattr(instance, self.name)
+
+    def __set__(self, instance, value):
+        if value <= 0:
+            raise ValueError(f"{self.name[1:]} must be positive, got {value}")
+        setattr(instance, self.name, value)
+
+
+class Box:
+    width = Positive()
+    height = Positive()
+
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+
+
+print(Box(2, 3).height)
+try:
+    Box(2, 0)
+except ValueError as error:
+    print(error)
+```
+
+```text
+3
+height must be positive, got 0
+```
+
+</Example>
+
+`self.width = width` calls `Positive.__set__`. In the same way, `property` calls your getter and setter. Methods also use this mechanism, so that `self` is filled in automatically.
+
+You will seldom write a descriptor. But many libraries use them, for example for the fields of a database table. Now you know what happens there.

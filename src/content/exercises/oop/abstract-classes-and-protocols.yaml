@@ -1,0 +1,276 @@
+items:
+  - id: duck-output
+    title: What fits?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Which of these objects has what the function needs?
+    code: |
+      class Robot:
+          def __len__(self):
+              return 3
+
+
+      def describe(thing):
+          try:
+              return f"length {len(thing)}"
+          except TypeError:
+              return "no length"
+
+
+      for thing in ["tea", Robot(), 42, {"a": 1}]:
+          print(describe(thing))
+    output: |
+      length 3
+      length 3
+      no length
+      length 1
+    explanation: |
+      `describe` does not ask for the type. Everything with a method `__len__` works, also a class of your own. This is duck typing.
+
+  - id: abstract-shape
+    title: Abstract shapes
+    type: implement
+    difficulty: easy
+    prompt: |
+      Make `Shape` an abstract class with an abstract method `area()`. Give it a normal method `is_larger_than(other)`, which compares the areas. Write the subclasses `Square(side)` and `Rectangle(width, height)`.
+    starter: |
+      class Shape:
+          pass
+    solution: |
+      from abc import ABC, abstractmethod
+
+
+      class Shape(ABC):
+          @abstractmethod
+          def area(self):
+              """Return the area."""
+
+          def is_larger_than(self, other):
+              return self.area() > other.area()
+
+
+      class Square(Shape):
+          def __init__(self, side):
+              self.side = side
+
+          def area(self):
+              return self.side**2
+
+
+      class Rectangle(Shape):
+          def __init__(self, width, height):
+              self.width = width
+              self.height = height
+
+          def area(self):
+              return self.width * self.height
+    hints:
+      - Import `ABC` and `abstractmethod` from `abc`.
+      - '`is_larger_than` can use `self.area()`, although `Shape` does not calculate it.'
+    explanation: |
+      The comparison is written once, and works for all present and future shapes. `Shape()` cannot be created, because nobody knows the area of "a shape".
+    tests:
+      - { name: calculates both areas, call: '(Square(3).area(), Rectangle(2, 5).area())', expected: '(9, 10)' }
+      - { name: compares, call: 'Rectangle(2, 5).is_larger_than(Square(3))', expected: 'True' }
+      - { name: cannot be created directly, call: 'Shape()', raises: TypeError }
+      - name: requires the method
+        code: |
+          class Wrong(Shape):
+              pass
+          try:
+              Wrong()
+          except TypeError:
+              pass
+          else:
+              raise AssertionError("A shape without area was created")
+
+  - id: missing-implementation
+    title: The storage cannot be created
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `MemoryStorage()` fails with a `TypeError`. Read the message, and correct the subclass. Do not change `Storage`.
+    starter: |
+      from abc import ABC, abstractmethod
+
+
+      class Storage(ABC):
+          @abstractmethod
+          def save(self, key, value): ...
+
+          @abstractmethod
+          def load(self, key): ...
+
+
+      class MemoryStorage(Storage):
+          def __init__(self):
+              self._data = {}
+
+          def save(self, key, value):
+              self._data[key] = value
+
+          def read(self, key):
+              return self._data[key]
+    solution: |
+      from abc import ABC, abstractmethod
+
+
+      class Storage(ABC):
+          @abstractmethod
+          def save(self, key, value): ...
+
+          @abstractmethod
+          def load(self, key): ...
+
+
+      class MemoryStorage(Storage):
+          def __init__(self):
+              self._data = {}
+
+          def save(self, key, value):
+              self._data[key] = value
+
+          def load(self, key):
+              return self._data[key]
+    hints:
+      - Compare the names of the methods in both classes.
+    explanation: |
+      The method had another name than the one in the interface. Without the abstract class, this mistake would appear only at the first `load`.
+    tests:
+      - name: saves and loads
+        code: |
+          storage = MemoryStorage()
+          storage.save("a", 1)
+          assert storage.load("a") == 1
+
+  - id: template-report
+    title: The same steps, two formats
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Both classes repeat the steps of `greet`. Move the common part into an abstract class `Greeter` with two abstract methods: `opening()` and `closing()`. The results must stay the same.
+    starter: |
+      class EnglishGreeter:
+          def greet(self, name):
+              name = name.strip().title()
+              return f"Hello {name}. Goodbye!"
+
+
+      class HindiGreeter:
+          def greet(self, name):
+              name = name.strip().title()
+              return f"Namaste {name}. Alvida!"
+    solution: |
+      from abc import ABC, abstractmethod
+
+
+      class Greeter(ABC):
+          def greet(self, name):
+              name = name.strip().title()
+              return f"{self.opening()} {name}. {self.closing()}!"
+
+          @abstractmethod
+          def opening(self):
+              """Return the first word."""
+
+          @abstractmethod
+          def closing(self):
+              """Return the last word."""
+
+
+      class EnglishGreeter(Greeter):
+          def opening(self):
+              return "Hello"
+
+          def closing(self):
+              return "Goodbye"
+
+
+      class HindiGreeter(Greeter):
+          def opening(self):
+              return "Namaste"
+
+          def closing(self):
+              return "Alvida"
+    hints:
+      - '`greet` belongs in the abstract class. It calls `self.opening()` and `self.closing()`.'
+    explanation: |
+      This form is called the template method pattern. The parent defines the steps, and the children fill in the differences. In this small case, the differences are only data, so one class with two attributes, `Greeter("Hello", "Goodbye")`, would be even simpler. Use the pattern when the parts contain real behaviour.
+    tests:
+      - { name: greets in English, call: 'EnglishGreeter().greet(" asha ")', expected: '"Hello Asha. Goodbye!"' }
+      - { name: greets in Hindi, call: 'HindiGreeter().greet("RAVI")', expected: '"Namaste Ravi. Alvida!"' }
+      - name: has an abstract parent
+        code: |
+          import inspect
+          assert inspect.isabstract(Greeter), "Greeter is not abstract"
+          assert "greet" not in vars(EnglishGreeter), "EnglishGreeter still has its own greet"
+
+  - id: payment-interface
+    title: Payments without a common parent
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `pay_all(methods, amount)`. It tries each payment method in order, by calling `method.pay(amount)`, until one succeeds. It returns the `name` of this method. A method that fails raises a `PaymentError`. If none succeeds, raise a `PaymentError` with the message `no payment method worked`.
+
+      Use no `isinstance`. Every object with `name` and `pay` should work.
+    starter: |
+      class PaymentError(Exception):
+          """A payment did not work."""
+
+
+      def pay_all(methods, amount):
+          return ""
+    solution: |
+      class PaymentError(Exception):
+          """A payment did not work."""
+
+
+      def pay_all(methods, amount):
+          for method in methods:
+              try:
+                  method.pay(amount)
+              except PaymentError:
+                  continue
+              return method.name
+          raise PaymentError("no payment method worked")
+    hints:
+      - Catch only `PaymentError`. A bug in a payment method must stay visible.
+      - The `raise` comes after the loop.
+    explanation: |
+      The function depends only on `name` and `pay`. A new method, such as a voucher, needs no change here. In a project with type hints, a protocol `PaymentMethod` would describe these two.
+    tests:
+      - name: uses the first one that works
+        code: |
+          class Card:
+              name = "card"
+              def pay(self, amount):
+                  raise PaymentError("refused")
+          class Wallet:
+              name = "wallet"
+              def pay(self, amount):
+                  self.paid = amount
+          wallet = Wallet()
+          assert pay_all([Card(), wallet], 50) == "wallet"
+          assert wallet.paid == 50
+          try:
+              pay_all([Card()], 50)
+          except PaymentError as error:
+              assert str(error) == "no payment method worked", str(error)
+          else:
+              raise AssertionError("There was no PaymentError")
+      - { name: accepts an empty list, call: 'pay_all([], 5)', raises: PaymentError }
+
+  - id: which-interface
+    title: Which way fits?
+    type: concept
+    difficulty: hard
+    prompt: |
+      Duck typing, an abstract class or a protocol?
+
+      1. A script with 100 lines, with two classes that have a method `run`.
+      2. A library for which other companies write plugins. Each plugin needs three methods, and all of them share some code for logging.
+      3. A function that only needs an object with a method `read()`: a file, a network answer, or a test object. The project uses a type checker.
+    explanation: |
+      1. **Duck typing.** More would only be extra code.
+      2. **Abstract class.** The shared code has a place, the required methods are documented, and a plugin with a missing method fails immediately, with a clear message.
+      3. **Protocol.** The classes come from other libraries, so they cannot inherit from yours. The protocol says exactly what the function needs, and no more.

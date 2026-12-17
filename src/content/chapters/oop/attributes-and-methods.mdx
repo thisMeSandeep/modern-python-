@@ -1,0 +1,331 @@
+---
+title: Attributes and Methods
+summary: Tell apart what belongs to one object and what belongs to the class, and choose between instance, class and static methods.
+runtime: browser
+outcomes:
+  - Explain the difference between instance and class attributes.
+  - Avoid a list that all objects share by accident.
+  - Write an alternative constructor with classmethod.
+  - Choose the right kind of method.
+prerequisites:
+  - oop/classes-and-objects
+concepts:
+  - { id: class-attributes, title: Class attributes }
+  - { id: how-python-finds-an-attribute, title: Attribute lookup }
+  - { id: assigning-through-an-object, title: Assigning through an instance }
+  - { id: the-shared-list, title: Mutable class attributes }
+  - { id: class-methods, title: classmethod }
+  - { id: static-methods, title: staticmethod }
+  - { id: choosing-the-kind-of-method, title: Comparison of methods }
+  - { id: a-method-is-bound-to-its-object, title: Method binding }
+---
+
+In the last chapter, each object had its own data. Some data is the same for **all** objects: the interest rate of a bank, or the list of allowed sizes. Such data belongs to the class itself.
+
+## Class attributes
+
+A name that you assign directly in the class body is a **class attribute**. There is only one, and all objects use it.
+
+<Example title="One rate for all accounts">
+
+```python
+class Account:
+    interest_rate = 4
+
+    def __init__(self, balance):
+        self.balance = balance
+
+    def yearly_interest(self):
+        return self.balance * self.interest_rate / 100
+
+
+asha = Account(1000)
+ravi = Account(500)
+print(asha.yearly_interest(), ravi.yearly_interest())
+
+Account.interest_rate = 5
+print(asha.yearly_interest(), ravi.yearly_interest())
+```
+
+```text
+40.0 20.0
+50.0 25.0
+```
+
+</Example>
+
+`balance` is an **instance attribute**, because it is created with `self.` for each object.
+
+Class attributes are useful for constants and default values. Constants that never change are often written in capital letters, such as `MAX_SIZE = 10`.
+
+## How Python finds an attribute
+
+When you read `asha.interest_rate`, Python searches in this order:
+
+1. in the object `asha`
+2. in its class `Account`
+3. in the parent classes, which the [next chapter](/learn/oop/inheritance/) explains
+
+The first match wins. Methods are found in the same way, because they are attributes of the class too. If nothing is found, you get an `AttributeError`.
+
+<Example title="Looking inside">
+
+```python
+class Account:
+    interest_rate = 4
+
+    def __init__(self, balance):
+        self.balance = balance
+
+
+asha = Account(1000)
+print(vars(asha))
+print(asha.interest_rate)
+print("interest_rate" in vars(asha), "interest_rate" in vars(Account))
+```
+
+```text
+{'balance': 1000}
+4
+False True
+```
+
+</Example>
+
+`vars(asha)` shows the attributes that are stored in the object itself.
+
+## Assigning through an object
+
+Reading goes up to the class. **Writing does not.** An assignment with `self.` or `asha.` always creates or changes an attribute of this one object.
+
+<Example title="Only one account changes">
+
+```python
+class Account:
+    interest_rate = 4
+
+
+asha = Account()
+ravi = Account()
+
+asha.interest_rate = 7
+print(asha.interest_rate, ravi.interest_rate, Account.interest_rate)
+
+del asha.interest_rate
+print(asha.interest_rate)
+```
+
+```text
+7 4 4
+4
+```
+
+</Example>
+
+The new attribute of `asha` hides the one of the class. After `del`, the class attribute is visible again. This is useful on purpose, for a default value with exceptions.
+
+It is a bug when you want to **count** something for the whole class:
+
+<Example title="Counting the objects">
+
+```python
+class Visitor:
+    count = 0
+
+    def __init__(self):
+        Visitor.count += 1
+
+
+for _ in range(3):
+    Visitor()
+
+print(Visitor.count)
+```
+
+```text
+3
+```
+
+</Example>
+
+With `self.count += 1`, the class attribute would stay `0`, and each object would have its own `count` of `1`. To change a class attribute, write the name of the class.
+
+## The shared list
+
+A mutable class attribute is one of the most famous bugs in Python.
+
+<Example title="The wrong cart">
+
+```python
+class Cart:
+    items = []
+
+    def add(self, name):
+        self.items.append(name)
+
+
+asha = Cart()
+ravi = Cart()
+asha.add("pen")
+print(ravi.items)
+```
+
+```text
+['pen']
+```
+
+</Example>
+
+Ravi has bought nothing, but there is a pen in the cart. `self.items.append` does not assign. It reads the only list that exists, which is in the class, and changes it.
+
+Create the list in `__init__`, so that each object gets its own:
+
+<Example title="A list for each cart">
+
+```python
+class Cart:
+    def __init__(self):
+        self.items = []
+
+    def add(self, name):
+        self.items.append(name)
+
+
+asha = Cart()
+ravi = Cart()
+asha.add("pen")
+print(asha.items, ravi.items)
+```
+
+```text
+['pen'] []
+```
+
+</Example>
+
+It is the same trap as a [mutable default argument](/learn/functions/function-arguments/#mutable-default-arguments): one object, created once, used by everybody.
+
+## Class methods
+
+Sometimes a method needs the class, and not one object. The decorator `@classmethod` passes the **class** as the first argument, with the usual name `cls`.
+
+The most common use is an **alternative constructor**: a second way to create an object.
+
+<Example title="Three ways to create a date">
+
+```python
+class Day:
+    def __init__(self, year, month, day):
+        self.year = year
+        self.month = month
+        self.day = day
+
+    @classmethod
+    def from_text(cls, text):
+        """Create a Day from text such as 2026-12-17."""
+        year, month, day = text.split("-")
+        return cls(int(year), int(month), int(day))
+
+    @classmethod
+    def new_year(cls, year):
+        return cls(year, 1, 1)
+
+    def __repr__(self):
+        return f"Day({self.year}, {self.month}, {self.day})"
+
+
+print(Day(2026, 12, 17))
+print(Day.from_text("2026-12-17"))
+print(Day.new_year(2027))
+```
+
+```text
+Day(2026, 12, 17)
+Day(2026, 12, 17)
+Day(2027, 1, 1)
+```
+
+</Example>
+
+Keep `__init__` simple, and let it take the final values. Put the conversion into a class method with a clear name. You know this style from `dict.fromkeys` and `datetime.fromisoformat`.
+
+Inside, use `cls(...)` and not `Day(...)`. If somebody later creates a subclass, `cls` is the subclass, and the method creates the right type.
+
+## Static methods
+
+`@staticmethod` passes neither the object nor the class. It is a normal function that is stored in the class, because it belongs to the topic.
+
+<Example title="A helper without self">
+
+```python
+class Password:
+    def __init__(self, text):
+        if not self.is_strong(text):
+            raise ValueError("the password is too weak")
+        self.text = text
+
+    @staticmethod
+    def is_strong(text):
+        return len(text) >= 8 and any(c.isdigit() for c in text)
+
+
+print(Password.is_strong("monsoon"))
+print(Password.is_strong("monsoon26"))
+```
+
+```text
+False
+True
+```
+
+</Example>
+
+You will need this rarely. A function outside the class, in the same file, is usually just as good.
+
+## Choosing the kind of method
+
+<Compare label="Three kinds of methods">
+
+|                     | Instance method        | Class method              | Static method            |
+| ------------------- | ---------------------- | ------------------------- | ------------------------ |
+| Written with        | no decorator           | `@classmethod`            | `@staticmethod`          |
+| First parameter     | `self`, the object     | `cls`, the class          | none                     |
+| Can use object data | Yes                    | No                        | No                       |
+| Typical use         | Almost everything      | Alternative constructors  | A small helper           |
+| Call                | `asha.deposit(5)`      | `Day.from_text("...")`    | `Password.is_strong("")` |
+
+</Compare>
+
+Ask one question: what does the method need? If it needs the object, it is an instance method. If it needs only the class, it is a class method. If it needs neither, it can be a function.
+
+## A method is bound to its object
+
+`asha.deposit` without brackets is also a value. It is a **bound method**: the function together with its object.
+
+<Example title="A method as a value">
+
+```python
+class Account:
+    def __init__(self, balance):
+        self.balance = balance
+
+    def deposit(self, amount):
+        self.balance += amount
+
+
+asha = Account(0)
+save = asha.deposit
+
+for amount in [10, 20, 30]:
+    save(amount)
+
+print(asha.balance)
+```
+
+```text
+60
+```
+
+</Example>
+
+`save` remembers `asha`. So you can pass a method as a callback, for example `download(files, on_finish=window.show_message)`.

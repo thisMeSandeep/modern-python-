@@ -1,0 +1,332 @@
+---
+title: Inheritance and super()
+summary: Build a class on top of another one, extend its methods with super, and read the order in which Python searches the parents.
+runtime: browser
+outcomes:
+  - Create a subclass and override a method.
+  - Extend a method of the parent with super.
+  - Check types with isinstance, and know when not to.
+  - Read the method resolution order.
+prerequisites:
+  - oop/attributes-and-methods
+concepts:
+  - { id: a-subclass, title: Subclassing }
+  - { id: overriding-a-method, title: Overriding }
+  - { id: extending-with-super, title: super() }
+  - { id: the-forgotten-initialiser, title: Forgetting super().__init__() }
+  - { id: checking-the-type, title: isinstance and issubclass }
+  - { id: several-parents, title: Multiple inheritance and mixins }
+  - { id: the-order-of-the-search, title: Method resolution order }
+  - { id: when-to-use-inheritance, title: When not to inherit }
+---
+
+import DiamondMro from '~/components/diagrams/DiamondMro.astro';
+
+A savings account is an account, with interest added. You do not want to write everything again. With **inheritance**, a new class takes over everything from an existing one, and you write only the difference.
+
+## A subclass
+
+<Example title="Everything from Account, and one thing more">
+
+```python
+class Account:
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self.balance = balance
+
+    def deposit(self, amount):
+        self.balance += amount
+
+
+class SavingsAccount(Account):
+    def add_interest(self, percent):
+        self.deposit(self.balance * percent / 100)
+
+
+savings = SavingsAccount("Asha", 1000)
+savings.deposit(500)
+savings.add_interest(4)
+print(savings.owner, savings.balance)
+```
+
+```text
+Asha 1560.0
+```
+
+</Example>
+
+`Account` is the **parent class**, also called base class. `SavingsAccount` is the **subclass**. It has its own method, and all methods of the parent, including `__init__`.
+
+You have already used this: `class OutOfStockError(Exception)` created a subclass of `Exception`. Classes without a parent in brackets are subclasses of `object`, the parent of everything.
+
+## Overriding a method
+
+If the subclass defines a method with the same name, its version is used. This is called **overriding**.
+
+<Example title="Each shape calculates in its own way">
+
+```python
+class Shape:
+    def area(self):
+        raise NotImplementedError
+
+    def describe(self):
+        return f"{type(self).__name__} with area {self.area()}"
+
+
+class Square(Shape):
+    def __init__(self, side):
+        self.side = side
+
+    def area(self):
+        return self.side**2
+
+
+class Rectangle(Shape):
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+
+    def area(self):
+        return self.width * self.height
+
+
+for shape in [Square(3), Rectangle(2, 5)]:
+    print(shape.describe())
+```
+
+```text
+Square with area 9
+Rectangle with area 10
+```
+
+</Example>
+
+Look at `describe`. It is written in the parent, but `self.area()` calls the method of the **actual** object. The search always begins at the class of the object. So the loop does not need to know which shape it has. This idea is called **polymorphism**: the same call, with a different behaviour for each type.
+
+An overriding method should accept the same arguments, and return the same kind of result. Otherwise code that works with the parent fails with the subclass.
+
+## Extending with super
+
+Often you want to **add** something to a method of the parent, and not replace it. `super()` gives access to the parent's version.
+
+<Example title="First check, and then the normal work">
+
+```python
+class Account:
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self.balance = balance
+
+    def withdraw(self, amount):
+        self.balance -= amount
+
+
+class LimitedAccount(Account):
+    def __init__(self, owner, balance=0, *, limit):
+        super().__init__(owner, balance)
+        self.limit = limit
+
+    def withdraw(self, amount):
+        if amount > self.limit:
+            raise ValueError(f"the limit is {self.limit}")
+        super().withdraw(amount)
+
+
+account = LimitedAccount("Ravi", 1000, limit=300)
+account.withdraw(200)
+print(account.balance)
+
+try:
+    account.withdraw(500)
+except ValueError as error:
+    print(error)
+```
+
+```text
+800
+the limit is 300
+```
+
+</Example>
+
+Do not write `Account.withdraw(self, amount)`. It works in simple cases, but it names the parent again, and it breaks with several parents.
+
+## The forgotten initialiser
+
+If a subclass has its own `__init__`, the one of the parent does **not** run automatically.
+
+<Example title="The parent is not initialised" raises="AttributeError">
+
+```python
+class Account:
+    def __init__(self, owner):
+        self.owner = owner
+
+
+class LimitedAccount(Account):
+    def __init__(self, owner, limit):
+        self.limit = limit
+
+
+print(LimitedAccount("Ravi", 300).owner)
+```
+
+```text
+AttributeError: 'LimitedAccount' object has no attribute 'owner'
+```
+
+</Example>
+
+Call `super().__init__(...)` at the beginning of your `__init__`. If the subclass needs no additional data, do not write an `__init__` at all.
+
+## Checking the type
+
+<Example title="isinstance includes the parents">
+
+```python
+class Account:
+    pass
+
+
+class SavingsAccount(Account):
+    pass
+
+
+savings = SavingsAccount()
+print(isinstance(savings, SavingsAccount), isinstance(savings, Account))
+print(type(savings) is Account)
+print(issubclass(SavingsAccount, Account))
+print(isinstance(5, (int, float)), isinstance(True, int))
+```
+
+```text
+True True
+False
+True
+True True
+```
+
+</Example>
+
+Use `isinstance`, and not a comparison of `type`, because an object of a subclass is also a valid object of the parent. The last line shows a surprise: `bool` is a subclass of `int`.
+
+A long chain of `isinstance` checks is often a sign that a method is missing:
+
+```python
+if isinstance(shape, Square):
+    area = shape.side**2
+elif isinstance(shape, Rectangle):
+    area = shape.width * shape.height
+```
+
+With a method `area` in each class, `shape.area()` replaces all of this. A new shape then needs no change here.
+
+## Several parents
+
+A class can have more than one parent. The most useful case is a **mixin**: a small class that adds one ability, and is not used alone.
+
+<Example title="An ability for any class">
+
+```python
+import json
+
+
+class JsonMixin:
+    """Adds to_json to a class."""
+
+    def to_json(self):
+        return json.dumps(vars(self))
+
+
+class Product:
+    def __init__(self, name, price):
+        self.name = name
+        self.price = price
+
+
+class ShopProduct(JsonMixin, Product):
+    pass
+
+
+print(ShopProduct("pen", 10).to_json())
+```
+
+```text
+{"name": "pen", "price": 10}
+```
+
+</Example>
+
+A good mixin has no `__init__` and no data of its own. Write it before the main parent. A simple function `to_json(item)` would often do the same, with less magic.
+
+## The order of the search
+
+With several parents, the same method can exist more than once. Python calculates a fixed order for each class, the **method resolution order**, or MRO.
+
+The classic case is a diamond: two parents have the same parent.
+
+<DiamondMro />
+
+<Example title="Reading the order">
+
+```python
+class Device:
+    def start(self):
+        print("Device")
+
+
+class Phone(Device):
+    def start(self):
+        print("Phone")
+        super().start()
+
+
+class Camera(Device):
+    def start(self):
+        print("Camera")
+        super().start()
+
+
+class SmartPhone(Phone, Camera):
+    def start(self):
+        print("SmartPhone")
+        super().start()
+
+
+SmartPhone().start()
+print([cls.__name__ for cls in SmartPhone.__mro__])
+```
+
+```text
+SmartPhone
+Phone
+Camera
+Device
+['SmartPhone', 'Phone', 'Camera', 'Device', 'object']
+```
+
+</Example>
+
+Two rules explain the order: a class comes before its parents, and the parents keep the order from the brackets.
+
+Look at `Phone`. Its `super().start()` calls `Camera`, although `Phone` knows nothing about cameras! So `super()` does not mean "my parent". It means "the next class in the MRO of this object". In this way, each class runs exactly once, also `Device`.
+
+This works only if every class calls `super()`. If you need to think about the MRO often, the design is probably too complicated.
+
+## When to use inheritance
+
+Ask: "Is every B really an A, in all situations?" A savings account is an account. But a car is not an engine. It **has** an engine. In this case, store the engine as an attribute. This is called **composition**:
+
+```python
+class Car:
+    def __init__(self, engine):
+        self.engine = engine
+
+    def start(self):
+        self.engine.start()
+```
+
+Be careful with more than two or three levels. To understand one method, the reader must jump through all the parents, and a change at the top has effects everywhere. [Clean Code and Design Principles](/learn/patterns/clean-code/) compares both ways in detail.
+
+Do not inherit from `list` or `dict` only to add a method. Some built-in methods ignore your overridden versions. Keep the list as an attribute instead.

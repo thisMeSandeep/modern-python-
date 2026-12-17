@@ -1,0 +1,314 @@
+---
+title: Special (Dunder) Methods
+summary: Let your own objects work with ==, len, in, for and +, so that they feel like the built-in types.
+runtime: browser
+outcomes:
+  - Explain how Python connects operators with methods.
+  - Define equality and a matching hash.
+  - Make an object sortable and iterable.
+  - Use operators only where their meaning is clear.
+prerequisites:
+  - oop/inheritance
+concepts:
+  - { id: the-data-model, title: The data model }
+  - { id: equality, title: __eq__ and NotImplemented }
+  - { id: equality-and-hash, title: __hash__ }
+  - { id: ordering, title: Ordering }
+  - { id: acting-like-a-collection, title: 'Length, index, in and for' }
+  - { id: true-or-false, title: __bool__ }
+  - { id: adding-objects, title: Operator overloading }
+  - { id: calling-an-object, title: __call__ }
+  - { id: a-preview-of-with, title: __enter__ and __exit__ }
+---
+
+Why does `len` work with a string, a list and a dictionary? Because each of these types has a method `__len__`, and `len(x)` calls it. If your class has this method, `len` works with your objects as well.
+
+## The data model
+
+Methods with two underscores at both ends are called **special methods**, or **dunder** methods, from "double underscore". Python calls them for you. The complete set of these rules is the **data model** of Python.
+
+<Compare label="What you write, and what Python calls">
+
+| You write         | Python calls                     |
+| ----------------- | -------------------------------- |
+| `Point(1, 2)`     | `__init__`                       |
+| `repr(p)`, `str(p)` | `__repr__`, `__str__`          |
+| `a == b`          | `a.__eq__(b)`                    |
+| `a < b`           | `a.__lt__(b)`                    |
+| `len(x)`          | `x.__len__()`                    |
+| `x[0]`            | `x.__getitem__(0)`               |
+| `item in x`       | `x.__contains__(item)`           |
+| `for item in x`   | `x.__iter__()`                   |
+| `a + b`           | `a.__add__(b)`                   |
+| `f(1)`            | `f.__call__(1)`                  |
+
+</Compare>
+
+You define these methods, but you normally do not call them directly. Write `len(x)`, not `x.__len__()`. And never invent new names with two underscores at both ends. They are reserved for Python.
+
+## Equality
+
+Without `__eq__`, two objects are equal only if they are the same object.
+
+<Example title="When are two amounts equal?">
+
+```python
+class Money:
+    def __init__(self, amount, currency):
+        self.amount = amount
+        self.currency = currency
+
+    def __eq__(self, other):
+        if not isinstance(other, Money):
+            return NotImplemented
+        return (self.amount, self.currency) == (other.amount, other.currency)
+
+
+print(Money(50, "INR") == Money(50, "INR"))
+print(Money(50, "INR") == Money(50, "USD"))
+print(Money(50, "INR") == 50)
+```
+
+```text
+True
+False
+False
+```
+
+</Example>
+
+Comparing two tuples is a short way to compare several attributes. `!=` works automatically.
+
+`NotImplemented` is a special value. It means "I do not know how to compare with this type". Python then asks the other object, and if it does not know either, the result is `False`. Do not confuse it with the exception `NotImplementedError`.
+
+## Equality and hash
+
+Sets and dictionary keys need a **hash**, a number that is calculated from the object. When you define `__eq__`, Python removes the standard hash:
+
+<Example title="No longer usable in a set" raises="TypeError">
+
+```python
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __eq__(self, other):
+        return isinstance(other, Point) and (self.x, self.y) == (other.x, other.y)
+
+
+print({Point(1, 2)})
+```
+
+```text
+TypeError: cannot use 'Point' as a set element (unhashable type: 'Point')
+```
+
+</Example>
+
+There is a good reason. Equal objects must have the same hash, and the standard hash uses the identity. So if you need a hash, define it with the **same attributes** as `__eq__`:
+
+<Example title="Equality and hash together">
+
+```python
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __eq__(self, other):
+        if not isinstance(other, Point):
+            return NotImplemented
+        return (self.x, self.y) == (other.x, other.y)
+
+    def __hash__(self):
+        return hash((self.x, self.y))
+
+
+visited = {Point(1, 2), Point(1, 2), Point(3, 4)}
+print(len(visited), Point(1, 2) in visited)
+```
+
+```text
+2 True
+```
+
+</Example>
+
+<Callout type="mistake" title="changing an object inside a set">
+If you change `x` while the point is in a set, its hash changes, and Python looks in the wrong place. The object seems to be lost. Define `__hash__` only for objects that do not change after their creation.
+</Callout>
+
+A frozen [dataclass](/learn/oop/dataclasses/) creates both methods correctly.
+
+## Ordering
+
+For `sorted`, `min` and `max`, the method `__lt__` ("less than") is enough. For all four comparisons, add the decorator `total_ordering`. It creates the missing ones from `__eq__` and `__lt__`.
+
+<Example title="Versions in the right order">
+
+```python
+from functools import total_ordering
+
+
+@total_ordering
+class Version:
+    def __init__(self, text):
+        self.parts = tuple(int(part) for part in text.split("."))
+
+    def __eq__(self, other):
+        if not isinstance(other, Version):
+            return NotImplemented
+        return self.parts == other.parts
+
+    def __lt__(self, other):
+        if not isinstance(other, Version):
+            return NotImplemented
+        return self.parts < other.parts
+
+    def __repr__(self):
+        return ".".join(str(part) for part in self.parts)
+
+
+versions = [Version("3.9"), Version("3.14"), Version("3.2")]
+print(sorted(versions))
+print(Version("3.14") >= Version("3.9"))
+```
+
+```text
+[3.2, 3.9, 3.14]
+True
+```
+
+</Example>
+
+As text, `"3.14"` would come before `"3.9"`. Define an order only if there is **one** natural order. Persons can be sorted by name, by age or by city. For them, `sorted(people, key=...)` is better.
+
+## Acting like a collection
+
+<Example title="A playlist that works like a list">
+
+```python
+class Playlist:
+    def __init__(self, songs):
+        self._songs = list(songs)
+
+    def __len__(self):
+        return len(self._songs)
+
+    def __getitem__(self, index):
+        return self._songs[index]
+
+    def __iter__(self):
+        return iter(self._songs)
+
+    def __contains__(self, title):
+        return title.lower() in (song.lower() for song in self._songs)
+
+
+playlist = Playlist(["Sunrise", "Rain", "Home"])
+print(len(playlist), playlist[0], playlist[-1])
+print("rain" in playlist)
+for song in playlist:
+    print("-", song)
+```
+
+```text
+3 Sunrise Home
+True
+- Sunrise
+- Rain
+- Home
+```
+
+</Example>
+
+Each method passes the work on to the list inside. Because `__iter__` exists, many other functions work too: `list(playlist)`, `sorted(playlist)`, and unpacking.
+
+Without `__contains__`, `in` goes through all items with `__iter__`. Here it is defined, because capital letters should not matter. [Iterables and Iterators](/learn/iterators-generators/iterators/) explains `__iter__` completely.
+
+## True or false
+
+`if playlist:` calls `__bool__`. If this method is missing, Python uses `__len__`, and an object with length 0 is false. If both are missing, every object is true.
+
+So a class with `__len__` already behaves like a list: empty means false. Define `__bool__` only if another meaning is completely clear to every reader.
+
+## Adding objects
+
+<Example title="Adding money">
+
+```python
+class Money:
+    def __init__(self, amount, currency="INR"):
+        self.amount = amount
+        self.currency = currency
+
+    def __add__(self, other):
+        if not isinstance(other, Money):
+            return NotImplemented
+        if self.currency != other.currency:
+            raise ValueError(f"cannot add {self.currency} and {other.currency}")
+        return Money(self.amount + other.amount, self.currency)
+
+    def __mul__(self, factor):
+        return Money(self.amount * factor, self.currency)
+
+    def __repr__(self):
+        return f"Money({self.amount}, {self.currency!r})"
+
+
+print(Money(100) + Money(50) * 2)
+
+try:
+    Money(100) + 5
+except TypeError as error:
+    print(error)
+```
+
+```text
+Money(200, 'INR')
+unsupported operand type(s) for +: 'Money' and 'int'
+```
+
+</Example>
+
+Return a **new** object from `__add__`, and do not change `self`. Nobody expects that `a + b` changes `a`. For an unknown type, return `NotImplemented`. Python then creates the normal error message.
+
+Use operators only where the meaning is obvious: money, vectors, durations. If somebody must ask what `user + order` means, write a method with a name.
+
+## Calling an object
+
+With `__call__`, an object can be used like a function, and it can remember something between the calls.
+
+<Example title="A function with settings">
+
+```python
+class Discount:
+    def __init__(self, percent):
+        self.percent = percent
+        self.used = 0
+
+    def __call__(self, price):
+        self.used += 1
+        return price * (100 - self.percent) / 100
+
+
+student = Discount(50)
+print([student(price) for price in [100, 30]])
+print(student.used)
+```
+
+```text
+[50.0, 15.0]
+2
+```
+
+</Example>
+
+A [closure](/learn/functions/first-class-functions/#returning-a-function) can often do the same with less code. The class is better when you want to read or change the stored values from outside.
+
+## A preview of with
+
+An object works in a `with` statement if it has the methods `__enter__` and `__exit__`. The first runs at the beginning of the block, and the second in every case at the end. Files use this to close themselves. [Context Managers](/learn/decorators-context-managers/context-managers/) shows how to write your own.
+
+You do not need all these methods. Begin with `__repr__`, add `__eq__` if you compare objects, and add others only when your program uses them.

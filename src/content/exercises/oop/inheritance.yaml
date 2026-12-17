@@ -1,0 +1,240 @@
+items:
+  - id: which-version
+    title: Which version runs?
+    type: predict-the-output
+    difficulty: easy
+    prompt: The search begins at the class of the object.
+    code: |
+      class Animal:
+          def sound(self):
+              return "..."
+
+          def speak(self):
+              return f"{type(self).__name__}: {self.sound()}"
+
+
+      class Dog(Animal):
+          def sound(self):
+              return "Woof"
+
+
+      class Fish(Animal):
+          pass
+
+
+      for animal in [Dog(), Fish()]:
+          print(animal.speak())
+    output: |
+      Dog: Woof
+      Fish: ...
+    explanation: |
+      `speak` is written in `Animal`, but `self` is a `Dog`. So `self.sound()` finds the version of `Dog` first. `Fish` has no version, and uses the one of the parent.
+
+  - id: employee-manager
+    title: A manager is an employee
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write a subclass `Manager` of `Employee`.
+
+      - It is created with `Manager(name, salary, bonus)`.
+      - `yearly_pay()` is the result of the parent plus the bonus.
+
+      Do not repeat any calculation of the parent.
+    starter: |
+      class Employee:
+          def __init__(self, name, salary):
+              self.name = name
+              self.salary = salary
+
+          def yearly_pay(self):
+              return self.salary * 12
+
+
+      class Manager(Employee):
+          pass
+    solution: |
+      class Employee:
+          def __init__(self, name, salary):
+              self.name = name
+              self.salary = salary
+
+          def yearly_pay(self):
+              return self.salary * 12
+
+
+      class Manager(Employee):
+          def __init__(self, name, salary, bonus):
+              super().__init__(name, salary)
+              self.bonus = bonus
+
+          def yearly_pay(self):
+              return super().yearly_pay() + self.bonus
+    hints:
+      - Call `super().__init__(name, salary)` first.
+      - '`super().yearly_pay()` gives the result of the parent.'
+    explanation: |
+      If the company pays 13 salaries next year, only `Employee` has to change. With `self.salary * 12` in both classes, somebody would forget one.
+    tests:
+      - { name: adds the bonus, call: 'Manager("Asha", 1000, 500).yearly_pay()', expected: '12500' }
+      - { name: has a name, call: 'Manager("Asha", 1000, 500).name', expected: '"Asha"' }
+      - name: uses the calculation of the parent
+        code: |
+          Employee.yearly_pay = lambda self: 1
+          assert Manager("Asha", 1000, 500).yearly_pay() == 501, "The calculation is repeated"
+
+  - id: missing-super
+    title: The task has no title
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `Deadline("Report", 3).describe()` should return `Report (3 days)`. It fails with an `AttributeError`. Correct the subclass.
+    starter: |
+      class Task:
+          def __init__(self, title):
+              self.title = title
+              self.done = False
+
+          def describe(self):
+              return self.title
+
+
+      class Deadline(Task):
+          def __init__(self, title, days):
+              self.days = days
+
+          def describe(self):
+              return f"{super().describe()} ({self.days} days)"
+    solution: |
+      class Task:
+          def __init__(self, title):
+              self.title = title
+              self.done = False
+
+          def describe(self):
+              return self.title
+
+
+      class Deadline(Task):
+          def __init__(self, title, days):
+              super().__init__(title)
+              self.days = days
+
+          def describe(self):
+              return f"{super().describe()} ({self.days} days)"
+    hints:
+      - Who sets `self.title`?
+    explanation: |
+      The `__init__` of the subclass replaces the one of the parent. `self.title = title` in the subclass would hide the error, but `done` would still be missing.
+    tests:
+      - { name: describes the task, call: 'Deadline("Report", 3).describe()', expected: '"Report (3 days)"' }
+      - { name: has all attributes, call: 'Deadline("Report", 3).done', expected: 'False' }
+
+  - id: remove-isinstance
+    title: Away with the if chain
+    type: refactor
+    difficulty: medium
+    prompt: |
+      For each new kind of notification, the function `send_all` must be changed. Give each class a method `send()`, which returns the text. `send_all` should only call it, without `isinstance`.
+    starter: |
+      class Email:
+          def __init__(self, address):
+              self.address = address
+
+
+      class Sms:
+          def __init__(self, number):
+              self.number = number
+
+
+      def send_all(notifications):
+          results = []
+          for item in notifications:
+              if isinstance(item, Email):
+                  results.append(f"Email to {item.address}")
+              elif isinstance(item, Sms):
+                  results.append(f"SMS to {item.number}")
+          return results
+    solution: |
+      class Email:
+          def __init__(self, address):
+              self.address = address
+
+          def send(self):
+              return f"Email to {self.address}"
+
+
+      class Sms:
+          def __init__(self, number):
+              self.number = number
+
+          def send(self):
+              return f"SMS to {self.number}"
+
+
+      def send_all(notifications):
+          return [item.send() for item in notifications]
+    hints:
+      - Move each text into the class that it belongs to.
+    explanation: |
+      A new kind of notification is now only a new class. No parent class is needed here, because Python asks only whether the object has a method `send`. In the old version, an unknown type was also ignored without an error.
+    tests:
+      - name: sends both kinds
+        call: 'send_all([Email("a@example.com"), Sms("123")])'
+        expected: '["Email to a@example.com", "SMS to 123"]'
+      - name: accepts a new kind
+        code: |
+          class Push:
+              def send(self):
+                  return "Push"
+          assert send_all([Push()]) == ["Push"], "send_all does not call send()"
+
+  - id: mro-order
+    title: Follow the MRO
+    type: predict-the-output
+    difficulty: hard
+    prompt: What is the next class after `B`?
+    code: |
+      class A:
+          def run(self):
+              return ["A"]
+
+
+      class B(A):
+          def run(self):
+              return ["B"] + super().run()
+
+
+      class C(A):
+          def run(self):
+              return ["C"] + super().run()
+
+
+      class D(B, C):
+          pass
+
+
+      print(B().run())
+      print(D().run())
+    output: |
+      ['B', 'A']
+      ['B', 'C', 'A']
+    explanation: |
+      The MRO of `D` is D, B, C, A. `D` has no `run`, so the search finds `B`. There, `super()` means the next class in the MRO of **this object**, which is `C`. For a plain `B` object, the next class is `A`.
+
+  - id: is-a-or-has-a
+    title: Is it, or does it have it?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Inheritance or composition?
+
+      1. `Penguin` and `Bird`, where `Bird` has a method `fly()`.
+      2. `Order` and `Customer`.
+      3. `Stack`, which should offer only `push` and `pop`, and `list`.
+      4. `PdfReport` and `Report`, where `Report` collects the data and has a method `save()`.
+    explanation: |
+      1. **Careful.** A penguin is a bird, but it cannot fly. Code that calls `bird.fly()` would fail. So `fly` does not belong in `Bird`, but for example in a separate class `FlyingBird`.
+      2. **Composition.** An order has a customer.
+      3. **Composition.** A subclass of `list` would also have `insert`, `sort` and all the others, and the rules of a stack could be broken. Keep a list in an attribute.
+      4. **Inheritance is fine.** A PDF report is a report, and changes only how it is saved. If there are many ways of collecting and many ways of saving, composition becomes better.

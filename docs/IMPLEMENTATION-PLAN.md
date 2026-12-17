@@ -85,7 +85,7 @@ Write the chapters in curriculum order.
 - [x] 8. Modules and Packages (3)
 
 **Batch B: Sections 9 to 14 (21 chapters)**
-- [ ] 9. Object-Oriented Programming (8)
+- [x] 9. Object-Oriented Programming (8)
 - [ ] 10. Iterators and Generators (3)
 - [ ] 11. Closures, Decorators and Context Managers (3)
 - [ ] 12. Functional Programming (2)

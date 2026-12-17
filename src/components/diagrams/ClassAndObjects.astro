@@ -1,0 +1,51 @@
+---
+import Diagram from '../Diagram.astro';
+
+const objects = [
+  { y: 8, name: 'Asha', balance: '500' },
+  { y: 102, name: 'Ravi', balance: '80' },
+];
+---
+
+<Diagram
+  width={480}
+  height={176}
+  label="The class Account has the methods deposit and withdraw. Two objects, asha and ravi, each have their own owner and balance, and both use the methods of the class."
+  caption="Each object has its own data. The methods are stored once, in the class."
+>
+  <defs>
+    <marker
+      id="class-objects-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <rect class="d-box d-good" x="290" y="38" width="180" height="96" rx="6"></rect>
+  <text class="d-title" x="304" y="60">
+    class Account
+  </text>
+  <path class="d-rule" d="M290 70h180"></path>
+  <text class="d-code" x="304" y="94">
+    deposit()
+  </text>
+  <text class="d-code" x="304" y="118">
+    withdraw()
+  </text>
+
+  {objects.map(({ y, name, balance }) => (
+    <>
+      <rect class="d-box" x="10" y={y} width="180" height="66" rx="6" />
+      <text class="d-code" x="24" y={y + 27}>{`owner = "${name}"`}</text>
+      <text class="d-code" x="24" y={y + 51}>{`balance = ${balance}`}</text>
+    </>
+  ))}
+  <path class="d-line" d="M194 41L286 72" marker-end="url(#class-objects-arrow)"></path>
+  <path class="d-line" d="M194 135L286 102" marker-end="url(#class-objects-arrow)"></path>
+</Diagram>

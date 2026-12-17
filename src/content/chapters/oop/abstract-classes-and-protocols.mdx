@@ -1,0 +1,319 @@
+---
+title: Abstract Classes and Protocols
+summary: Describe what an object must be able to do, with duck typing, abstract base classes or protocols, and know which one is enough.
+runtime: browser
+outcomes:
+  - Explain duck typing.
+  - Define an abstract base class with abstract methods.
+  - Describe an interface with a protocol.
+  - Choose the simplest solution for a situation.
+prerequisites:
+  - oop/inheritance
+  - oop/special-methods
+concepts:
+  - { id: duck-typing, title: Duck typing }
+  - { id: the-error-comes-late, title: Why define an interface }
+  - { id: abstract-base-classes, title: ABC and abstractmethod }
+  - { id: shared-code-in-the-base, title: Shared code in an abstract class }
+  - { id: protocols, title: Protocol }
+  - { id: choosing, title: Comparison }
+  - { id: ready-abstract-classes, title: collections.abc }
+  - { id: reacting-to-a-new-subclass, title: __init_subclass__ and metaclasses }
+---
+
+A program sends messages by email, by SMS and perhaps later in other ways. The function that uses these senders does not want to know the details. It only needs one promise: "you have a method `send`". Such a promise is called an **interface**. Python offers three ways to express it.
+
+## Duck typing
+
+The simplest way is not to write down anything. Python calls the method, and if it exists, everything works.
+
+<Example title="Anything with a send method">
+
+```python
+class Email:
+    def send(self, text):
+        print("Email:", text)
+
+
+class Sms:
+    def send(self, text):
+        print("SMS:", text[:10])
+
+
+def notify(sender, text):
+    sender.send(text)
+
+
+for sender in [Email(), Sms()]:
+    notify(sender, "Your order has arrived")
+```
+
+```text
+Email: Your order has arrived
+SMS: Your order
+```
+
+</Example>
+
+The two classes have no common parent. Nobody checks the type. This is called **duck typing**, after a saying: if it walks like a duck and quacks like a duck, we treat it as a duck.
+
+You use it all the time. `for` works with everything that can be iterated, and `len` with everything that has a length. For small programs, duck typing is enough.
+
+## The error comes late
+
+In a larger team, there are two problems. A new developer does not know which methods a sender needs. And if one is missing, the error appears only when the method is called:
+
+<Example title="Found much too late" raises="AttributeError">
+
+```python
+class Push:
+    def send_message(self, text):
+        print("Push:", text)
+
+
+def notify(sender, text):
+    print("Preparing")
+    sender.send(text)
+
+
+notify(Push(), "Hello")
+```
+
+```text
+Preparing
+AttributeError: 'Push' object has no attribute 'send'
+```
+
+</Example>
+
+The object was created without a problem. In a real program, the call may come hours later. The next two ways find the mistake earlier.
+
+## Abstract base classes
+
+An **abstract base class**, or ABC, is a parent that lists the required methods. Nobody can create an object from it directly.
+
+<Example title="The missing method is found at creation" raises="TypeError">
+
+```python
+from abc import ABC, abstractmethod
+
+
+class Sender(ABC):
+    """Sends a text to one person."""
+
+    @abstractmethod
+    def send(self, text):
+        """Send the text."""
+
+
+class Email(Sender):
+    def send(self, text):
+        print("Email:", text)
+
+
+class Push(Sender):
+    def send_message(self, text):
+        print("Push:", text)
+
+
+Email().send("Hello")
+Push()
+```
+
+```text
+Email: Hello
+TypeError: Can't instantiate abstract class Push without an implementation for abstract method 'send'
+```
+
+</Example>
+
+The error now appears when the object is created, and it names the missing method. The abstract class is also documentation: here is the complete list of what a sender must do.
+
+In the chapter about inheritance, a method of the parent raised `NotImplementedError`. An abstract method is better, because the mistake is found before the first call.
+
+## Shared code in the base
+
+An abstract class can also contain normal methods. They can use the abstract ones, although they are not written yet.
+
+<Example title="The common steps are written once">
+
+```python
+from abc import ABC, abstractmethod
+
+
+class Exporter(ABC):
+    def export(self, rows):
+        lines = [self.header()]
+        lines += [self.format_row(row) for row in rows]
+        return "\n".join(lines)
+
+    def header(self):
+        return "Report"
+
+    @abstractmethod
+    def format_row(self, row):
+        """Return one row as text."""
+
+
+class CsvExporter(Exporter):
+    def format_row(self, row):
+        return ",".join(str(value) for value in row)
+
+
+class MarkdownExporter(Exporter):
+    def header(self):
+        return "# Report"
+
+    def format_row(self, row):
+        return "- " + " / ".join(str(value) for value in row)
+
+
+rows = [("pen", 10), ("bag", 900)]
+print(CsvExporter().export(rows))
+print(MarkdownExporter().export(rows))
+```
+
+```text
+Report
+pen,10
+bag,900
+# Report
+- pen / 10
+- bag / 900
+```
+
+</Example>
+
+`export` defines the order of the steps. The subclasses fill in the parts that are different. This is the best reason for an abstract class.
+
+## Protocols
+
+An abstract class has one condition: every class must **inherit** from it. For classes from a library, this is not possible. A **protocol** describes the required methods without inheritance.
+
+<Example title="No common parent is needed">
+
+```python
+from typing import Protocol
+
+
+class Sender(Protocol):
+    def send(self, text: str) -> None: ...
+
+
+class Email:
+    def send(self, text: str) -> None:
+        print("Email:", text)
+
+
+def notify(sender: Sender, text: str) -> None:
+    sender.send(text)
+
+
+notify(Email(), "Hello")
+```
+
+```text
+Email: Hello
+```
+
+</Example>
+
+`Email` does not mention `Sender` at all. It fits, because it has a method `send` with the right parameters. So a protocol is duck typing in written form.
+
+Who checks it? Not Python when the program runs, but a **type checker** such as mypy or Pyright, or your editor. It reports the mistake while you write the code. [Advanced Typing](/learn/typing/advanced-typing/) shows more, and [Static Type Checking in Practice](/learn/typing/static-type-checking/) explains the tools.
+
+The three dots `...` are a normal Python value. Here they mean: there is no body.
+
+## Choosing
+
+<Compare label="Three ways to describe an interface">
+
+|                              | Duck typing     | Abstract class            | Protocol                  |
+| ---------------------------- | --------------- | ------------------------- | ------------------------- |
+| Written interface            | No              | Yes                       | Yes                       |
+| Classes must inherit         | No              | Yes                       | No                        |
+| A missing method is found    | At the call     | When the object is created | By the type checker      |
+| Can contain shared code      | No              | Yes                       | Better not                |
+| Good for                     | Small programs  | A family of own classes   | Any class, also from libraries |
+
+</Compare>
+
+Begin with duck typing. Use a protocol if the project has type hints and you want to describe what a function needs. Use an abstract class if your subclasses share code, or if developers outside your team write them.
+
+Do not write an abstract class for a single subclass. Wait until there is a second one. Until then, you can only guess what they will have in common.
+
+And if the interface has only one method, a simple **function** is often enough: `notify(send=print, text="Hello")`. You know this from [First-Class Functions](/learn/functions/first-class-functions/#passing-a-function).
+
+## Ready abstract classes
+
+The module `collections.abc` contains abstract classes for the usual kinds of objects: `Iterable`, `Sequence`, `Mapping`, `Callable` and others. They have two uses.
+
+<Example title="Checking and inheriting">
+
+```python
+from collections.abc import Iterable, Sequence
+
+print(isinstance([1, 2], Iterable), isinstance(5, Iterable))
+
+
+class Countdown(Sequence):
+    def __init__(self, start):
+        self.start = start
+
+    def __len__(self):
+        return self.start
+
+    def __getitem__(self, index):
+        if not 0 <= index < self.start:
+            raise IndexError(index)
+        return self.start - index
+
+
+countdown = Countdown(3)
+print(list(countdown), 2 in countdown, countdown.index(1))
+```
+
+```text
+True False
+[3, 2, 1] True 2
+```
+
+</Example>
+
+You write two methods, and `Sequence` adds the others, such as `in`, `index`, `count` and `reversed`. A complete sequence should also accept negative indexes and slices. They are left out here.
+
+## Reacting to a new subclass
+
+`__init_subclass__` runs in the parent each time a subclass is **defined**. With it, a program can collect all its subclasses:
+
+<Example title="A list of all exporters">
+
+```python
+class Exporter:
+    known = {}
+
+    def __init_subclass__(cls, *, name, **kwargs):
+        super().__init_subclass__(**kwargs)
+        Exporter.known[name] = cls
+
+
+class CsvExporter(Exporter, name="csv"):
+    pass
+
+
+class JsonExporter(Exporter, name="json"):
+    pass
+
+
+print(sorted(Exporter.known))
+```
+
+```text
+['csv', 'json']
+```
+
+</Example>
+
+This is useful for plugins. A simple dictionary that you write by hand is easier to understand, if all classes are in one file.
+
+You may also hear about **metaclasses**. A metaclass controls how classes themselves are created. Some large frameworks need this. In your own programs, `__init_subclass__`, a class decorator or a simple function is almost always enough.

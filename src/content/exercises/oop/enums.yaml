@@ -1,0 +1,230 @@
+items:
+  - id: name-value-equality
+    title: Name, value and comparison
+    type: predict-the-output
+    difficulty: easy
+    prompt: When is a member equal to a string?
+    code: |
+      from enum import Enum
+
+
+      class Size(Enum):
+          SMALL = "s"
+          LARGE = "l"
+
+
+      size = Size("l")
+      print(size.name)
+      print(size == Size.LARGE)
+      print(size == "l", size.value == "l")
+    output: |
+      LARGE
+      True
+      False True
+    explanation: |
+      `Size("l")` finds the member by its value. The member itself is not a string. Only its `value` is.
+
+  - id: traffic-light
+    title: The next light
+    type: implement
+    difficulty: easy
+    prompt: |
+      Define an enum `Light` with the members `RED`, `GREEN` and `YELLOW`, with the values `"red"`, `"green"` and `"yellow"`. Write `next_light(light)`, which returns the next member: red, green, yellow, and then red again.
+    starter: |
+      from enum import Enum
+
+
+      class Light(Enum):
+          RED = "red"
+
+
+      def next_light(light):
+          return light
+    solution: |
+      from enum import Enum
+
+
+      class Light(Enum):
+          RED = "red"
+          GREEN = "green"
+          YELLOW = "yellow"
+
+
+      NEXT = {
+          Light.RED: Light.GREEN,
+          Light.GREEN: Light.YELLOW,
+          Light.YELLOW: Light.RED,
+      }
+
+
+      def next_light(light):
+          return NEXT[light]
+    hints:
+      - Members can be the keys of a dictionary.
+    explanation: |
+      The dictionary shows the order at one glance. `match` would also work. A calculation with numbers would be shorter but harder to read.
+    tests:
+      - { name: goes round, call: '[next_light(x) for x in (Light.RED, Light.GREEN, Light.YELLOW)]', expected: '[Light.GREEN, Light.YELLOW, Light.RED]' }
+      - { name: has the values, call: '[light.value for light in Light]', expected: '["red", "green", "yellow"]' }
+
+  - id: string-comparison
+    title: Never an administrator
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `is_admin({"name": "Asha", "role": "admin"})` should return `True`, but it is always `False`. An unknown role should raise a `ValueError`. Correct the function.
+    starter: |
+      from enum import Enum
+
+
+      class Role(Enum):
+          ADMIN = "admin"
+          GUEST = "guest"
+
+
+      def is_admin(user):
+          return user["role"] == Role.ADMIN
+    solution: |
+      from enum import Enum
+
+
+      class Role(Enum):
+          ADMIN = "admin"
+          GUEST = "guest"
+
+
+      def is_admin(user):
+          return Role(user["role"]) is Role.ADMIN
+    hints:
+      - What is the type of `user["role"]`?
+      - '`Role("admin")` gives the member, and checks the value.'
+    explanation: |
+      A string is never equal to a member of a normal enum. `user["role"] == Role.ADMIN.value` would also return `True`, but it would silently accept an unknown role. The conversion also checks the data.
+    tests:
+      - { name: finds an administrator, call: 'is_admin({"role": "admin"})', expected: 'True' }
+      - { name: knows a guest, call: 'is_admin({"role": "guest"})', expected: 'False' }
+      - { name: refuses an unknown role, call: 'is_admin({"role": "boss"})', raises: ValueError }
+
+  - id: order-steps
+    title: Allowed steps
+    type: real-world
+    difficulty: medium
+    prompt: |
+      An order moves from `NEW` to `PAID`, and from `PAID` to `SHIPPED`. `NEW` and `PAID` can also go to `CANCELLED`. No other step is allowed.
+
+      Add a method `can_move_to(other)` to the enum, and write `move(order, new_status)`. `order` is a dictionary with the key `"status"`. `move` changes it, or raises a `ValueError` for a step that is not allowed.
+    starter: |
+      from enum import Enum
+
+
+      class Status(Enum):
+          NEW = "new"
+          PAID = "paid"
+          SHIPPED = "shipped"
+          CANCELLED = "cancelled"
+
+
+      def move(order, new_status):
+          order["status"] = new_status
+    solution: |
+      from enum import Enum
+
+
+      class Status(Enum):
+          NEW = "new"
+          PAID = "paid"
+          SHIPPED = "shipped"
+          CANCELLED = "cancelled"
+
+          def can_move_to(self, other):
+              return other in ALLOWED[self]
+
+
+      ALLOWED = {
+          Status.NEW: {Status.PAID, Status.CANCELLED},
+          Status.PAID: {Status.SHIPPED, Status.CANCELLED},
+          Status.SHIPPED: set(),
+          Status.CANCELLED: set(),
+      }
+
+
+      def move(order, new_status):
+          old = order["status"]
+          if not old.can_move_to(new_status):
+              raise ValueError(f"cannot move from {old.value} to {new_status.value}")
+          order["status"] = new_status
+    hints:
+      - A dictionary from each member to a set of members describes all rules.
+      - Define the dictionary after the class, because it needs the members.
+    explanation: |
+      The rules are data. The reader sees them all in one place, and a new state needs only a new line. This is a small **state machine**, a common pattern for orders, tickets and payments. A dictionary inside the enum body would become a member, so it is outside.
+    tests:
+      - name: allows the normal way
+        code: |
+          order = {"status": Status.NEW}
+          move(order, Status.PAID)
+          move(order, Status.SHIPPED)
+          assert order["status"] is Status.SHIPPED
+      - { name: refuses to jump, call: 'move({"status": Status.NEW}, Status.SHIPPED)', raises: ValueError }
+      - { name: refuses a step back, call: 'move({"status": Status.CANCELLED}, Status.NEW)', raises: ValueError }
+      - { name: answers the question, call: '(Status.PAID.can_move_to(Status.CANCELLED), Status.SHIPPED.can_move_to(Status.PAID))', expected: '(True, False)' }
+
+  - id: strings-to-enum
+    title: Replace the strings
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Replace the strings with an enum `Level`, with the members `LOW`, `MEDIUM` and `HIGH`. `parse_level(text)` converts text such as `" High "` into a member, and raises a `ValueError` for anything else. `hours_to_answer(level)` takes a member.
+    starter: |
+      def parse_level(text):
+          return text.strip().lower()
+
+
+      def hours_to_answer(level):
+          if level == "low":
+              return 72
+          if level == "medium":
+              return 24
+          return 2
+    solution: |
+      from enum import Enum
+
+
+      class Level(Enum):
+          LOW = "low"
+          MEDIUM = "medium"
+          HIGH = "high"
+
+
+      HOURS = {Level.LOW: 72, Level.MEDIUM: 24, Level.HIGH: 2}
+
+
+      def parse_level(text):
+          return Level(text.strip().lower())
+
+
+      def hours_to_answer(level):
+          return HOURS[level]
+    hints:
+      - '`Level(...)` raises the `ValueError` for you.'
+    explanation: |
+      In the old version, a misspelled level such as `"midium"` got the fastest answer, because the last line accepted everything. Now it is refused at the border of the program.
+    tests:
+      - { name: reads a level, call: 'parse_level(" High ") is Level.HIGH', expected: 'True' }
+      - { name: knows the hours, call: '[hours_to_answer(level) for level in Level]', expected: '[72, 24, 2]' }
+      - { name: refuses a misspelled level, call: 'parse_level("midium")', raises: ValueError }
+
+  - id: enum-or-not
+    title: Enum or something else?
+    type: concept
+    difficulty: easy
+    prompt: |
+      1. The days of the week.
+      2. The categories of a shop, which the owner can change on the website.
+      3. Whether a user is active.
+      4. The largest number of login attempts.
+    explanation: |
+      1. **Enum.** The set is fixed and known. With `IntEnum`, the days could also be compared.
+      2. **Data in a database.** With an enum, each new category would need a new version of the program.
+      3. **`bool`.** If more states come later, such as "blocked" or "invited", change it to an enum. Several booleans that exclude each other are a clear sign for an enum.
+      4. **A constant**, `MAX_ATTEMPTS = 5`. It is one value and not a choice.

@@ -1,0 +1,54 @@
+---
+import Diagram from '../Diagram.astro';
+
+const boxes = [
+  { name: 'Device', x: 180, y: 8, order: 4 },
+  { name: 'Phone', x: 60, y: 84, order: 2 },
+  { name: 'Camera', x: 300, y: 84, order: 3 },
+  { name: 'SmartPhone', x: 180, y: 160, order: 1 },
+];
+---
+
+<Diagram
+  width={480}
+  height={208}
+  label="SmartPhone inherits from Phone and Camera, and both inherit from Device. Python searches in the order SmartPhone, Phone, Camera, Device."
+  caption="The numbers show the order of the search. Device comes last, and only once."
+>
+  <defs>
+    <marker
+      id="diamond-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  {boxes.map(({ name, x, y, order }) => (
+    <>
+      <rect
+        class:list={['d-box', order === 1 && 'd-good']}
+        x={x}
+        y={y}
+        width="120"
+        height="40"
+        rx="6"
+      />
+      <text class="d-code" x={x + 60} y={y + 25} text-anchor="middle">
+        {name}
+      </text>
+      <text class="d-title" x={x + 130} y={y + 25}>
+        {order}
+      </text>
+    </>
+  ))}
+  <path class="d-line" d="M205 156L150 128" marker-end="url(#diamond-arrow)"></path>
+  <path class="d-line" d="M275 156L330 128" marker-end="url(#diamond-arrow)"></path>
+  <path class="d-line" d="M140 80L200 52" marker-end="url(#diamond-arrow)"></path>
+  <path class="d-line" d="M340 80L280 52" marker-end="url(#diamond-arrow)"></path>
+</Diagram>

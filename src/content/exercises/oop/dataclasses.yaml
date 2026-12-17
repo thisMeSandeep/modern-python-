@@ -1,0 +1,252 @@
+items:
+  - id: what-is-created
+    title: What is created?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Python writes three methods for this class.
+    code: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class City:
+          name: str
+          country: str = "India"
+
+
+      a = City("Pune")
+      b = City("Pune", "India")
+      print(a)
+      print(a == b, a is b)
+    output: |
+      City(name='Pune', country='India')
+      True False
+    explanation: |
+      `__eq__` compares all fields, so the objects are equal. They are still two different objects.
+
+  - id: book-dataclass
+    title: From class to dataclass
+    type: refactor
+    difficulty: easy
+    prompt: |
+      Replace this class with a dataclass. The behaviour must stay the same, and the method `is_long` must remain.
+    starter: |
+      class Book:
+          def __init__(self, title, pages, available=True):
+              self.title = title
+              self.pages = pages
+              self.available = available
+
+          def __repr__(self):
+              return (
+                  f"Book(title={self.title!r}, pages={self.pages!r}, "
+                  f"available={self.available!r})"
+              )
+
+          def __eq__(self, other):
+              if not isinstance(other, Book):
+                  return NotImplemented
+              return (self.title, self.pages, self.available) == (
+                  other.title,
+                  other.pages,
+                  other.available,
+              )
+
+          def is_long(self):
+              return self.pages > 500
+    solution: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Book:
+          title: str
+          pages: int
+          available: bool = True
+
+          def is_long(self):
+              return self.pages > 500
+    hints:
+      - Each attribute becomes one line with a name and a type.
+      - Methods are written as in a normal class.
+    explanation: |
+      Twenty lines became seven, and a new field needs only one more line. The created methods cannot contain a spelling mistake.
+    tests:
+      - { name: has the same repr, call: 'repr(Book("Python", 600))', expected: "\"Book(title='Python', pages=600, available=True)\"" }
+      - { name: compares the content, call: 'Book("A", 1) == Book("A", 1)', expected: 'True' }
+      - { name: keeps the method, call: '(Book("A", 600).is_long(), Book("B", 10).is_long())', expected: '(True, False)' }
+      - name: is a dataclass
+        code: |
+          import dataclasses
+          assert dataclasses.is_dataclass(Book), "Book is not a dataclass"
+
+  - id: team-default
+    title: The class cannot be created
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The definition of this class fails with a `ValueError`. Correct it. Each team must have its own dictionary.
+    starter: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Team:
+          name: str
+          scores: dict = {}
+
+          def add(self, player, points):
+              self.scores[player] = self.scores.get(player, 0) + points
+    solution: |
+      from dataclasses import dataclass, field
+
+
+      @dataclass
+      class Team:
+          name: str
+          scores: dict = field(default_factory=dict)
+
+          def add(self, player, points):
+              self.scores[player] = self.scores.get(player, 0) + points
+    hints:
+      - Read the last part of the error message.
+      - '`default_factory` needs the function `dict`, without brackets.'
+    explanation: |
+      With one shared dictionary, the points of one team would appear in all others. The factory is called once for each new object.
+    tests:
+      - name: has separate scores
+        code: |
+          first, second = Team("A"), Team("B")
+          first.add("Asha", 5)
+          first.add("Asha", 2)
+          assert first.scores == {"Asha": 7}, first.scores
+          assert second.scores == {}, "The teams share their scores"
+
+  - id: money-value
+    title: An amount of money
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write a frozen dataclass `Money` with the fields `amount` (an `int`) and `currency` (default `"INR"`).
+
+      - If the currency does not have exactly 3 characters, raise a `ValueError`.
+      - The method `add(other)` returns a new `Money`. For different currencies, it raises a `ValueError`.
+      - Two equal amounts count as one in a set.
+    starter: |
+      from dataclasses import dataclass
+
+
+      class Money:
+          pass
+    solution: |
+      from dataclasses import dataclass, replace
+
+
+      @dataclass(frozen=True)
+      class Money:
+          amount: int
+          currency: str = "INR"
+
+          def __post_init__(self):
+              if len(self.currency) != 3:
+                  raise ValueError(f"currency must have 3 letters, got {self.currency!r}")
+
+          def add(self, other):
+              if self.currency != other.currency:
+                  raise ValueError(f"cannot add {self.currency} and {other.currency}")
+              return replace(self, amount=self.amount + other.amount)
+    hints:
+      - Use `@dataclass(frozen=True)`.
+      - The check belongs in `__post_init__`.
+      - '`add` cannot change `self`. Create a new object.'
+    explanation: |
+      `__post_init__` may read the fields of a frozen object, but not assign to them. The frozen dataclass has a hash, so it works in a set. `Money(self.amount + other.amount, self.currency)` is as good as `replace`.
+    tests:
+      - { name: adds, call: 'Money(5).add(Money(7))', expected: 'Money(12, "INR")' }
+      - { name: works in a set, call: 'len({Money(5), Money(5), Money(5, "USD")})', expected: '2' }
+      - { name: checks the currency, call: 'Money(5, "Rupee")', raises: ValueError }
+      - { name: refuses two currencies, call: 'Money(5).add(Money(5, "USD"))', raises: ValueError }
+      - name: cannot be changed
+        code: |
+          money = Money(5)
+          try:
+              money.amount = 10
+          except AttributeError:
+              pass
+          else:
+              raise AssertionError("The amount was changed")
+
+  - id: load-people
+    title: Objects from JSON
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `load_people(text)`. The text is a JSON list of objects with `name` and `city`. Return a list of `Person` objects, sorted by name. If a person has no city, use `"unknown"`. If a key is unknown, let Python raise its normal `TypeError`.
+
+      Also write `dump_people(people)`, which returns JSON text with all fields.
+    starter: |
+      import json
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Person:
+          name: str
+          city: str
+
+
+      def load_people(text):
+          return json.loads(text)
+
+
+      def dump_people(people):
+          return "[]"
+    solution: |
+      import json
+      from dataclasses import asdict, dataclass
+
+
+      @dataclass
+      class Person:
+          name: str
+          city: str = "unknown"
+
+
+      def load_people(text):
+          people = [Person(**data) for data in json.loads(text)]
+          return sorted(people, key=lambda person: person.name)
+
+
+      def dump_people(people):
+          return json.dumps([asdict(person) for person in people])
+    hints:
+      - '`Person(**data)` passes the entries of a dictionary as keyword arguments.'
+      - '`asdict` turns an object into a dictionary.'
+    explanation: |
+      From here on, the program works with `person.name`, and an editor can find a misspelled name. `key=` is better than `order=True`, because sorting by name is the need of this one function.
+    tests:
+      - name: loads and sorts
+        call: "load_people('[{\"name\": \"Ravi\", \"city\": \"Goa\"}, {\"name\": \"Asha\"}]')"
+        expected: '[Person("Asha", "unknown"), Person("Ravi", "Goa")]'
+      - name: can be loaded again
+        code: |
+          people = [Person("Asha", "Pune")]
+          assert load_people(dump_people(people)) == people
+      - { name: refuses an unknown key, call: "load_people('[{\"name\": \"A\", \"age\": 3}]')", raises: TypeError }
+
+  - id: which-type
+    title: Which type fits?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Choose between a dictionary, a named tuple, a dataclass and a normal class:
+
+      1. How often each word appears in a text.
+      2. The latitude and longitude of a place, used as a dictionary key.
+      3. A connection to a database, which opens and closes itself.
+      4. A customer with six fields and a method `full_address()`.
+    explanation: |
+      1. **Dictionary.** The words are not known in advance.
+      2. **A frozen dataclass or a named tuple.** Both have a hash and readable names. With a named tuple, `place == (18.5, 73.8)` is true, which may or may not be what you want.
+      3. **Normal class.** The behaviour is important, and comparing two connections by their fields makes no sense.
+      4. **Dataclass.** There are known fields and a simple method. Six fields are a good reason for `kw_only=True`.

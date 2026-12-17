@@ -1,0 +1,237 @@
+items:
+  - id: which-method
+    title: Which method is called?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Each line calls one special method.
+    code: |
+      class Box:
+          def __init__(self, items):
+              self.items = items
+
+          def __len__(self):
+              return len(self.items)
+
+          def __getitem__(self, index):
+              return self.items[index]
+
+
+      box = Box(["pen", "ink"])
+      print(len(box), box[1])
+      print(bool(box), bool(Box([])))
+      print(box == Box(["pen", "ink"]))
+    output: |
+      2 ink
+      True False
+      False
+    explanation: |
+      There is no `__bool__`, so Python uses the length. There is no `__eq__` either, so two different objects are not equal, even with the same content.
+
+  - id: temperature-equality
+    title: Equal temperatures
+    type: implement
+    difficulty: easy
+    prompt: |
+      Add `__eq__` and `__hash__` to `Temperature`. Two temperatures are equal if their `degrees` are equal. A comparison with another type must give `False`, not an error.
+    starter: |
+      class Temperature:
+          def __init__(self, degrees):
+              self.degrees = degrees
+    solution: |
+      class Temperature:
+          def __init__(self, degrees):
+              self.degrees = degrees
+
+          def __eq__(self, other):
+              if not isinstance(other, Temperature):
+                  return NotImplemented
+              return self.degrees == other.degrees
+
+          def __hash__(self):
+              return hash(self.degrees)
+    hints:
+      - For another type, return `NotImplemented`.
+      - The hash must use the same attribute as the comparison.
+    explanation: |
+      Without `__hash__`, the objects could no longer be used in a set, because `__eq__` removes the standard hash.
+    tests:
+      - { name: compares the degrees, call: '(Temperature(20) == Temperature(20), Temperature(20) == Temperature(21))', expected: '(True, False)' }
+      - { name: compares with another type, call: 'Temperature(20) == 20', expected: 'False' }
+      - { name: works in a set, call: 'len({Temperature(20), Temperature(20)})', expected: '1' }
+
+  - id: vector
+    title: A vector
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write a class `Vector(x, y)` that supports:
+
+      - `Vector(1, 2) + Vector(3, 4)` gives `Vector(4, 6)`
+      - `Vector(1, 2) * 3` gives `Vector(3, 6)`
+      - equality, and a repr such as `Vector(1, 2)`
+      - `abs(Vector(3, 4))` gives the length `5.0`, with the method `__abs__`
+
+      Adding anything else must raise a `TypeError`.
+    starter: |
+      class Vector:
+          def __init__(self, x, y):
+              self.x = x
+              self.y = y
+    solution: |
+      import math
+
+
+      class Vector:
+          def __init__(self, x, y):
+              self.x = x
+              self.y = y
+
+          def __add__(self, other):
+              if not isinstance(other, Vector):
+                  return NotImplemented
+              return Vector(self.x + other.x, self.y + other.y)
+
+          def __mul__(self, factor):
+              return Vector(self.x * factor, self.y * factor)
+
+          def __abs__(self):
+              return math.hypot(self.x, self.y)
+
+          def __eq__(self, other):
+              if not isinstance(other, Vector):
+                  return NotImplemented
+              return (self.x, self.y) == (other.x, other.y)
+
+          def __repr__(self):
+              return f"Vector({self.x}, {self.y})"
+    hints:
+      - '`__add__` returns a new vector.'
+      - '`math.hypot(3, 4)` gives `5.0`.'
+      - If you return `NotImplemented`, Python raises the `TypeError` for you.
+    explanation: |
+      The operations do not change the original vectors. `3 * Vector(1, 2)` still fails, because Python first asks the number 3. The method `__rmul__` would add this case.
+    tests:
+      - { name: adds, call: 'Vector(1, 2) + Vector(3, 4)', expected: 'Vector(4, 6)' }
+      - { name: multiplies, call: 'Vector(1, 2) * 3', expected: 'Vector(3, 6)' }
+      - { name: has a length, call: 'abs(Vector(3, 4))', expected: '5.0' }
+      - { name: has a repr, call: 'repr(Vector(1, 2))', expected: '"Vector(1, 2)"' }
+      - { name: refuses a number, call: 'Vector(1, 2) + 1', raises: TypeError }
+
+  - id: lost-in-set
+    title: Lost in the set
+    type: fix-the-bug
+    difficulty: hard
+    prompt: |
+      Two equal tags should count as one in a set. They are equal, but the set keeps both. Correct the class. Capital letters should not matter.
+    starter: |
+      class Tag:
+          def __init__(self, name):
+              self.name = name
+
+          def __eq__(self, other):
+              if not isinstance(other, Tag):
+                  return NotImplemented
+              return self.name.lower() == other.name.lower()
+
+          def __hash__(self):
+              return hash(self.name)
+    solution: |
+      class Tag:
+          def __init__(self, name):
+              self.name = name
+
+          def __eq__(self, other):
+              if not isinstance(other, Tag):
+                  return NotImplemented
+              return self.name.lower() == other.name.lower()
+
+          def __hash__(self):
+              return hash(self.name.lower())
+    hints:
+      - What is the rule for the hash of equal objects?
+      - Compare `hash(Tag("Python"))` with `hash(Tag("python"))`.
+    explanation: |
+      Equal objects must have the same hash. The set first compares the hashes. If they are different, it never asks `__eq__`. So both methods must work with the same value, here the name in small letters.
+    tests:
+      - { name: keeps one of two equal tags, call: 'len({Tag("Python"), Tag("python")})', expected: '1' }
+      - { name: keeps different tags, call: 'len({Tag("Python"), Tag("java")})', expected: '2' }
+
+  - id: inventory
+    title: An inventory like a dictionary
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write a class `Inventory` with these abilities:
+
+      - `stock["pen"] = 5` sets an amount, with `__setitem__(self, name, amount)`. A negative amount raises a `ValueError`.
+      - `stock["pen"]` gives the amount, and `0` for an unknown item.
+      - `"pen" in stock` is true if the amount is more than 0.
+      - `len(stock)` is the number of items with more than 0.
+      - A loop gives the names of these items in alphabetical order.
+    starter: |
+      class Inventory:
+          def __init__(self):
+              self._amounts = {}
+    solution: |
+      class Inventory:
+          def __init__(self):
+              self._amounts = {}
+
+          def __setitem__(self, name, amount):
+              if amount < 0:
+                  raise ValueError(f"amount must not be negative, got {amount}")
+              self._amounts[name] = amount
+
+          def __getitem__(self, name):
+              return self._amounts.get(name, 0)
+
+          def __contains__(self, name):
+              return self[name] > 0
+
+          def __iter__(self):
+              return iter(sorted(name for name in self._amounts if name in self))
+
+          def __len__(self):
+              return sum(1 for _ in self)
+    hints:
+      - '`__getitem__` can use `get` with a default value.'
+      - '`__iter__` must return an iterator. `iter(a_list)` gives one.'
+      - '`__contains__` and `__len__` can use the other methods.'
+    explanation: |
+      The methods use each other, so the rule "more than 0" is written only once. A subclass of `dict` would be a bad idea here. Its method `update` would not call your `__setitem__`, and a negative amount could get in.
+    tests:
+      - name: stores and reads
+        code: |
+          stock = Inventory()
+          stock["pen"] = 5
+          stock["ink"] = 0
+          stock["bag"] = 1
+          assert (stock["pen"], stock["cap"]) == (5, 0)
+          assert "pen" in stock and "ink" not in stock and "cap" not in stock
+          assert len(stock) == 2, len(stock)
+          assert list(stock) == ["bag", "pen"], list(stock)
+      - name: refuses a negative amount
+        code: |
+          try:
+              Inventory()["pen"] = -1
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("There was no ValueError")
+
+  - id: operator-or-method
+    title: Operator or method?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Would you use an operator here, or a method with a name?
+
+      1. The time from one date to another: `end - start`
+      2. Adding a product to a cart: `cart + product`
+      3. Joining two file paths: `folder / name`
+      4. Comparing two employees: `asha < ravi`
+    explanation: |
+      1. **Operator.** Everybody reads this correctly, and `datetime` does the same.
+      2. **Method.** Does `cart + product` change the cart, or create a new one? `cart.add(product)` leaves no question.
+      3. **Operator, but only because it is known.** `pathlib` chose `/`, because paths are written in this way. In your own class, such an idea would be a surprise.
+      4. **Method or key.** By age, salary or name? `sorted(staff, key=lambda e: e.name)` says it.

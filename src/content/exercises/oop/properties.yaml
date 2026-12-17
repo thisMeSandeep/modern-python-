@@ -1,0 +1,249 @@
+items:
+  - id: computed-or-stored
+    title: Computed or stored?
+    type: predict-the-output
+    difficulty: easy
+    prompt: One value is stored, and one is a property.
+    code: |
+      class Person:
+          def __init__(self, first, last):
+              self.first = first
+              self.last = last
+              self.stored = f"{first} {last}"
+
+          @property
+          def full(self):
+              return f"{self.first} {self.last}"
+
+
+      person = Person("Asha", "Rao")
+      person.last = "Das"
+      print(person.stored)
+      print(person.full)
+    output: |
+      Asha Rao
+      Asha Das
+    explanation: |
+      `stored` was calculated once, in `__init__`, and is now out of date. The property calculates the name at each access.
+
+  - id: volume
+    title: A property for the volume
+    type: implement
+    difficulty: easy
+    prompt: |
+      Add two read-only properties to `Box`: `volume`, and `is_cube`, which is `True` if all three sides are equal.
+    starter: |
+      class Box:
+          def __init__(self, width, height, depth):
+              self.width = width
+              self.height = height
+              self.depth = depth
+    solution: |
+      class Box:
+          def __init__(self, width, height, depth):
+              self.width = width
+              self.height = height
+              self.depth = depth
+
+          @property
+          def volume(self):
+              return self.width * self.height * self.depth
+
+          @property
+          def is_cube(self):
+              return self.width == self.height == self.depth
+    hints:
+      - Write `@property` above a method with only `self`.
+    explanation: |
+      Both values follow from the sides, so they are never stored. Both are fast and change nothing, so a property is right.
+    tests:
+      - { name: calculates the volume, call: 'Box(2, 3, 4).volume', expected: '24' }
+      - { name: finds a cube, call: '(Box(2, 2, 2).is_cube, Box(2, 2, 3).is_cube)', expected: '(True, False)' }
+      - name: follows a change
+        code: |
+          box = Box(1, 1, 1)
+          box.width = 5
+          assert box.volume == 5
+          try:
+              box.volume = 10
+          except AttributeError:
+              pass
+          else:
+              raise AssertionError("volume can be changed")
+
+  - id: endless-property
+    title: The property without an end
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The class should accept only names that are not empty. It stops with a `RecursionError`. Correct it.
+    starter: |
+      class User:
+          def __init__(self, name):
+              self.name = name
+
+          @property
+          def name(self):
+              return self.name
+
+          @name.setter
+          def name(self, value):
+              if not value.strip():
+                  raise ValueError("name must not be empty")
+              self.name = value
+    solution: |
+      class User:
+          def __init__(self, name):
+              self.name = name
+
+          @property
+          def name(self):
+              return self._name
+
+          @name.setter
+          def name(self, value):
+              if not value.strip():
+                  raise ValueError("name must not be empty")
+              self._name = value
+    hints:
+      - What happens when the setter assigns to `self.name`?
+      - In `__init__`, `self.name` is right. Why?
+    explanation: |
+      `self.name = value` in the setter calls the setter again. The inner attribute needs another name, `_name`. In `__init__`, we want the setter to run, so that the check also applies to a new object.
+    tests:
+      - name: stores the name
+        code: |
+          user = User("Asha")
+          user.name = "Ravi"
+          assert user.name == "Ravi"
+      - { name: checks a new object, call: 'User("  ")', raises: ValueError }
+
+  - id: temperature-units
+    title: Two units, one value
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write a class `Temperature(celsius)` with the properties `celsius` and `fahrenheit`. Both can be read and assigned, and both always match. A value below -273.15 °C raises a `ValueError`, whichever property is used.
+
+      The formula is `fahrenheit = celsius * 9 / 5 + 32`.
+    starter: |
+      class Temperature:
+          def __init__(self, celsius):
+              self.celsius = celsius
+    solution: |
+      class Temperature:
+          def __init__(self, celsius):
+              self.celsius = celsius
+
+          @property
+          def celsius(self):
+              return self._celsius
+
+          @celsius.setter
+          def celsius(self, value):
+              if value < -273.15:
+                  raise ValueError(f"{value} is below the lowest possible temperature")
+              self._celsius = value
+
+          @property
+          def fahrenheit(self):
+              return self.celsius * 9 / 5 + 32
+
+          @fahrenheit.setter
+          def fahrenheit(self, value):
+              self.celsius = (value - 32) * 5 / 9
+    hints:
+      - Store only the value in Celsius.
+      - The setter for Fahrenheit can assign to `self.celsius`. Then the check runs too.
+    explanation: |
+      There is only one stored value, so the two can never be different. The rule is in one setter, and the other one uses it.
+    tests:
+      - name: converts in both directions
+        code: |
+          t = Temperature(100)
+          assert t.fahrenheit == 212
+          t.fahrenheit = 32
+          assert t.celsius == 0
+      - { name: checks a new object, call: 'Temperature(-300)', raises: ValueError }
+      - name: checks fahrenheit
+        code: |
+          t = Temperature(0)
+          try:
+              t.fahrenheit = -1000
+          except ValueError:
+              assert t.celsius == 0, "The wrong value was stored"
+          else:
+              raise AssertionError("There was no ValueError")
+
+  - id: remove-getters
+    title: Less code, same rules
+    type: refactor
+    difficulty: medium
+    prompt: |
+      This class was written in the style of another language. Make it natural Python: `account.owner` as a simple attribute, and `account.balance` as a property that can only be read. `deposit` stays.
+    starter: |
+      class Account:
+          def __init__(self, owner):
+              self.__owner = owner
+              self.__balance = 0
+
+          def get_owner(self):
+              return self.__owner
+
+          def set_owner(self, owner):
+              self.__owner = owner
+
+          def get_balance(self):
+              return self.__balance
+
+          def deposit(self, amount):
+              self.__balance += amount
+    solution: |
+      class Account:
+          def __init__(self, owner):
+              self.owner = owner
+              self._balance = 0
+
+          @property
+          def balance(self):
+              return self._balance
+
+          def deposit(self, amount):
+              self._balance += amount
+    hints:
+      - The getter and setter of `owner` check nothing. They are not needed.
+      - A property without a setter is read-only.
+    explanation: |
+      `owner` has no rule, so a simple attribute is enough. If a rule comes later, it can become a property without any change outside. `balance` should change only through `deposit`, and the read-only property shows this.
+    tests:
+      - name: works with attributes
+        code: |
+          account = Account("Asha")
+          account.owner = "Ravi"
+          account.deposit(50)
+          assert (account.owner, account.balance) == ("Ravi", 50)
+      - name: protects the balance
+        code: |
+          account = Account("Asha")
+          try:
+              account.balance = 1000
+          except AttributeError:
+              pass
+          else:
+              raise AssertionError("The balance can be assigned")
+      - { name: has no getters, call: 'hasattr(Account("Asha"), "get_owner")', expected: 'False' }
+
+  - id: property-or-method
+    title: Property or method?
+    type: concept
+    difficulty: medium
+    prompt: |
+      1. The age of a person, calculated from the date of birth.
+      2. The current weather, loaded from a server.
+      3. The next number of a counter, which increases by 1 each time.
+      4. The number of unread messages in a list that is already in memory.
+    explanation: |
+      1. **Property.** It is a fast calculation without a side effect.
+      2. **Method**, such as `load_weather()`. It is slow and can fail. The name should say so.
+      3. **Method**, such as `next_number()`. Reading an attribute must not change anything. Even an editor that shows the value while debugging would change the counter.
+      4. **Property.** For a long list that is read very often, you may think about storing the number. But measure first.

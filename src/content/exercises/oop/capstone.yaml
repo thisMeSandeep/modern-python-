@@ -1,0 +1,288 @@
+items:
+  - id: shared-attribute-bug
+    title: Every room has the same guests
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Two bugs: all rooms share their guests, and `Room.total` stays `0`. Correct the class. `total` must be the number of created rooms.
+    starter: |
+      class Room:
+          total = 0
+          guests = []
+
+          def __init__(self, number):
+              self.number = number
+              self.total += 1
+
+          def check_in(self, name):
+              self.guests.append(name)
+    solution: |
+      class Room:
+          total = 0
+
+          def __init__(self, number):
+              self.number = number
+              self.guests = []
+              Room.total += 1
+
+          def check_in(self, name):
+              self.guests.append(name)
+    hints:
+      - Which attribute belongs to each room, and which to the class?
+    explanation: |
+      The two bugs are opposites. The list is in the class, but belongs to each object. The number belongs to the class, but `self.total += 1` created an attribute in the object.
+    tests:
+      - name: corrects both
+        code: |
+          first, second = Room(1), Room(2)
+          first.check_in("Asha")
+          assert second.guests == [], "The rooms share their guests"
+          assert Room.total == 2, f"Room.total is {Room.total}"
+
+  - id: dicts-to-dataclasses
+    title: From dictionaries to dataclasses
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Rewrite the program with two dataclasses:
+
+      - `Line` with `name`, `price` and `quantity` (default 1), and a property `total`
+      - `Invoice` with `customer` and `lines` (an empty list by default), a method `add(line)`, and a property `total`
+
+      The function `describe(invoice)` should return the same text as before.
+    starter: |
+      def new_invoice(customer):
+          return {"customer": customer, "lines": []}
+
+
+      def add_line(invoice, name, price, quantity=1):
+          invoice["lines"].append({"name": name, "price": price, "quantity": quantity})
+
+
+      def describe(invoice):
+          total = 0
+          for line in invoice["lines"]:
+              total += line["price"] * line["quantity"]
+          return f"{invoice['customer']}: {len(invoice['lines'])} lines, total {total}"
+
+
+      invoice = new_invoice("Asha")
+      add_line(invoice, "pen", 10, 5)
+      add_line(invoice, "bag", 900)
+      print(describe(invoice))
+    solution: |
+      from dataclasses import dataclass, field
+
+
+      @dataclass
+      class Line:
+          name: str
+          price: int
+          quantity: int = 1
+
+          @property
+          def total(self):
+              return self.price * self.quantity
+
+
+      @dataclass
+      class Invoice:
+          customer: str
+          lines: list[Line] = field(default_factory=list)
+
+          def add(self, line):
+              self.lines.append(line)
+
+          @property
+          def total(self):
+              return sum(line.total for line in self.lines)
+
+
+      def describe(invoice):
+          return f"{invoice.customer}: {len(invoice.lines)} lines, total {invoice.total}"
+
+
+      invoice = Invoice("Asha")
+      invoice.add(Line("pen", 10, 5))
+      invoice.add(Line("bag", 900))
+      print(describe(invoice))
+    hints:
+      - Begin with `Line`, because `Invoice` uses it.
+      - The list needs `field(default_factory=list)`.
+    explanation: |
+      Each calculation is now next to its data. `invoice["costumer"]` would have been a `KeyError` at some later time. `invoice.costumer` is marked by the editor while you type.
+    tests:
+      - { name: prints the same, stdout: 'Asha: 2 lines, total 950' }
+      - name: has working classes
+        code: |
+          assert Line("pen", 10, 3).total == 30
+          first, second = Invoice("A"), Invoice("B")
+          first.add(Line("pen", 10))
+          assert first.total == 10
+          assert second.lines == [], "The invoices share their lines"
+          assert Line("a", 1) == Line("a", 1), "Line is not a dataclass"
+
+  - id: library-system
+    title: A small library
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write the classes of a library:
+
+      - `Item(title)` is an abstract class with an abstract property `days`, the time for which an item can be borrowed.
+      - `Book(title)` can be borrowed for 14 days, and `Magazine(title)` for 3 days.
+      - Two items are equal if they have the same type and the same title. They must work in a set. The repr is, for example, `Book('Python')`.
+      - `Library()` has the methods `add(item)`, `borrow(title, member)` and `give_back(title)`.
+        - `borrow` returns the number of days. It raises a `LibraryError` if the title does not exist or is already borrowed.
+        - `give_back` raises a `LibraryError` if the title is not borrowed.
+      - `len(library)` is the number of all items. `title in library` is true if the item exists and is **not** borrowed.
+    starter: |
+      from abc import ABC, abstractmethod
+
+
+      class LibraryError(Exception):
+          """Something in the library is not possible."""
+
+
+      class Item(ABC):
+          def __init__(self, title):
+              self.title = title
+
+
+      class Library:
+          def __init__(self):
+              self._items = {}
+              self._borrowed = {}
+    solution: |
+      from abc import ABC, abstractmethod
+
+
+      class LibraryError(Exception):
+          """Something in the library is not possible."""
+
+
+      class Item(ABC):
+          def __init__(self, title):
+              self.title = title
+
+          @property
+          @abstractmethod
+          def days(self):
+              """The number of days for which the item can be borrowed."""
+
+          def __eq__(self, other):
+              if type(self) is not type(other):
+                  return NotImplemented
+              return self.title == other.title
+
+          def __hash__(self):
+              return hash((type(self), self.title))
+
+          def __repr__(self):
+              return f"{type(self).__name__}({self.title!r})"
+
+
+      class Book(Item):
+          days = 14
+
+
+      class Magazine(Item):
+          days = 3
+
+
+      class Library:
+          def __init__(self):
+              self._items = {}
+              self._borrowed = {}
+
+          def add(self, item):
+              self._items[item.title] = item
+
+          def borrow(self, title, member):
+              if title not in self._items:
+                  raise LibraryError(f"there is no item named {title!r}")
+              if title in self._borrowed:
+                  raise LibraryError(f"{title!r} is already borrowed")
+              self._borrowed[title] = member
+              return self._items[title].days
+
+          def give_back(self, title):
+              if title not in self._borrowed:
+                  raise LibraryError(f"{title!r} is not borrowed")
+              del self._borrowed[title]
+
+          def __len__(self):
+              return len(self._items)
+
+          def __contains__(self, title):
+              return title in self._items and title not in self._borrowed
+    hints:
+      - Write `@property` above `@abstractmethod`. In the subclasses, a class attribute `days = 14` is enough.
+      - The equality, the hash and the repr can be written once, in `Item`.
+      - One dictionary has all items, and another has the borrowed titles with their members.
+    explanation: |
+      `Item` contains everything that all items share, and the subclasses contain only their difference. Here, `type(self) is not type(other)` is right, because a book and a magazine with the same title are different things. `Library` **has** items. It is not a special dictionary, so it does not inherit from `dict`.
+    tests:
+      - name: has items
+        code: |
+          assert repr(Book("Python")) == "Book('Python')"
+          assert len({Book("A"), Book("A"), Magazine("A")}) == 2
+          assert (Book("A").days, Magazine("A").days) == (14, 3)
+      - { name: has an abstract item, call: 'Item("A")', raises: TypeError }
+      - name: borrows and gives back
+        code: |
+          library = Library()
+          library.add(Book("Python"))
+          library.add(Magazine("News"))
+          assert len(library) == 2 and "Python" in library
+          assert library.borrow("Python", "Asha") == 14
+          assert "Python" not in library and len(library) == 2
+          library.give_back("Python")
+          assert library.borrow("Python", "Ravi") == 14
+      - name: refuses what is not possible
+        code: |
+          library = Library()
+          library.add(Book("Python"))
+          library.borrow("Python", "Asha")
+          for action in [
+              lambda: library.borrow("Python", "Ravi"),
+              lambda: library.borrow("Java", "Ravi"),
+              lambda: library.give_back("Java"),
+          ]:
+              try:
+                  action()
+              except LibraryError:
+                  continue
+              raise AssertionError("A LibraryError is missing")
+
+  - id: interview-mro
+    title: 'Interview: super and the MRO'
+    type: concept
+    difficulty: hard
+    prompt: |
+      1. What does `super()` really call?
+      2. Class `D` inherits from `B` and `C`, and both inherit from `A`. How often does `A.__init__` run, if every class calls `super().__init__()`? What happens if `B` writes `A.__init__(self)` instead?
+      3. Why does `class X(A, B)` fail, if `B` is a subclass of `A`?
+    explanation: |
+      1. The next class in the **method resolution order of the object**, after the class in which the code is written. With several parents, this can be a class that the author of the code does not know.
+      2. Once. The order is D, B, C, A. If `B` calls `A.__init__(self)` directly, the chain is broken, and `C.__init__` never runs. The attributes of `C` are then missing.
+      3. Two rules contradict each other. The order in the brackets says: `A` before `B`. But a subclass must come before its parent: `B` before `A`. Python raises a `TypeError`: "Cannot create a consistent method resolution order". `class X(B, A)` works, and `class X(B)` alone is enough.
+
+  - id: interview-methods
+    title: 'Interview: short questions'
+    type: concept
+    difficulty: medium
+    prompt: |
+      Answer in one or two sentences each:
+
+      1. What is the difference between `__repr__` and `__str__`?
+      2. Why does an object with `__eq__`, but without `__hash__`, not work in a set?
+      3. When would you use a class method?
+      4. Is `_name` private?
+      5. When is a dataclass not a good choice?
+    explanation: |
+      1. `__repr__` is for developers and should be exact. `__str__` is for users. If `__str__` is missing, `print` uses `__repr__`.
+      2. Equal objects need equal hashes. Python cannot know whether the standard hash fits to your `__eq__`, so it removes it.
+      3. For an alternative constructor, such as `Date.from_text(...)`, because it gets the class and works for subclasses too.
+      4. No, it is an agreement. It tells others that the name is internal and may change. Python does not block the access.
+      5. When behaviour is more important than data, when equality by fields makes no sense, such as for a connection, or when data from outside must be checked and converted.

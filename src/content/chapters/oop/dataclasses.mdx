@@ -1,0 +1,309 @@
+---
+title: Dataclasses
+summary: Let Python write the repetitive parts of a class, such as the initialiser, the repr and the comparison, from a short list of fields.
+runtime: browser
+outcomes:
+  - Replace a simple class with a dataclass.
+  - Give a field a mutable default in the right way.
+  - Use frozen, order, slots and kw_only.
+  - Choose between a dataclass, a named tuple, a dictionary and a normal class.
+prerequisites:
+  - oop/special-methods
+  - functions/function-arguments
+concepts:
+  - { id: less-to-write, title: dataclass }
+  - { id: fields-and-defaults, title: Fields and defaults }
+  - { id: a-list-as-a-default, title: default_factory }
+  - { id: checks-and-calculated-fields, title: __post_init__ }
+  - { id: objects-that-do-not-change, title: frozen }
+  - { id: useful-options, title: 'order, slots and kw_only' }
+  - { id: helpers-for-dataclasses, title: 'asdict and replace' }
+  - { id: which-container, title: Comparison with other types }
+---
+
+Many classes mainly store values. For each of them, you write the same three methods: `__init__`, `__repr__` and `__eq__`. Every attribute appears again and again. If you add one, you must change all three places. A **dataclass** writes these methods for you.
+
+## Less to write
+
+<Example title="A class in four lines">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Product:
+    name: str
+    price: int
+
+
+pen = Product("pen", 10)
+print(pen)
+print(pen == Product("pen", 10))
+pen.price = 12
+print(pen.price)
+```
+
+```text
+Product(name='pen', price=10)
+True
+12
+```
+
+</Example>
+
+Each line such as `name: str` defines a **field**. The decorator `@dataclass` reads the fields, and creates `__init__`, `__repr__` and `__eq__`.
+
+Apart from this, it is a normal class. You can add methods and properties, and use inheritance.
+
+The part after the colon is a type hint. It is required for a field, but Python does **not** check it. `Product(5, "ten")` creates an object without an error. A name without a type, such as `count = 0`, is not a field but a simple class attribute.
+
+## Fields and defaults
+
+A field can have a default value. As with function parameters, fields with a default come last.
+
+<Example title="Default values">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Task:
+    title: str
+    minutes: int = 30
+    done: bool = False
+
+    def finish(self):
+        self.done = True
+
+
+task = Task("Write report", done=False)
+task.finish()
+print(task)
+```
+
+```text
+Task(title='Write report', minutes=30, done=True)
+```
+
+</Example>
+
+If a field without a default follows one with a default, you get a `TypeError` when the class is defined.
+
+## A list as a default
+
+A list as a default value would be shared by all objects, as you know from [functions](/learn/functions/function-arguments/#mutable-default-arguments) and [class attributes](/learn/oop/attributes-and-methods/#the-shared-list). Dataclasses do not allow it:
+
+<Example title="Refused for a good reason" raises="ValueError">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class Cart:
+    items: list = []
+```
+
+```text
+ValueError: mutable default <class 'list'> for field items is not allowed: use default_factory
+```
+
+</Example>
+
+The message contains the solution. `default_factory` is a function that is called for **each new object**:
+
+<Example title="A new list for each cart">
+
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Cart:
+    owner: str
+    items: list[str] = field(default_factory=list)
+
+
+asha = Cart("Asha")
+ravi = Cart("Ravi")
+asha.items.append("pen")
+print(asha)
+print(ravi)
+```
+
+```text
+Cart(owner='Asha', items=['pen'])
+Cart(owner='Ravi', items=[])
+```
+
+</Example>
+
+Write `list` without brackets, because you give the function itself. `field` has other options too. For example, `field(repr=False)` hides a password or a very long value in the output.
+
+## Checks and calculated fields
+
+`__post_init__` runs directly after the created `__init__`. It is the place for checks and for values that depend on other fields.
+
+<Example title="Checking and calculating">
+
+```python
+from dataclasses import dataclass, field
+
+
+@dataclass
+class OrderLine:
+    name: str
+    price: int
+    quantity: int = 1
+    total: int = field(init=False)
+
+    def __post_init__(self):
+        if self.quantity < 1:
+            raise ValueError(f"quantity must be at least 1, got {self.quantity}")
+        self.total = self.price * self.quantity
+
+
+print(OrderLine("pen", 10, 5))
+try:
+    OrderLine("pen", 10, 0)
+except ValueError as error:
+    print(error)
+```
+
+```text
+OrderLine(name='pen', price=10, quantity=5, total=50)
+quantity must be at least 1, got 0
+```
+
+</Example>
+
+`init=False` means that `total` is not a parameter. But be careful: `total` becomes wrong if somebody changes `quantity` later. A [property](/learn/oop/properties/#a-property-that-calculates) does not have this problem. A stored value is safe only when the object cannot change, which is the next topic.
+
+## Objects that do not change
+
+With `frozen=True`, the fields cannot be changed after the creation.
+
+<Example title="A frozen point" raises="FrozenInstanceError">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Point:
+    x: int
+    y: int
+
+
+visited = {Point(1, 2), Point(1, 2)}
+print(visited)
+
+Point(1, 2).x = 5
+```
+
+```text
+{Point(x=1, y=2)}
+dataclasses.FrozenInstanceError: cannot assign to field 'x'
+```
+
+</Example>
+
+A frozen dataclass also gets a matching `__hash__`. So you can use its objects in sets and as dictionary keys. Choose `frozen=True` for values such as points, dates, settings and amounts of money. Nobody can change them by accident.
+
+<Callout type="note" title="frozen is shallow">
+Only the fields are protected, not the objects in them. If a field contains a list, `cart.items.append("pen")` still works. Use a tuple for a field that must not change at all.
+</Callout>
+
+## Useful options
+
+<Compare label="Options of dataclass">
+
+| Option         | Effect                                                             |
+| -------------- | ------------------------------------------------------------------ |
+| `frozen=True`  | No changes after the creation, and a hash                          |
+| `order=True`   | `<`, `>` and sorting, by the fields from top to bottom             |
+| `kw_only=True` | All fields must be given by name, which is clear for many fields   |
+| `slots=True`   | Less memory, and no new attributes by a spelling mistake           |
+
+</Compare>
+
+<Example title="Sorting and protection from misspelled names">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(order=True, slots=True)
+class Version:
+    major: int
+    minor: int
+
+
+versions = [Version(3, 14), Version(2, 7), Version(3, 9)]
+print(min(versions), max(versions))
+
+try:
+    versions[0].mayor = 4
+except AttributeError as error:
+    print(error)
+```
+
+```text
+Version(major=2, minor=7) Version(major=3, minor=14)
+'Version' object has no attribute 'mayor' and no __dict__ for setting new attributes
+```
+
+</Example>
+
+A normal class would silently accept `mayor` as a new attribute. `slots` and `kw_only` are available from Python 3.10. [Memory Usage](/learn/performance/memory-usage/) explains what slots are.
+
+## Helpers for dataclasses
+
+<Example title="To a dictionary, and a changed copy">
+
+```python
+import json
+from dataclasses import asdict, dataclass, replace
+
+
+@dataclass(frozen=True)
+class Settings:
+    theme: str = "light"
+    size: int = 14
+
+
+settings = Settings()
+dark = replace(settings, theme="dark")
+print(settings, dark)
+print(json.dumps(asdict(dark)))
+print(Settings(**json.loads('{"size": 20}')))
+```
+
+```text
+Settings(theme='light', size=14) Settings(theme='dark', size=14)
+{"theme": "dark", "size": 14}
+Settings(theme='light', size=20)
+```
+
+</Example>
+
+`replace` creates a copy with some changes. This is the normal way to "change" a frozen object. `asdict` also converts dataclasses inside other dataclasses.
+
+## Which container
+
+<Compare label="Types for data that belongs together">
+
+| Type            | Use it when                                                         |
+| --------------- | ------------------------------------------------------------------- |
+| `dict`          | The keys are not known in advance, or the data only passes through  |
+| `TypedDict`     | It must be a dictionary, but tools should know its keys             |
+| `NamedTuple`    | You want a tuple that is also readable, for example a return value  |
+| **`dataclass`** | Known fields, with or without methods. This is the usual choice     |
+| Normal class    | Behaviour is more important than data, or `__init__` does real work |
+| Pydantic model  | Data from outside must be checked and converted                     |
+
+</Compare>
+
+A dataclass does not check types. If wrong data can arrive, check it in `__post_init__`, or use the library [Pydantic](/learn/libraries/popular-libraries/), which does this from the type hints. [Type Hint Basics](/learn/typing/type-hints-basics/) covers `TypedDict`.
