@@ -1,0 +1,199 @@
+items:
+  - id: true-or-false
+    title: True or false?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Work out each line before you check.
+    code: |
+      marks = 60
+      print(marks >= 60)
+      print(35 <= marks < 60)
+      print(marks != 60 or marks > 50)
+      print(not marks == 60)
+    output: |
+      True
+      False
+      True
+      False
+    explanation: |
+      `>=` includes 60 itself. The second line needs a value **below** 60. In the third line, the first part is false but the second is true, and `or` needs only one. In the last line, the comparison is done first, and then `not` gives the opposite.
+
+  - id: which-operand
+    title: Which operand?
+    type: predict-the-output
+    difficulty: medium
+    prompt: '`and` and `or` return one of their operands.'
+    code: |
+      print("tea" or "coffee")
+      print("tea" and "coffee")
+      print("" or 0)
+      print(5 > 3 and "yes")
+    output: |
+      tea
+      coffee
+      0
+      yes
+    explanation: |
+      `or` stops at the first true value. If there is none, it gives the last operand, so the third line gives `0`. `and` stops at the first false value. If there is none, it gives the last operand.
+
+  - id: two-cities
+    title: Delivery in two cities
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Free delivery is only for Pune and Nashik. The program gives it to everyone. Correct the condition.
+
+      For the input `Delhi`, the output is `Delivery: 50`. For `Nashik`, it is `Delivery: 0`.
+    starter: |
+      city = input()
+
+      if city == "Pune" or "Nashik":
+          print("Delivery: 0")
+      else:
+          print("Delivery: 50")
+    solution: |
+      city = input()
+
+      if city in ("Pune", "Nashik"):
+          print("Delivery: 0")
+      else:
+          print("Delivery: 50")
+    hints:
+      - Python reads the condition as `(city == "Pune") or ("Nashik")`.
+      - Does `"Nashik"` alone count as true or false?
+    explanation: |
+      Text that is not empty counts as true, so the old condition was always true. `city == "Pune" or city == "Nashik"` is also correct. `in` is shorter, and easy to extend with more cities.
+    tests:
+      - { name: charges for Delhi, stdin: Delhi, stdout: 'Delivery: 50' }
+      - { name: is free in Pune, stdin: Pune, stdout: 'Delivery: 0' }
+      - { name: is free in Nashik, stdin: Nashik, stdout: 'Delivery: 0' }
+
+  - id: safe-average
+    title: A safe check
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program reads a total and a count, and prints `True` if the average is above 50. It stops with an error when the count is `0`. Correct it by changing only the last line. With a count of `0`, it should print `False`.
+    starter: |
+      total = int(input())
+      count = int(input())
+      print(total / count > 50 and count > 0)
+    solution: |
+      total = int(input())
+      count = int(input())
+      print(count > 0 and total / count > 50)
+    hints:
+      - Python works out `and` from left to right.
+      - Which part must be checked first, so that the other part is safe?
+    explanation: |
+      When `count > 0` is false, `and` stops, and the division never runs. The order of the parts does not change the logic, but it decides which part runs first.
+    tests:
+      - name: gives False for a count of zero
+        stdin: |
+          200
+          0
+        stdout: 'False'
+      - name: gives True for a high average
+        stdin: |
+          300
+          4
+        stdout: 'True'
+      - name: gives False for a low average
+        stdin: |
+          100
+          4
+        stdout: 'False'
+
+  - id: leap-year
+    title: Leap year
+    type: implement
+    difficulty: medium
+    prompt: |
+      A year is a leap year if it can be divided by 4. But a year that can be divided by 100 is a leap year only if it can also be divided by 400.
+
+      Read a year, and print `True` or `False`. 2024 and 2000 are leap years. 2023 and 1900 are not.
+    starter: |
+      year = int(input())
+    solution: |
+      year = int(input())
+      print((year % 4 == 0 and year % 100 != 0) or year % 400 == 0)
+    hints:
+      - '`year % 4 == 0` is true when the year can be divided by 4.'
+      - There are two ways to be a leap year. Join them with `or`.
+    explanation: |
+      The first way is "by 4, but not by 100". The second is "by 400". The brackets are not necessary, because `and` comes before `or`, but they make the two ways visible.
+    tests:
+      - { name: 2024 is a leap year, stdin: '2024', stdout: 'True' }
+      - { name: 2023 is not, stdin: '2023', stdout: 'False' }
+      - { name: 1900 is not, stdin: '1900', stdout: 'False' }
+      - { name: 2000 is a leap year, stdin: '2000', stdout: 'True' }
+
+  - id: loan-check
+    title: Loan check
+    type: real-world
+    difficulty: medium
+    prompt: |
+      A bank gives a small loan when all of these are true:
+
+      - The age is from 21 to 60, both included.
+      - The monthly income is at least 25000, **or** the person has a guarantor.
+
+      Read the age, the income, and `yes` or `no` for the guarantor, from three lines. Print `Approved` or `Rejected`.
+    starter: |
+      age = int(input())
+      income = int(input())
+      has_guarantor = input() == "yes"
+    solution: |
+      age = int(input())
+      income = int(input())
+      has_guarantor = input() == "yes"
+
+      if 21 <= age <= 60 and (income >= 25000 or has_guarantor):
+          print("Approved")
+      else:
+          print("Rejected")
+    hints:
+      - Use a chained comparison for the age.
+      - '`and` comes before `or`. Where do you need brackets?'
+    explanation: |
+      Without the brackets, Python would read "(age is right and income is enough) or guarantor", and a person of 70 with a guarantor would get the loan. This kind of mistake gives no error, so test the cases at the edges.
+    tests:
+      - name: approves a sufficient income
+        stdin: |
+          30
+          40000
+          no
+        stdout: Approved
+      - name: approves a guarantor
+        stdin: |
+          21
+          10000
+          yes
+        stdout: Approved
+      - name: rejects a wrong age, even with a guarantor
+        stdin: |
+          70
+          10000
+          yes
+        stdout: Rejected
+      - name: rejects a low income without a guarantor
+        stdin: |
+          30
+          24999
+          no
+        stdout: Rejected
+
+  - id: equal-or-identical
+    title: Equal or identical?
+    type: concept
+    difficulty: hard
+    prompt: |
+      A colleague writes `if status_code is 200:`. It works in their tests.
+
+      Explain the difference between `is` and `==`. Why can this code work today and fail later? When is `is` the right choice?
+    explanation: |
+      `==` compares values. `is` checks whether both sides are the same object in memory.
+
+      CPython creates the whole numbers from -5 to 256 once and uses the same objects again. So `200 is 200` happens to be true. This is an internal detail, not a promise of the language. With `404`, which is outside this range, or in another implementation, two equal numbers can be two different objects, and the check fails without an error. Python warns about it with a `SyntaxWarning`.
+
+      Use `==` for numbers, text and other values. Use `is` for objects that exist only once, most often `None`: `if result is None:`.

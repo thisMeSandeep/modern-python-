@@ -1,0 +1,254 @@
+items:
+  - id: sep-and-end
+    title: Between and after
+    type: predict-the-output
+    difficulty: easy
+    prompt: Remember what `sep` and `end` change.
+    code: |
+      print("a", "b", "c", sep="/")
+      print("one", end=" ")
+      print("two")
+      print("three")
+    output: |
+      a/b/c
+      one two
+      three
+    explanation: |
+      `sep="/"` replaces the spaces between the values. `end=" "` replaces the line break after `one`, so `two` appears on the same line. The third `print` ends its line normally.
+
+  - id: inside-or-outside
+    title: Inside or outside?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Find the lines that belong to the `if`. The sign `<` means "less than".
+    code: |
+      marks = 72
+
+      if marks < 35:
+          print("Failed")
+          print("Please try again")
+      print("Result is ready")
+    output: |
+      Result is ready
+    explanation: |
+      `72 < 35` is false, so Python skips the whole block of two lines. The last line is not indented, so it is outside the block and always runs.
+
+  - id: valid-names
+    title: Which names are valid?
+    type: concept
+    difficulty: easy
+    prompt: |
+      Which of these names does Python accept? For each wrong one, suggest a better name.
+
+      ```text
+      first_name
+      2nd_attempt
+      total-cost
+      class
+      _count
+      userAge
+      ```
+    explanation: |
+      - `first_name` is valid, and it has the usual style.
+      - `2nd_attempt` is wrong, because it starts with a digit. Use `second_attempt`.
+      - `total-cost` is wrong, because Python reads it as a subtraction. Use `total_cost`.
+      - `class` is wrong, because it is a keyword. Use `class_name` or `section`.
+      - `_count` is valid. An underscore at the start usually means "for internal use".
+      - `userAge` is valid, but it is not the usual Python style. Use `user_age`.
+
+  - id: broken-block
+    title: Repair the block
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      This program should print both messages about delivery, and then `Thank you`. Correct the indentation and any other mistake.
+
+      ```text
+      Free delivery
+      It arrives tomorrow
+      Thank you
+      ```
+    starter: |
+      amount = 900
+
+      if amount > 500
+          print("Free delivery")
+        print("It arrives tomorrow")
+      print("Thank you")
+    solution: |
+      amount = 900
+
+      if amount > 500:
+          print("Free delivery")
+          print("It arrives tomorrow")
+      print("Thank you")
+    hints:
+      - What must be at the end of the line before a block?
+      - All lines of one block need exactly the same number of spaces.
+    explanation: |
+      There were two mistakes. The `if` line had no colon, and the second message had two spaces where the block uses four. Python reports only one mistake at a time, so run the program again after each correction.
+    tests:
+      - name: prints the three lines
+        stdout: |
+          Free delivery
+          It arrives tomorrow
+          Thank you
+
+  - id: age-next-year
+    title: Age next year
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program reads an age and prints the age after one year. It stops with a `TypeError`, because it tries to add a number to text. Correct it.
+
+      For the input `29`, the output is:
+
+      ```text
+      Next year: 30
+      ```
+
+      `input()` has no message here, so that the checker sees only your result. Press **Run** and type a number to try it yourself.
+    starter: |
+      age = input()
+      print("Next year:", age + 1)
+    solution: |
+      age = int(input())
+      print("Next year:", age + 1)
+    hints:
+      - What type of value does `input` give?
+      - '`int` changes text such as `"29"` into a number.'
+    explanation: |
+      `input` gives the text `"29"`. Python does not guess whether you want to add or to join, so it reports an error. After `int`, both values are numbers, and `+` adds them.
+    tests:
+      - name: works for 29
+        stdin: '29'
+        stdout: 'Next year: 30'
+      - name: works for 64
+        stdin: '64'
+        stdout: 'Next year: 65'
+
+  - id: room-area
+    title: Floor tiles
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write a program that reads the length and the width of a room in metres. They are whole numbers, on two separate lines. Print the area.
+
+      For the input `5` and `4`, the output is:
+
+      ```text
+      Area: 20 square metres
+      ```
+
+      Use `input()` without a message.
+    starter: |
+      length = input()
+    solution: |
+      length = int(input())
+      width = int(input())
+      print(f"Area: {length * width} square metres")
+    hints:
+      - Call `input()` once for each number.
+      - Change both values with `int` before you multiply.
+      - An f-string can contain a calculation inside the curly brackets.
+    explanation: |
+      Each call to `input` reads one line. The multiplication works only after both values are numbers. `print("Area:", length * width, "square metres")` is also a correct answer.
+    tests:
+      - name: works for 5 and 4
+        stdin: |
+          5
+          4
+        stdout: 'Area: 20 square metres'
+      - name: works for 12 and 10
+        stdin: |
+          12
+          10
+        stdout: 'Area: 120 square metres'
+
+  - id: readable-names
+    title: Make it readable
+    type: refactor
+    difficulty: medium
+    prompt: |
+      This program is correct, but it is difficult to read. Improve it without changing the output:
+
+      - Give the three values the names `price`, `quantity` and `total`.
+      - Write one statement on each line, without semicolons.
+    starter: |
+      P=120;Q=4;T=P*Q;print("Total:",T)
+    solution: |
+      price = 120
+      quantity = 4
+      total = price * quantity
+      print("Total:", total)
+    hints:
+      - Put each statement on its own line first. Then change the names.
+      - PEP 8 also puts one space on each side of `=` and `*`.
+    explanation: |
+      Python treats both versions in the same way. The new version can be understood without studying it, and a later change is less likely to cause a mistake.
+    tests:
+      - name: prints the same output
+        stdout: 'Total: 480'
+      - name: uses the new names
+        code: |
+          assert "price" in globals(), "There is no variable named price"
+          assert "quantity" in globals(), "There is no variable named quantity"
+          assert total == 480, f"total is {total}"
+
+  - id: split-the-bill
+    title: Split the bill
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Some friends share a restaurant bill. Write a program that reads two lines: the bill in rupees, which may have a decimal point, and the number of friends.
+
+      If the bill is more than 2000, first print `Large bill`. Then print what each person pays, rounded to a whole number. `round(value)` does the rounding.
+
+      For the input `2500.50` and `4`, the output is:
+
+      ```text
+      Large bill
+      Each person pays 625
+      ```
+
+      For the input `900` and `3`, the output is only:
+
+      ```text
+      Each person pays 300
+      ```
+
+      Use `input()` without a message.
+    starter: |
+      bill = input()
+      friends = input()
+    solution: |
+      bill = float(input())
+      friends = int(input())
+
+      if bill > 2000:
+          print("Large bill")
+      print(f"Each person pays {round(bill / friends)}")
+    hints:
+      - '`int("2500.50")` fails. Which other function from this chapter reads a number with a decimal point?'
+      - Only one line belongs to the `if` block.
+      - The sign for division is `/`.
+    explanation: |
+      The bill needs `float`, because it can have a decimal point. The number of friends is always whole, so `int` is right. Only the line `Large bill` is indented. The last line is outside the block, so it runs for every bill.
+    tests:
+      - name: prints the extra line for a large bill
+        stdin: |
+          2500.50
+          4
+        stdout: |
+          Large bill
+          Each person pays 625
+      - name: prints one line for a small bill
+        stdin: |
+          900
+          3
+        stdout: Each person pays 300
+      - name: does not treat exactly 2000 as large
+        stdin: |
+          2000
+          5
+        stdout: Each person pays 400

@@ -1,0 +1,24 @@
+---
+// Links in chapters. A link to a planned chapter stays plain text until that chapter is written.
+import { getCurriculum } from '../lib/curriculum';
+
+const { href, ...rest } = Astro.props;
+const id = /^\/learn\/([^/]+\/[^/#]+)/.exec(href)?.[1];
+let ready = true;
+if (id) {
+  const chapters = (await getCurriculum()).flatMap((section) => section.chapters);
+  const chapter = chapters.find((item) => item.id === id);
+  if (!chapter) throw new Error(`The link ${href} does not match any chapter in the curriculum.`);
+  ready = Boolean(chapter.href);
+}
+---
+
+{ready ? (
+  <a href={href} {...rest}>
+    <slot />
+  </a>
+) : (
+  <em>
+    <slot />
+  </em>
+)}

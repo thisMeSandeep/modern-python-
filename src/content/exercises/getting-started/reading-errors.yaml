@@ -1,0 +1,187 @@
+items:
+  - id: name-the-error
+    title: Name the error
+    type: concept
+    difficulty: easy
+    prompt: |
+      Which type of error does each line give? Decide first, and then try the lines in the playground, one at a time.
+
+      1. `print("Hello"`
+      2. `print(10 / 0)`
+      3. `int("ten")`
+      4. `"10" + 5`
+      5. `prnt("Hello")`
+    explanation: |
+      1. `SyntaxError`. The bracket is never closed.
+      2. `ZeroDivisionError`.
+      3. `ValueError`. `int` accepts text, but `"ten"` is not written in digits.
+      4. `TypeError`. Python cannot join text and a number with `+`.
+      5. `NameError`. There is no function with the name `prnt`.
+
+  - id: read-the-report
+    title: Read the report
+    type: concept
+    difficulty: easy
+    prompt: |
+      Read this traceback from the bottom to the top:
+
+      ```text
+      Traceback (most recent call last):
+        File "main.py", line 4, in <module>
+          months = int(answer)
+                   ~~~^^^^^^^^
+      ValueError: invalid literal for int() with base 10: '6 months'
+      ```
+
+      What went wrong? In which line? What did the user probably type?
+    explanation: |
+      The last line says that `int` could not change the text `'6 months'` to a number. "Invalid literal" means that the text is not written as a number. "Base 10" means our normal decimal numbers.
+
+      The failing line is line 4, `months = int(answer)`. The user typed `6 months`, but the program expected only `6`.
+
+  - id: which-lines-ran
+    title: How far did it get?
+    type: concept
+    difficulty: easy
+    prompt: |
+      What does this program print before it stops? What changes if you delete the last bracket of the last line?
+
+      ```python
+      print("one")
+      print("two")
+      print(three)
+      print("four")
+      ```
+    explanation: |
+      It prints `one` and `two`. Then line 3 gives a `NameError`, because `three` has no quotes and no such name exists. Line 4 never runs.
+
+      If the last bracket is missing, the program has a `SyntaxError`. Python finds it before it runs anything, so nothing is printed, not even `one`.
+
+  - id: ticket-price
+    title: Repair the ticket program
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      This program has two mistakes. Run it, read the error, correct it, and run it again.
+
+      The correct output is:
+
+      ```text
+      Tickets: 3
+      Total: 450
+      ```
+    starter: |
+      tickets = "3"
+      price = 150
+      print("Tickets:", tickets)
+      print("Total:", tickets * prise)
+    solution: |
+      tickets = 3
+      price = 150
+      print("Tickets:", tickets)
+      print("Total:", tickets * price)
+    hints:
+      - The first error is a spelling mistake in a name.
+      - After that, the total looks very strange. What type of value is `"3"`?
+    explanation: |
+      The first mistake gives a `NameError`, so it is easy to find. The second one gives no error at all. `"3" * 150` repeats the text 150 times, because Python allows text to be multiplied by a whole number. Always check the result, even when there is no error.
+    tests:
+      - name: prints the correct total
+        stdout: |
+          Tickets: 3
+          Total: 450
+
+  - id: average-marks
+    title: The average that is too large
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program runs without an error, but the average of 70, 80 and 90 cannot be 180. Correct it.
+
+      ```text
+      Average: 80.0
+      ```
+    starter: |
+      maths = 70
+      science = 80
+      english = 90
+      average = maths + science + english / 3
+      print("Average:", average)
+    solution: |
+      maths = 70
+      science = 80
+      english = 90
+      average = (maths + science + english) / 3
+      print("Average:", average)
+    hints:
+      - Which value does Python divide by 3?
+      - Brackets decide what is calculated first.
+    explanation: |
+      Python divides before it adds. Without brackets, it divides only `english`, and then adds the other marks. This is a logical error. Python cannot report it, because the line is correct Python.
+    tests:
+      - name: prints the correct average
+        stdout: 'Average: 80.0'
+
+  - id: follow-the-steps
+    title: Follow the steps
+    type: concept
+    difficulty: medium
+    prompt: |
+      ```text
+      Traceback (most recent call last):
+        File "main.py", line 9, in <module>
+          print_bill("4", 120)
+          ~~~~~~~~~~^^^^^^^^^^
+        File "main.py", line 6, in print_bill
+          print("Change:", 500 - total(quantity, price))
+                           ~~~~^~~~~~~~~~~~~~~~~~~~~~~~
+      TypeError: unsupported operand type(s) for -: 'int' and 'str'
+      ```
+
+      Line 6 failed. Is the mistake in line 6? Which line would you change, and how?
+    explanation: |
+      The message says that Python cannot subtract text (`str`) from a number (`int`). So `total(quantity, price)` gave text.
+
+      One step up, line 9 passes `"4"` with quotes. That is text, not a number, and `"4" * 120` is again text. The mistake is in line 9, and the correction is `print_bill(4, 120)`.
+
+      The line that fails is often correct. It only received a wrong value from somewhere else.
+
+  - id: three-errors
+    title: Three errors, one at a time
+    type: fix-the-bug
+    difficulty: hard
+    prompt: |
+      This program reads a distance in kilometres and the time in hours, and prints the speed. It has three mistakes. Python shows you only one at a time.
+
+      For the input `150` and `3`, the output is:
+
+      ```text
+      Speed: 50.0 km/h
+      ```
+    starter: |
+      distance = input()
+      time = input()
+      speed = distance / time
+      print("Speed:", sped "km/h")
+    solution: |
+      distance = float(input())
+      time = float(input())
+      speed = distance / time
+      print("Speed:", speed, "km/h")
+    hints:
+      - Python reports the syntax error first. Look at the commas in the last line.
+      - '`input` always gives text. Division needs numbers.'
+      - Compare the spelling of the names in the last two lines.
+    explanation: |
+      The order of the errors is useful to notice. The missing comma is a `SyntaxError`, so Python reports it before it runs anything. Next comes a `TypeError` in line 3, because both values are text. Only after that does Python reach the last line, and report the wrong name `sped` as a `NameError`.
+    tests:
+      - name: works for 150 and 3
+        stdin: |
+          150
+          3
+        stdout: 'Speed: 50.0 km/h'
+      - name: works with a decimal time
+        stdin: |
+          90
+          1.5
+        stdout: 'Speed: 60.0 km/h'

@@ -26,6 +26,8 @@
   color: var(--muted);
 }
 :not(pre) > code {
+  /* Keep repeated spaces, which matter in text such as "  priya ". */
+  white-space: pre-wrap;
   padding: 0.15em 0.4em;
   color: var(--heading);
   background: var(--tag);

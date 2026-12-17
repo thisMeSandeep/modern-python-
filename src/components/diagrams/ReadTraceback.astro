@@ -1,0 +1,58 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={196}
+  label="A traceback with three parts. The last line gives the type of error and the message. Read it first. The lines above it show where the error happened. The first line is only a heading."
+  caption="Start with the last line, and then move up."
+>
+  <defs>
+    <marker
+      id="read-traceback-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="10" y="22">
+    Traceback (most recent call last):
+  </text>
+
+  <rect class="d-box" x="2" y="38" width="312" height="74" rx="6"></rect>
+  <text class="d-title" x="14" y="64">
+    File "main.py", line 2
+  </text>
+  <text class="d-title" x="34" y="92">
+    print("Age: " + age)
+  </text>
+  <text class="d-note" x="330" y="70">
+    2. Where?
+  </text>
+  <text class="d-note" x="330" y="88">
+    file, line and code
+  </text>
+
+  <rect class="d-box d-good" x="2" y="128" width="312" height="58" rx="6"></rect>
+  <text class="d-code" x="14" y="152">
+    TypeError: can only
+  </text>
+  <text class="d-code" x="14" y="172">
+    concatenate str ...
+  </text>
+  <text class="d-note" x="330" y="152">
+    1. What went wrong?
+  </text>
+  <text class="d-note" x="330" y="170">
+    type and message
+  </text>
+
+  <path class="d-line" d="M466 136V52" marker-end="url(#read-traceback-arrow)"></path>
+</Diagram>

@@ -1,0 +1,174 @@
+items:
+  - id: text-or-calculation
+    title: Text or calculation
+    type: predict-the-output
+    difficulty: easy
+    prompt: Look carefully at the quotes.
+    code: |
+      print("2 + 3")
+      print(2 + 3)
+      print("Total:", 10 * 4)
+    output: |
+      2 + 3
+      5
+      Total: 40
+    explanation: |
+      Text inside quotes is shown exactly as it is written. Without quotes, Python calculates first and shows the result. `print` can also take several values. It shows them on one line, with a space between them.
+
+  - id: three-lines
+    title: Introduce yourself
+    type: implement
+    difficulty: easy
+    prompt: |
+      Change the program so that it prints exactly these three lines:
+
+      ```text
+      Hello
+      I am learning Python
+      2026
+      ```
+    starter: |
+      print("Hello")
+    solution: |
+      print("Hello")
+      print("I am learning Python")
+      print(2026)
+    hints:
+      - Each `print` shows one line, so you need three of them.
+      - Text needs quotes. A number does not.
+    explanation: |
+      Python runs the lines from top to bottom, so the output has the same order as the code. `print("2026")` with quotes also gives the same output here. The difference between a number and text becomes important when you calculate.
+    tests:
+      - name: prints the three lines
+        stdout: |
+          Hello
+          I am learning Python
+          2026
+
+  - id: missing-result
+    title: The missing result
+    type: predict-the-output
+    difficulty: easy
+    prompt: This program is a script. It does not run in the REPL.
+    code: |
+      price = 50
+      price * 2
+      print(price)
+    output: |
+      50
+    explanation: |
+      The second line calculates `100`, but it does not show the result or save it. The name `price` still means `50`. In the REPL, the second line would show `100`.
+
+  - id: never-starts
+    title: The program that never starts
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      This program should print two lines, but it prints nothing except an error. Find the mistake and correct it.
+
+      ```text
+      Shop is open
+      Items: 12
+      ```
+    starter: |
+      print("Shop is open")
+      print("Items:, 4 * 3)
+    solution: |
+      print("Shop is open")
+      print("Items:", 4 * 3)
+    hints:
+      - Run the program and look at the line number in the error message.
+      - Every quote that opens must also close.
+    explanation: |
+      The closing quote after `Items:` was missing. This is a mistake in the grammar, so Python finds it in the compile step. That is why even the correct first line did not run.
+    tests:
+      - name: prints both lines
+        stdout: |
+          Shop is open
+          Items: 12
+
+  - id: stationery-bill
+    title: Stationery bill
+    type: real-world
+    difficulty: medium
+    prompt: |
+      A shop sells notebooks for 45 rupees and pens for 10 rupees. A customer buys 3 notebooks and 2 pens.
+
+      Complete the program so that it calculates the bill and prints it like this:
+
+      ```text
+      Total: 155
+      ```
+
+      Let Python do the calculation. Do not write `155` yourself.
+    starter: |
+      notebook = 45
+      pen = 10
+    solution: |
+      notebook = 45
+      pen = 10
+      total = notebook * 3 + pen * 2
+      print("Total:", total)
+    hints:
+      - Python multiplies before it adds, as in school mathematics.
+      - '`print("Total:", total)` shows the text and the value on one line.'
+    explanation: |
+      The names make the calculation easy to read and to change. If the price of a notebook changes, you edit only one line.
+    tests:
+      - name: prints the bill
+        stdout: |
+          Total: 155
+
+  - id: repl-or-script
+    title: REPL or script?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Which one would you use in each case, and why?
+
+      1. You want to check what `7 * 24` gives.
+      2. You prepare the same sales report every Monday.
+      3. You want to see how a function behaves before you use it in your program.
+    explanation: |
+      1. **REPL.** It is one small calculation, and the result appears without `print`.
+      2. **Script.** You need the same code every week, so it must be saved in a file.
+      3. **REPL.** You can try several values quickly. When you know how the function works, write the final code in your script.
+
+      Many developers keep both open. They try a line in the REPL, and then copy it to the file.
+
+  - id: what-happens
+    title: What happens when you run a file?
+    type: concept
+    difficulty: medium
+    prompt: |
+      An interviewer asks: "What happens when you run `python app.py`?"
+
+      Write or say your answer before you open the model answer.
+    explanation: |
+      Python reads the file and checks its grammar. If the grammar is wrong, it stops with a `SyntaxError`, and no line runs.
+
+      If the grammar is correct, Python compiles the source code to **bytecode**, which is a list of simple instructions. The Python **virtual machine** then runs these instructions in order, until the program ends or an error stops it.
+
+      A good extra point is that only the bytecode of imported files is saved in `__pycache__`. The main file, `app.py`, is compiled again at each run.
+
+  - id: interpreted-or-compiled
+    title: Interpreted or compiled?
+    type: concept
+    difficulty: hard
+    prompt: |
+      A friend says: "Python is interpreted, so it reads line 1, runs it, then reads line 2, and so on."
+
+      Which part is wrong? Describe a small program that proves it.
+    explanation: |
+      Python does not read one line at a time. It compiles the **whole file** to bytecode first. Only then does the virtual machine run the instructions in order.
+
+      A program with a correct first line and a grammar mistake in the last line proves it:
+
+      ```python
+      print("first")
+      print("last"
+      ```
+
+      If your friend were right, `first` would appear before the error. In reality only a `SyntaxError` appears.
+
+      So Python is compiled **and** interpreted. The word "interpreted" describes the second step.

@@ -1,0 +1,63 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={136}
+  label="CPython compiles the source code in app.py into bytecode. The virtual machine then runs the bytecode and produces the output."
+  caption="CPython does both steps each time you run a program. You only see the result."
+>
+  <defs>
+    <marker
+      id="run-program-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <rect class="d-box" x="6" y="58" width="108" height="44" rx="6"></rect>
+  <text class="d-code" x="60" y="85" text-anchor="middle">
+    app.py
+  </text>
+  <text class="d-note" x="60" y="124" text-anchor="middle">
+    source code
+  </text>
+
+  <path class="d-line" d="M116 80h66" marker-end="url(#run-program-arrow)"></path>
+  <text class="d-note" x="149" y="68" text-anchor="middle">
+    compile
+  </text>
+
+  <rect class="d-box d-good" x="186" y="58" width="108" height="44" rx="6"></rect>
+  <text class="d-code" x="240" y="85" text-anchor="middle">
+    bytecode
+  </text>
+  <text class="d-note" x="240" y="124" text-anchor="middle">
+    small instructions
+  </text>
+
+  <path class="d-line" d="M296 80h66" marker-end="url(#run-program-arrow)"></path>
+  <text class="d-note" x="329" y="68" text-anchor="middle">
+    run
+  </text>
+
+  <rect class="d-box" x="366" y="58" width="108" height="44" rx="6"></rect>
+  <text class="d-code" x="420" y="85" text-anchor="middle">
+    output
+  </text>
+  <text class="d-note" x="420" y="124" text-anchor="middle">
+    what you see
+  </text>
+
+  <path class="d-line" d="M124 42v-10h232v10"></path>
+  <text class="d-title" x="239" y="18" text-anchor="middle">
+    CPython
+  </text>
+</Diagram>

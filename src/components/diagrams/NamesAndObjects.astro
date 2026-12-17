@@ -1,0 +1,65 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={268}
+  label="After a = 10 and b = a, both names point to the same object 10. After a = 20, the name a points to a new object 20, and b still points to 10."
+  caption="Assignment moves a name. It does not change the object that the name had before."
+>
+  <defs>
+    <marker
+      id="names-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="10" y="20">
+    a = 10
+  </text>
+  <text class="d-title" x="10" y="40">
+    b = a
+  </text>
+  <text class="d-code" x="150" y="46">
+    a
+  </text>
+  <text class="d-code" x="150" y="98">
+    b
+  </text>
+  <path class="d-line" d="M168 42L302 62" marker-end="url(#names-arrow)"></path>
+  <path class="d-line" d="M168 94L302 76" marker-end="url(#names-arrow)"></path>
+  <rect class="d-box d-good" x="306" y="48" width="84" height="42" rx="6"></rect>
+  <text class="d-code" x="348" y="74" text-anchor="middle">
+    10
+  </text>
+
+  <path class="d-rule" d="M10 126h460"></path>
+
+  <text class="d-title" x="10" y="156">
+    a = 20
+  </text>
+  <text class="d-code" x="150" y="176">
+    a
+  </text>
+  <text class="d-code" x="150" y="236">
+    b
+  </text>
+  <path class="d-line" d="M168 171h134" marker-end="url(#names-arrow)"></path>
+  <path class="d-line" d="M168 231h134" marker-end="url(#names-arrow)"></path>
+  <rect class="d-box d-good" x="306" y="150" width="84" height="42" rx="6"></rect>
+  <text class="d-code" x="348" y="176" text-anchor="middle">
+    20
+  </text>
+  <rect class="d-box" x="306" y="210" width="84" height="42" rx="6"></rect>
+  <text class="d-code" x="348" y="236" text-anchor="middle">
+    10
+  </text>
+</Diagram>

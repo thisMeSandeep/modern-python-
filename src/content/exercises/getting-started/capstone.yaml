@@ -1,0 +1,231 @@
+items:
+  - id: broken-greeting
+    title: 'Broken program 1: greeting'
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Correct the program. The output should be:
+
+      ```text
+      Welcome to Pune
+      ```
+    starter: |
+      city = "Pune
+      print("Welcome to", city)
+    solution: |
+      city = "Pune"
+      print("Welcome to", city)
+    hints:
+      - The message says "unterminated string literal". A string literal is text in quotes.
+    explanation: |
+      The closing quote was missing, so Python could not see where the text ends.
+    tests:
+      - { name: prints the greeting, stdout: Welcome to Pune }
+
+  - id: broken-score
+    title: 'Broken program 2: score'
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Correct the program. The output should be:
+
+      ```text
+      Score: 85
+      ```
+    starter: |
+      Score = 85
+      print("Score:", score)
+    solution: |
+      score = 85
+      print("Score:", score)
+    hints:
+      - Python treats capital and small letters as different.
+    explanation: |
+      `Score` and `score` are two different names. The usual style for a variable is small letters, so it is better to change the first line than the second.
+    tests:
+      - { name: prints the score, stdout: 'Score: 85' }
+
+  - id: broken-discount
+    title: 'Broken program 3: discount'
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program reads an amount. A discount of 100 rupees applies only when the amount is more than 1000. For the input `800`, the output should be:
+
+      ```text
+      To pay: 800
+      ```
+
+      For the input `1500`, it should be:
+
+      ```text
+      Discount applied
+      To pay: 1400
+      ```
+    starter: |
+      amount = int(input())
+
+      if amount > 1000:
+          print("Discount applied")
+      amount = amount - 100
+      print("To pay:", amount)
+    solution: |
+      amount = int(input())
+
+      if amount > 1000:
+          print("Discount applied")
+          amount = amount - 100
+      print("To pay:", amount)
+    hints:
+      - There is no error message. Which line runs when it should not?
+      - Look at the indentation.
+    explanation: |
+      The subtraction was outside the block, so it ran for every amount. Indentation changes the meaning of a program, and Python cannot warn you about it here.
+    tests:
+      - { name: gives no discount for 800, stdin: '800', stdout: 'To pay: 800' }
+      - name: gives the discount for 1500
+        stdin: '1500'
+        stdout: |
+          Discount applied
+          To pay: 1400
+
+  - id: broken-total
+    title: 'Broken program 4: adding scores'
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program reads the scores of two matches and prints the total. For the input `45` and `30`, it prints `Total: 4530`. It should print:
+
+      ```text
+      Total: 75
+      ```
+    starter: |
+      first = input()
+      second = input()
+      print("Total:", first + second)
+    solution: |
+      first = int(input())
+      second = int(input())
+      print("Total:", first + second)
+    hints:
+      - What does `+` do with two pieces of text?
+    explanation: |
+      `input` gives text, and `+` joins two texts. After `int`, the values are numbers, and `+` adds them.
+    tests:
+      - name: adds 45 and 30
+        stdin: |
+          45
+          30
+        stdout: 'Total: 75'
+      - name: adds 8 and 120
+        stdin: |
+          8
+          120
+        stdout: 'Total: 128'
+
+  - id: broken-recipe
+    title: 'Broken program 5: several mistakes'
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      This program calculates the rice needed for some guests, at 75 grams for each person. It has four mistakes.
+
+      For the input `20`, the output should be:
+
+      ```text
+      Rice for 20 guests
+      Buy a large bag
+      Grams: 1500
+      ```
+
+      The second line appears only when the rice is more than 1000 grams.
+    starter: |
+      guests = input()
+      grams = guests * 75
+      print(f"Rice for {guests} guests)
+
+      if grams > 1000
+      print("Buy a large bag")
+      print("Grams:", grams)
+    solution: |
+      guests = int(input())
+      grams = guests * 75
+      print(f"Rice for {guests} guests")
+
+      if grams > 1000:
+          print("Buy a large bag")
+      print("Grams:", grams)
+    hints:
+      - Correct one mistake, run the program, and read the next message.
+      - Python first reports the mistakes in grammar. The wrong type of value comes last.
+    explanation: |
+      The four mistakes were a missing quote, a missing colon, a missing indentation, and text used as a number. The first three stop the program before it starts. The last one appears only when the program runs.
+    tests:
+      - name: works for 20 guests
+        stdin: '20'
+        stdout: |
+          Rice for 20 guests
+          Buy a large bag
+          Grams: 1500
+      - name: prints two lines for 4 guests
+        stdin: '4'
+        stdout: |
+          Rice for 4 guests
+          Grams: 300
+
+  - id: small-calculator
+    title: A small calculator
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write a calculator. It reads two numbers, which may have decimal points, on two separate lines. It prints four results.
+
+      For the input `12` and `5`:
+
+      ```text
+      Sum: 17.0
+      Difference: 7.0
+      Product: 60.0
+      Quotient: 2.4
+      ```
+
+      Division by zero gives an error. If the second number is not greater than zero, print `Quotient: not available` in place of the last line. For this exercise, treat negative numbers in the same way.
+
+      Use `input()` without a message. `if` has a partner, `else:`, whose block runs when the condition is false.
+    starter: |
+      first = float(input())
+    solution: |
+      first = float(input())
+      second = float(input())
+
+      print("Sum:", first + second)
+      print("Difference:", first - second)
+      print("Product:", first * second)
+      if second > 0:
+          print("Quotient:", first / second)
+      else:
+          print("Quotient: not available")
+    hints:
+      - Read both numbers first. Then print the three results that always work.
+      - '`else:` has the same indentation as `if`, and its block has four spaces.'
+    explanation: |
+      The division is inside the `if` block, so it runs only when it is safe. Checking a value **before** you use it is a simple way to prevent a runtime error.
+    tests:
+      - name: works for 12 and 5
+        stdin: |
+          12
+          5
+        stdout: |
+          Sum: 17.0
+          Difference: 7.0
+          Product: 60.0
+          Quotient: 2.4
+      - name: does not divide by zero
+        stdin: |
+          3
+          0
+        stdout: |
+          Sum: 3.0
+          Difference: 3.0
+          Product: 0.0
+          Quotient: not available

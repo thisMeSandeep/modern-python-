@@ -1,0 +1,176 @@
+items:
+  - id: truthy-or-falsy
+    title: Truthy or falsy?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Only empty values, zero, `None` and `False` are falsy.
+    code: |
+      print(bool("0"))
+      print(bool(0.0))
+      print(bool(" "))
+      print(bool([]))
+      print(bool([None]))
+    output: |
+      True
+      False
+      True
+      False
+      True
+    explanation: |
+      `"0"` and `" "` are texts with one character, so they are not empty. `[None]` is a list with one item, so it is not empty either.
+
+  - id: conversions
+    title: Follow the conversions
+    type: predict-the-output
+    difficulty: easy
+    prompt: Note the type after each conversion.
+    code: |
+      value = "7"
+      print(value * 2)
+      print(int(value) * 2)
+      print(float(value) * 2)
+      print(int(7.99))
+    output: |
+      77
+      14
+      14.0
+      7
+    explanation: |
+      Text multiplied by 2 is repeated. `int` and `float` create numbers, and a float keeps its decimal point. `int` cuts off the decimals of `7.99` and does not round.
+
+  - id: free-item
+    title: The free item
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      A price can be missing (`None`), or it can be `0` for a free item. The program says that the price of the free item is missing. Correct it.
+
+      ```text
+      Price: 0
+      ```
+    starter: |
+      price = 0
+
+      if not price:
+          print("Price is missing")
+      else:
+          print("Price:", price)
+    solution: |
+      price = 0
+
+      if price is None:
+          print("Price is missing")
+      else:
+          print("Price:", price)
+    hints:
+      - '`not price` is true for more than one value.'
+      - Which check is true only for a missing value?
+    explanation: |
+      `0` and `None` are both falsy, so `not price` cannot tell them apart. `price is None` asks exactly the right question.
+    tests:
+      - { name: shows the free item, stdout: 'Price: 0' }
+
+  - id: yes-or-no
+    title: Yes or no
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program asks whether the customer wants a paper bill. It prints `Printing` for every answer, even for `no`. Correct it. The answers `yes`, `YES` and ` Yes ` should all work.
+    starter: |
+      answer = input()
+
+      if bool(answer):
+          print("Printing")
+      else:
+          print("No paper")
+    solution: |
+      answer = input()
+
+      if answer.strip().lower() == "yes":
+          print("Printing")
+      else:
+          print("No paper")
+    hints:
+      - What is `bool("no")`?
+      - Clean the text first, and then compare it.
+    explanation: |
+      `bool` only checks whether the text is empty. It does not read its meaning. `strip` and `lower` make the comparison work for different ways of typing the same answer.
+    tests:
+      - { name: accepts yes, stdin: 'yes', stdout: Printing }
+      - { name: accepts capital letters and spaces, stdin: ' YES ', stdout: Printing }
+      - { name: refuses no, stdin: 'no', stdout: No paper }
+
+  - id: amount-with-commas
+    title: An amount with commas
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Amounts are often copied from a document, with spaces, commas and a currency sign. Read one amount, convert it to a number, add 10%, and print the result with two decimal places.
+
+      For the input ` ₹1,250.50 `, the output is `1375.55`.
+    starter: |
+      text = input()
+    solution: |
+      text = input()
+      cleaned = text.strip().removeprefix("₹").replace(",", "")
+      amount = float(cleaned)
+      print(f"{amount * 1.1:.2f}")
+    hints:
+      - '`float` accepts spaces, but no commas and no currency sign.'
+      - '`:.2f` in an f-string shows two decimal places.'
+    explanation: |
+      Clean the text first, then convert it once, and then use only the number. For a real invoice, use `Decimal` in place of `float`.
+    tests:
+      - { name: works for the example, stdin: ' ₹1,250.50 ', stdout: '1375.55' }
+      - { name: works without a sign, stdin: '2,00,000', stdout: '220000.00' }
+      - { name: works for a simple number, stdin: '100', stdout: '110.00' }
+
+  - id: screen-brightness
+    title: Saved brightness
+    type: refactor
+    difficulty: medium
+    prompt: |
+      An app stores the screen brightness from 0 to 100. If nothing is stored, the value is `None`, and the app uses 70.
+
+      The first line of the starter asks for a stored value, where an empty line means that nothing is stored. The last line has a risk: a stored `0` becomes 70. Change only that line of the calculation, so that `0` is respected.
+    starter: |
+      text = input()
+      stored = int(text) if text else None
+
+      brightness = stored or 70
+      print(brightness)
+    solution: |
+      text = input()
+      stored = int(text) if text else None
+
+      brightness = 70 if stored is None else stored
+      print(brightness)
+    hints:
+      - '`or` replaces every falsy value, not only `None`.'
+      - 'The form is `A if condition else B`.'
+    explanation: |
+      `if text` is correct in the second line, because an empty text really means "nothing". For the number, `0` is a valid choice, so only `None` should be replaced.
+    tests:
+      - { name: keeps zero, stdin: '0', stdout: '0' }
+      - { name: keeps another value, stdin: '45', stdout: '45' }
+      - { name: uses 70 when nothing is stored, stdin: "\n", stdout: '70' }
+
+  - id: none-or-empty
+    title: None or empty?
+    type: concept
+    difficulty: hard
+    prompt: |
+      A form has an optional field, "middle name". The program can store `None` or `""` when there is no text.
+
+      What could each of the two values mean? How would you check for each case? What happens if you write only `if middle_name:`?
+    explanation: |
+      The two values can represent two different facts:
+
+      - `None`: the user has not answered, or the question was never shown.
+      - `""`: the user saw the question, and has no middle name.
+
+      Check the first with `middle_name is None`, and the second with `middle_name == ""`.
+
+      `if middle_name:` is false for both. This is fine if you only want to know whether there is something to print. It is wrong if you want to remind users who have not answered yet.
+
+      If your program does not need the difference, choose one of the two values and use it everywhere. Mixing them without a rule causes bugs.

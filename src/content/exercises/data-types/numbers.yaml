@@ -1,0 +1,193 @@
+items:
+  - id: three-divisions
+    title: Three kinds of division
+    type: predict-the-output
+    difficulty: easy
+    prompt: Pay attention to the type of each result.
+    code: |
+      print(17 / 5)
+      print(17 // 5)
+      print(17 % 5)
+      print(20 / 5)
+    output: |
+      3.4
+      3
+      2
+      4.0
+    explanation: |
+      `/` always gives a float, so the last result is `4.0`, not `4`. `//` gives the number of complete fives in 17, and `%` gives the remainder.
+
+  - id: packing-boxes
+    title: Packing boxes
+    type: implement
+    difficulty: easy
+    prompt: |
+      A box holds 12 eggs. Read the number of eggs, and print the number of full boxes and the eggs left over.
+
+      For the input `50`, the output is:
+
+      ```text
+      Full boxes: 4
+      Left over: 2
+      ```
+    starter: |
+      eggs = int(input())
+    solution: |
+      eggs = int(input())
+      print("Full boxes:", eggs // 12)
+      print("Left over:", eggs % 12)
+    hints:
+      - One operator gives the number of complete groups, and another gives the remainder.
+    explanation: |
+      `//` and `%` belong together. `full * 12 + left` always gives back the original number.
+    tests:
+      - name: works for 50 eggs
+        stdin: '50'
+        stdout: |
+          Full boxes: 4
+          Left over: 2
+      - name: works for exactly 24 eggs
+        stdin: '24'
+        stdout: |
+          Full boxes: 2
+          Left over: 0
+      - name: works for fewer than 12 eggs
+        stdin: '7'
+        stdout: |
+          Full boxes: 0
+          Left over: 7
+
+  - id: below-zero
+    title: Below zero
+    type: predict-the-output
+    difficulty: medium
+    prompt: Floor division rounds down. Which number is smaller, `-3` or `-2`?
+    code: |
+      print(-9 // 4)
+      print(int(-9 / 4))
+      print(-9 % 4)
+      print(round(4.5), round(5.5))
+    output: |
+      -3
+      -2
+      3
+      4 6
+    explanation: |
+      `-9 / 4` is `-2.25`. Rounded down, it is `-3`. `int` cuts off the decimal part and gives `-2`. The remainder is `-9 - (-3 * 4)`, which is `3`. `round` takes the nearest even number when the value is exactly in the middle.
+
+  - id: exact-change
+    title: The payment that is never correct
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      A customer pays three times: 0.10, 0.10 and 0.10. The bill is 0.30. The program says `Not paid`. Correct the comparison, and keep the floats.
+
+      ```text
+      Paid
+      ```
+    starter: |
+      paid = 0.10 + 0.10 + 0.10
+      bill = 0.30
+
+      if paid == bill:
+          print("Paid")
+      else:
+          print("Not paid")
+    solution: |
+      import math
+
+      paid = 0.10 + 0.10 + 0.10
+      bill = 0.30
+
+      if math.isclose(paid, bill):
+          print("Paid")
+      else:
+          print("Not paid")
+    hints:
+      - Print `paid` to see its real value.
+      - The `math` module has a function that accepts a tiny difference.
+    explanation: |
+      `paid` is `0.30000000000000004`, so `==` is false. `math.isclose` compares with a small tolerance. In a real billing program, use `Decimal` or whole paise, so that the amounts are exact from the start.
+    tests:
+      - { name: accepts the payment, stdout: Paid }
+
+  - id: gst-invoice
+    title: GST on an invoice
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Read a price, such as `199.99`. Calculate 18% tax and the total. Round the tax to two decimal places, with the middle rounded **up**, and then add it to the price.
+
+      Use `Decimal`. For the input `199.99`, the output is:
+
+      ```text
+      Tax: 36.00
+      Total: 235.99
+      ```
+    starter: |
+      from decimal import ROUND_HALF_UP, Decimal
+
+      price = Decimal(input())
+    solution: |
+      from decimal import ROUND_HALF_UP, Decimal
+
+      price = Decimal(input())
+      tax = price * Decimal("0.18")
+      tax = tax.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+      print("Tax:", tax)
+      print("Total:", price + tax)
+    hints:
+      - Write the rate as `Decimal("0.18")`, with quotes.
+      - '`tax.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)` gives two decimal places.'
+    explanation: |
+      `input` gives text, and `Decimal` reads text exactly. The order matters too: the tax is rounded first, so the two printed numbers always add up to the printed total.
+    tests:
+      - name: works for 199.99
+        stdin: '199.99'
+        stdout: |
+          Tax: 36.00
+          Total: 235.99
+      - name: rounds the middle up
+        stdin: '0.25'
+        stdout: |
+          Tax: 0.05
+          Total: 0.30
+
+  - id: tables-for-guests
+    title: Tables for guests
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Each table has 8 chairs. Read the number of guests, and print how many tables are needed. Every guest must have a chair.
+
+      For the input `50`, the output is `7`. For the input `48`, it is `6`.
+    starter: |
+      guests = int(input())
+      print(guests // 8)
+    solution: |
+      import math
+
+      guests = int(input())
+      print(math.ceil(guests / 8))
+    hints:
+      - '`50 // 8` is `6`, but two guests would have no chair.'
+      - Which function of the `math` module rounds up?
+    explanation: |
+      `math.ceil` rounds up to the next whole number, and leaves a whole number as it is. `(guests + 7) // 8` gives the same answer with integers only, which is a common technique for very large numbers.
+    tests:
+      - { name: adds a table for the last guests, stdin: '50', stdout: '7' }
+      - { name: does not add an empty table, stdin: '48', stdout: '6' }
+      - { name: works for one guest, stdin: '1', stdout: '1' }
+
+  - id: why-not-point-three
+    title: Explain 0.1 + 0.2
+    type: concept
+    difficulty: hard
+    prompt: |
+      An interviewer asks: "Why is `0.1 + 0.2 == 0.3` false in Python? How would you store the price of a product?"
+    explanation: |
+      Floats are stored in binary with a limited number of digits. 0.1 and 0.2 have no exact form in binary, just as 1/3 has no exact form in decimal. Python stores the nearest possible values. Their sum is not the same stored value as the nearest one for 0.3, so `==` gives `False`. This comes from the standard for floating-point numbers, so most languages behave in the same way.
+
+      To compare floats, use `math.isclose`.
+
+      For a price, do not use `float`. Use `Decimal`, created from text, or store an `int` in the smallest unit, such as paise. Both are exact, and the rounding rule is then your own decision.

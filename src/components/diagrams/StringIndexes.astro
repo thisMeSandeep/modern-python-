@@ -1,0 +1,40 @@
+---
+import Diagram from '../Diagram.astro';
+
+const letters = [...'PYTHON'];
+const size = 60;
+const left = 60;
+---
+
+<Diagram
+  width={480}
+  height={176}
+  label="The word PYTHON with its positions. From the left they are 0 to 5. From the right they are -1 to -6. The slice 1 to 4 takes Y, T and H."
+  caption="word[1:4] starts at position 1 and stops before position 4."
+>
+  {letters.map((letter, index) => (
+    <>
+      <text class="d-note" x={left + index * size + size / 2} y="24" text-anchor="middle">
+        {index}
+      </text>
+      <rect
+        class:list={['d-box', index >= 1 && index < 4 && 'd-good']}
+        x={left + index * size + 3}
+        y="36"
+        width={size - 6}
+        height="46"
+        rx="6"
+      />
+      <text class="d-code" x={left + index * size + size / 2} y="64" text-anchor="middle">
+        {letter}
+      </text>
+      <text class="d-note" x={left + index * size + size / 2} y="104" text-anchor="middle">
+        {index - letters.length}
+      </text>
+    </>
+  ))}
+  <path class="d-line" d="M123 122v10h174v-10"></path>
+  <text class="d-title" x="210" y="156" text-anchor="middle">
+    word[1:4]
+  </text>
+</Diagram>

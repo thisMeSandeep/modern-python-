@@ -73,7 +73,8 @@ const exercise = z.discriminatedUnion('type', [
   z.strictObject({ ...common, type: z.literal('concept') }),
 ]);
 
-/** Path: exercises/<section-slug>/<chapter-slug>.yaml, the same id as the chapter. */
+/** Path: exercises/<section-slug>/<chapter-slug>.yaml, the same id as the chapter.
+ * <section-slug>/capstone.yaml holds the practice for the whole section. */
 const exercises = defineCollection({
   loader: glob({ base: './src/content/exercises', pattern: '*/*.yaml' }),
   schema: z.strictObject({ items: z.array(exercise).min(1) }),

@@ -33,6 +33,7 @@ Update this list if a name changes.
 ## Layout
 
 - `src/content/`: sections, chapters (MDX) and exercises. No UI code here.
+- `src/content/exercises/<section>/capstone.yaml`: practice for a whole section, shown on the section page
 - `src/components/`: static Astro components
 - `src/islands/`: interactive Preact components
 - `src/workers/` and `src/python/`: Pyodide worker and exercise test runner
@@ -61,7 +62,7 @@ Update this list if a name changes.
 
 ## Writing a Chapter
 
-1. Read the chapter's entry in `docs/CURRICULUM.md`, and the ownership table in its section 5.1. Link to the owner chapter instead of repeating a topic.
+1. Read the chapter's entry in `docs/CURRICULUM.md`, and the ownership table in its section 5.1. Link to the owner chapter instead of repeating a topic. A link to a planned chapter shows as plain text until that chapter exists.
 2. Keep the slug given in `src/content/sections/<section>.yaml`. That list sets the chapter order and numbers.
 3. Follow the structure of chapter 5.2, the model chapter: `src/content/chapters/functions/function-arguments.mdx`, with its exercises in `src/content/exercises/functions/function-arguments.yaml`.
 4. Cover every listed concept. Include common mistakes and when not to use a feature.

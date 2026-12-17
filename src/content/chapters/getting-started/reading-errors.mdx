@@ -1,0 +1,240 @@
+---
+title: Reading Error Messages
+summary: Read a Python error message step by step, find the line that failed, and recognise the errors that beginners see most often.
+runtime: browser
+outcomes:
+  - Find the type of error, the message and the line number in a traceback.
+  - Tell the difference between a syntax error and a runtime error.
+  - Recognise the six most common errors and their usual causes.
+  - Search for an error message in a useful way.
+prerequisites:
+  - getting-started/syntax-basics
+concepts:
+  - { id: two-kinds-of-errors, title: Syntax errors and runtime errors }
+  - { id: reading-a-traceback, title: Reading a traceback }
+  - { id: reading-a-syntax-error, title: Reading a syntax error }
+  - { id: common-errors, title: Common errors }
+  - { id: programs-that-are-wrong-without-an-error, title: Logical errors }
+  - { id: searching-for-an-error, title: Searching for an error }
+---
+
+import ReadTraceback from '~/components/diagrams/ReadTraceback.astro';
+
+Every programmer sees error messages every day. An error message is not a punishment. It tells you what Python could not do, and where. If you read it carefully, you can often correct the program in a few seconds.
+
+## Two kinds of errors
+
+Python reports errors at two different times.
+
+- A **syntax error** means that the grammar of the code is wrong. Python finds it before the program starts, so no line runs.
+- A **runtime error** happens while the program runs. All lines before it have already run.
+
+The Python word for a runtime error is **exception**.
+
+<Example title="A runtime error in the third line" raises="TypeError">
+
+```python
+age = 30
+print("Starting")
+print("Age: " + age)
+```
+
+```text
+Starting
+TypeError: can only concatenate str (not "int") to str
+```
+
+</Example>
+
+`Starting` appears in the output, so the first two lines worked. This already tells you where to look.
+
+## Reading a traceback
+
+Run the program above. Python shows more than one line. The full report is called a **traceback**:
+
+```text
+Traceback (most recent call last):
+  File "main.py", line 3, in <module>
+    print("Age: " + age)
+          ~~~~~~~~^~~~~
+TypeError: can only concatenate str (not "int") to str
+```
+
+Many beginners look at the first line and feel lost. Read it **from the bottom to the top**.
+
+<ReadTraceback />
+
+1. **The last line says what went wrong.** It has the type of error, `TypeError`, and a message. "Concatenate" means join, `str` means text, and `int` means a whole number. So Python can join text only with text, not with a number.
+2. **The lines above it say where.** The error is in the file `main.py`, at line 3. Python also shows the line, and marks the part that failed with `~` and `^`.
+
+On this site, your program is always called `main.py`. `<module>` means that the line is not inside a function.
+
+Now the correction is clear: change the number to text with `str(age)`, or use an f-string.
+
+<Example title="The corrected program">
+
+```python
+age = 30
+print(f"Age: {age}")
+```
+
+```text
+Age: 30
+```
+
+</Example>
+
+### A longer traceback
+
+A program can be divided into functions. A **function** is a group of lines with a name, and other lines can use it by that name. [Defining Functions](/learn/functions/defining-functions/) explains them. You do not need the details now. Only notice how the traceback grows.
+
+<Example title="One function uses another" raises="ZeroDivisionError">
+
+```python
+def average(total, count):
+    return total / count
+
+
+def show_report(total, count):
+    print("Average:", average(total, count))
+
+
+print("Report")
+show_report(450, 0)
+```
+
+```text
+Report
+ZeroDivisionError: division by zero
+```
+
+</Example>
+
+The full traceback has three parts with `File`, one for each step that Python took:
+
+```text
+Traceback (most recent call last):
+  File "main.py", line 10, in <module>
+    show_report(450, 0)
+    ~~~~~~~~~~~^^^^^^^^
+  File "main.py", line 6, in show_report
+    print("Average:", average(total, count))
+                      ~~~~~~~^^^^^^^^^^^^^^
+  File "main.py", line 2, in average
+    return total / count
+           ~~~~~~^~~~~~~
+ZeroDivisionError: division by zero
+```
+
+From the bottom to the top, it says: the division failed at line 2, which was used by line 6, which was used by line 10.
+
+The line that **failed** is not always the line with the **mistake**. Line 2 is correct Python. The real problem is the value `0`, which came from line 10. If the last step looks correct, move up one step and check the values that it was given.
+
+<Callout type="tip">
+When you use a library, the bottom of a traceback may show files that you did not write. The mistake is rarely in them. Move up until you find the first line from your own file, and start there.
+</Callout>
+
+## Reading a syntax error
+
+A syntax error has no list of steps, because the program never started. It shows the line and the place where Python stopped understanding.
+
+<Example title="A missing comma" raises="SyntaxError">
+
+```python
+price = 250
+print("Price:" price)
+```
+
+```text
+SyntaxError: invalid syntax. Perhaps you forgot a comma?
+```
+
+</Example>
+
+Recent versions of Python often suggest the correction, as they do here. Read the whole message before you change anything.
+
+The marked place is where Python **noticed** the problem. The mistake can be just before it. If the marked line looks correct, check the line above it for a missing bracket, quote or colon.
+
+An `IndentationError` is a kind of syntax error. It means that the spaces at the start of a line are not what Python expects.
+
+## Common errors
+
+These errors cover most of what you will see in your first weeks.
+
+<Compare label="Common errors and their causes">
+
+| Error               | Meaning                                         | Usual cause                                          |
+| ------------------- | ----------------------------------------------- | ---------------------------------------------------- |
+| `SyntaxError`       | The grammar is wrong                            | A missing bracket, quote, comma or colon             |
+| `IndentationError`  | The spaces at the start of a line are wrong     | Lines of one block do not match                      |
+| `NameError`         | The name does not exist                         | A spelling mistake, or the name is used too early    |
+| `TypeError`         | The value has the wrong type for this operation | Text used as a number                                |
+| `ValueError`        | The type is right, but the value is not usable  | `int("12 rupees")`                                   |
+| `ZeroDivisionError` | Division by zero                                | A count or total that is `0`                         |
+
+</Compare>
+
+`TypeError` and `ValueError` are easy to confuse. Compare these two:
+
+- `"5" - 2` gives a `TypeError`. Python cannot subtract from text at all.
+- `int("five")` gives a `ValueError`. `int` does accept text, but this text is not a number.
+
+A `NameError` often suggests the correct name.
+
+<Example title="A spelling mistake" raises="NameError">
+
+```python
+pritn("Hello")
+```
+
+```text
+NameError: name 'pritn' is not defined. Did you mean: 'print'?
+```
+
+</Example>
+
+If there is no suggestion, check the order of the lines. A name exists only after the line that creates it has run. `print(score)` fails if `score = 5` comes later in the file.
+
+You do not have to let an error stop the whole program. [Handling Exceptions](/learn/exceptions/try-except/) shows how a program can deal with an expected problem, such as a wrong input.
+
+## Programs that are wrong without an error
+
+Python can check whether it is able to run a line. It cannot know what you wanted. This program runs without any error, but the answer is wrong.
+
+<Example title="A wrong average">
+
+```python
+first = 60
+second = 80
+average = first + second / 2
+print("Average:", average)
+```
+
+```text
+Average: 100.0
+```
+
+</Example>
+
+Python divides before it adds, so only `second` was divided. The correct line is `average = (first + second) / 2`. A mistake like this is called a **logical error**.
+
+To find one, print the values in the middle of the program, and compare them with a result that you worked out yourself. Use small, simple numbers for this.
+
+## Searching for an error
+
+When you do not understand a message, search for it. These steps give better results:
+
+1. Copy only the **last line** of the traceback.
+2. Remove the parts that belong to your program, such as your own names and values. For example, search for `TypeError can only concatenate str (not "int") to str`.
+3. Add the word `python`, and the name of the library if you use one.
+4. Read the explanation, not only the code. Copied code that you do not understand often creates the next error.
+
+Before you search, try these three questions. They solve most problems:
+
+- What does the last line say, word by word?
+- Which line failed, and what values did it use?
+- What did I change after the program last worked?
+
+<Callout type="mistake" title="changing many things at once">
+Make one change, and run the program again. If you change five things and the error disappears, you do not know which change was needed. If a new error appears, you do not know which change caused it.
+</Callout>

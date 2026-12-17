@@ -1,0 +1,183 @@
+items:
+  - id: follow-the-labels
+    title: Follow the labels
+    type: predict-the-output
+    difficulty: easy
+    prompt: Follow the program line by line. Note what each name refers to after each line.
+    code: |
+      x = 5
+      y = x
+      x = x + 2
+      print(x)
+      print(y)
+    output: |
+      7
+      5
+    explanation: |
+      `y = x` makes `y` refer to `5`. The next line creates a new number, `7`, and moves only the label `x`.
+
+  - id: contact-card
+    title: Contact card
+    type: implement
+    difficulty: easy
+    prompt: |
+      Use **one line** to assign the names `name`, `age` and `city` to the values `"Nikhil"`, `34` and `"Surat"`. Then print this, using the names:
+
+      ```text
+      Nikhil, 34, Surat
+      ```
+    starter: |
+      name = ""
+    solution: |
+      name, age, city = "Nikhil", 34, "Surat"
+      print(name, age, city, sep=", ")
+    hints:
+      - Write the three names before `=` and the three values after it, separated by commas.
+      - '`sep` in `print` changes the text between the values. An f-string also works.'
+    explanation: |
+      Python matches the names and the values from left to right. `sep=", "` puts a comma and a space between the printed values.
+    tests:
+      - { name: prints the card, stdout: 'Nikhil, 34, Surat' }
+      - name: assigns the three names
+        code: |
+          assert name == "Nikhil", f"name is {name!r}"
+          assert age == 34, f"age is {age!r}"
+          assert city == "Surat", f"city is {city!r}"
+
+  - id: old-total
+    title: The total that stays old
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      A shop changes the price before billing, but the total still uses the old price. Correct the program without typing any new number.
+
+      ```text
+      Total: 480
+      ```
+    starter: |
+      price = 100
+      quantity = 4
+      total = price * quantity
+      price = 120
+      print("Total:", total)
+    solution: |
+      price = 100
+      quantity = 4
+      price = 120
+      total = price * quantity
+      print("Total:", total)
+    hints:
+      - When does Python calculate `total`?
+    explanation: |
+      `total` gets its value when its line runs, and it does not follow later changes. The calculation must come after the final price is known.
+    tests:
+      - { name: uses the new price, stdout: 'Total: 480' }
+
+  - id: failed-swap
+    title: A swap that fails
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program should exchange the two seats and print `B7 A1`. It prints `B7 B7`. Correct it.
+    starter: |
+      seat_one = "A1"
+      seat_two = "B7"
+
+      seat_one = seat_two
+      seat_two = seat_one
+
+      print(seat_one, seat_two)
+    solution: |
+      seat_one = "A1"
+      seat_two = "B7"
+
+      seat_one, seat_two = seat_two, seat_one
+
+      print(seat_one, seat_two)
+    hints:
+      - After the first assignment, does any name still refer to `"A1"`?
+      - Python can assign both names in one line.
+    explanation: |
+      The first assignment moved the only label on `"A1"`, so that value was lost. In the single-line form, Python works out both values on the right side before it moves any label.
+    tests:
+      - { name: exchanges the seats, stdout: B7 A1 }
+
+  - id: guess-the-type
+    title: Guess the type
+    type: predict-the-output
+    difficulty: medium
+    prompt: '`type(x).__name__` gives only the short name of the type, such as `int`.'
+    code: |
+      a = "100"
+      b = 100
+      c = b / 10
+      d = b > 50
+      print(type(a).__name__)
+      print(type(b).__name__)
+      print(type(c).__name__)
+      print(type(d).__name__)
+    output: |
+      str
+      int
+      float
+      bool
+    explanation: |
+      Quotes make `"100"` text. Division with `/` always gives a `float`, even when the result is whole, so `c` is `10.0`. A comparison gives `True` or `False`, which is a `bool`.
+
+  - id: name-the-numbers
+    title: Explain the numbers
+    type: refactor
+    difficulty: medium
+    prompt: |
+      This program calculates the delivery charge for a distance: a fixed charge, and an amount for each kilometre. Nobody can see that from the code.
+
+      Keep the output the same, and improve the names:
+
+      - Create the constants `BASE_CHARGE` (30) and `CHARGE_PER_KM` (8).
+      - Use the names `distance_km` and `delivery_charge`.
+    starter: |
+      d = 12
+      x = 30 + d * 8
+      print(x)
+    solution: |
+      BASE_CHARGE = 30
+      CHARGE_PER_KM = 8
+
+      distance_km = 12
+      delivery_charge = BASE_CHARGE + distance_km * CHARGE_PER_KM
+      print(delivery_charge)
+    hints:
+      - Put the constants at the top of the program.
+    explanation: |
+      The formula now explains itself, and each charge is written in only one place. When a charge changes, you edit one line.
+    tests:
+      - { name: prints the same charge, stdout: '126' }
+      - name: uses the new names
+        code: |
+          assert BASE_CHARGE == 30 and CHARGE_PER_KM == 8, "Check the two constants"
+          assert distance_km == 12, f"distance_km is {distance_km}"
+          assert delivery_charge == 126, f"delivery_charge is {delivery_charge}"
+
+  - id: box-or-label
+    title: Box or label?
+    type: concept
+    difficulty: hard
+    prompt: |
+      An interviewer asks: "In Python, what exactly does `b = a` do? Does it copy the value?"
+
+      Explain it with an example where the difference matters.
+    explanation: |
+      It does not copy anything. It makes the name `b` refer to the same object that `a` refers to.
+
+      With numbers and text, you cannot notice this, because these objects never change. With a list, the difference is visible:
+
+      ```python
+      a = [1, 2]
+      b = a
+      b.append(3)
+      print(a)  # [1, 2, 3]
+      ```
+
+      Both names refer to one list, so a change made through `b` is visible through `a`. If `b` were a separate box with a copy, `a` would still be `[1, 2]`.
+
+      On the other hand, `b = [9]` would only move the label `b`, and `a` would stay the same.

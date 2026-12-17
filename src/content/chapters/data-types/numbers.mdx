@@ -1,0 +1,339 @@
+---
+title: Numbers and Booleans
+summary: Work with whole numbers, decimal numbers and booleans, understand why 0.1 + 0.2 is not exactly 0.3, and choose the right type for money.
+runtime: browser
+outcomes:
+  - Use the arithmetic operators, including floor division and remainder.
+  - Explain why decimal numbers are not always exact, and compare them safely.
+  - Choose between float and Decimal.
+  - Round numbers correctly, and avoid the surprise in round().
+prerequisites:
+  - data-types/variables-and-names
+concepts:
+  - { id: whole-numbers-and-decimal-numbers, title: int and float }
+  - { id: arithmetic, title: Arithmetic operators }
+  - { id: floor-division-and-remainder, title: Floor division and remainder }
+  - { id: why-floats-are-not-exact, title: Floating-point precision }
+  - { id: rounding, title: round() }
+  - { id: exact-decimals-and-fractions, title: Decimal and Fraction }
+  - { id: booleans, title: Booleans }
+  - { id: the-math-module, title: The math module }
+---
+
+Python can be used as a calculator from the first day. But computers store decimal numbers in a way that surprises most beginners, and this matters as soon as your program handles money or measurements.
+
+## Whole numbers and decimal numbers
+
+Python has two main types of numbers:
+
+- **`int`** is a whole number, such as `7`, `0` or `-250`.
+- **`float`** is a number with a decimal point, such as `3.14` or `2.0`. The name is short for "floating-point number".
+
+<Example title="Integers have no size limit">
+
+```python
+print(2**100)
+print(10_00_000 + 1)
+print(1.5e6)
+```
+
+```text
+1267650600228229401496703205376
+1000001
+1500000.0
+```
+
+</Example>
+
+- An `int` can be as large as your memory allows. In many other languages, large numbers give a wrong result.
+- Underscores make a long number easier to read. Python ignores them, so `10_00_000` and `1_000_000` are the same.
+- `1.5e6` means 1.5 × 10⁶. Python uses this form for very large and very small floats.
+
+A float has about 15 to 17 correct digits, so it is not suitable for a very long exact number.
+
+## Arithmetic
+
+<Compare label="Arithmetic operators">
+
+| Operator | Meaning         | Example   | Result |
+| -------- | --------------- | --------- | ------ |
+| `+`      | Add             | `7 + 2`   | `9`    |
+| `-`      | Subtract        | `7 - 2`   | `5`    |
+| `*`      | Multiply        | `7 * 2`   | `14`   |
+| `/`      | Divide          | `7 / 2`   | `3.5`  |
+| `//`     | Floor division  | `7 // 2`  | `3`    |
+| `%`      | Remainder       | `7 % 2`   | `1`    |
+| `**`     | Power           | `7 ** 2`  | `49`   |
+
+</Compare>
+
+`/` always gives a `float`, even when the result is whole. If one value in a calculation is a float, the result is also a float.
+
+<Example title="When does a float appear?">
+
+```python
+print(8 / 2)
+print(3 + 1.0)
+print(8 // 2)
+```
+
+```text
+4.0
+4.0
+4
+```
+
+</Example>
+
+Multiplication and division are done before addition and subtraction, as in school. Use brackets to change the order, or to make it clear.
+
+## Floor division and remainder
+
+`//` tells you how many **complete** times one number fits into another. `%` gives what is left. Together they are useful for splitting things into groups.
+
+<Example title="Minutes to hours and minutes">
+
+```python
+total_minutes = 135
+hours = total_minutes // 60
+minutes = total_minutes % 60
+print(f"{hours} h {minutes} min")
+print(divmod(135, 60))
+```
+
+```text
+2 h 15 min
+(2, 15)
+```
+
+</Example>
+
+`divmod` gives both results in one step.
+
+Common uses of `%`:
+
+- `number % 2 == 0` is true for an even number.
+- `number % 10` gives the last digit of a positive number.
+- `index % 7` always stays between 0 and 6, which is useful for days of the week.
+
+### Negative numbers
+
+Floor division does not cut off the decimal part. It rounds **down**, towards the smaller number. For negative results, this is a surprise.
+
+<Example title="Rounding down, not towards zero">
+
+```python
+print(7 // 2)
+print(-7 // 2)
+print(-7 % 2)
+print(int(-3.5))
+```
+
+```text
+3
+-4
+1
+-3
+```
+
+</Example>
+
+`-3.5` rounded down is `-4`, because `-4` is smaller than `-3`. The remainder follows from this, and it always has the sign of the second number. If you want to cut off the decimal part, use `int`.
+
+## Why floats are not exact
+
+<Example title="A famous surprise">
+
+```python
+print(0.1 + 0.2)
+print(0.1 + 0.2 == 0.3)
+```
+
+```text
+0.30000000000000004
+False
+```
+
+</Example>
+
+This is not a mistake in Python. The same thing happens in JavaScript, Java and C.
+
+A computer stores a float in binary, with the digits 0 and 1 only. In our decimal system, 1/3 cannot be written exactly: 0.333... never ends. In binary, 1/10 has the same problem. So `0.1` is stored as the nearest possible number, with a very small difference. After a calculation, the difference can become visible.
+
+For most work, such as distances, temperatures and averages, this difference is far too small to matter. You need to remember only one rule: **do not compare floats with `==`**. Use `math.isclose`, which accepts a tiny difference.
+
+<Example title="Comparing floats safely">
+
+```python
+import math
+
+total = 0.1 + 0.2
+print(math.isclose(total, 0.3))
+```
+
+```text
+True
+```
+
+</Example>
+
+<Callout type="note" title="comparing with zero">
+`math.isclose` allows a difference in proportion to the size of the numbers. Close to zero, this allows almost nothing. To check whether a result is nearly zero, give a fixed limit: `math.isclose(x, 0, abs_tol=1e-9)`.
+</Callout>
+
+## Rounding
+
+`round(number, digits)` rounds to the given number of decimal places. Without the second value, it gives an `int`.
+
+<Example title="Rounding">
+
+```python
+print(round(3.14159, 2))
+print(round(7.6))
+print(round(2.5))
+print(round(3.5))
+```
+
+```text
+3.14
+8
+2
+4
+```
+
+</Example>
+
+Most people expect `round(2.5)` to be `3`. When a number is exactly in the middle, Python rounds to the nearest **even** number. This is called **banker's rounding**. If you always round the middle up, the total of many rounded numbers becomes too large. Rounding to even keeps it balanced.
+
+There is a second surprise. `round(2.675, 2)` gives `2.67`, because the stored number is slightly smaller than 2.675. If the rule for rounding is important, use `Decimal`.
+
+<Callout type="tip">
+If you only want to **show** fewer digits, do not round the value. Format it in the f-string: `f"{price:.2f}"` shows two decimal places, and the value keeps its full precision. [Strings](/learn/data-types/strings/#formatting-values) explains this.
+</Callout>
+
+## Exact decimals and fractions
+
+`Decimal` stores numbers in the decimal system, as you write them on paper. `0.1` is exactly `0.1`.
+
+<Example title="Decimal for money">
+
+```python
+from decimal import ROUND_HALF_UP, Decimal
+
+price = Decimal("0.10")
+print(price + Decimal("0.20"))
+
+amount = Decimal("2.675")
+print(amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+```
+
+```text
+0.30
+2.68
+```
+
+</Example>
+
+`quantize` rounds to the same number of decimal places as the example value, here two. `ROUND_HALF_UP` is the rounding you learned in school.
+
+<Callout type="mistake" title="creating a Decimal from a float">
+Write `Decimal("0.1")`, with quotes. `Decimal(0.1)` receives a float that is already not exact, and it keeps the error: `0.1000000000000000055511151231257827...`
+</Callout>
+
+`Fraction` stores an exact fraction. It is useful when a calculation has many divisions, for example in a mathematics program.
+
+<Example title="Exact fractions">
+
+```python
+from fractions import Fraction
+
+print(Fraction(1, 3) + Fraction(1, 6))
+```
+
+```text
+1/2
+```
+
+</Example>
+
+<Compare label="Choosing a number type">
+
+| Type       | Use it for                                  | Limitation                         |
+| ---------- | ------------------------------------------- | ---------------------------------- |
+| `int`      | Counting, and money in paise                | Whole numbers only                 |
+| `float`    | Measurements, science, graphics, averages   | Very small errors                  |
+| `Decimal`  | Money, tax and other exact decimal rules    | Slower than `float`                |
+| `Fraction` | Exact mathematics with divisions            | Slow, and rarely needed            |
+
+</Compare>
+
+Another common solution for money is to store it as an `int` in the smallest unit. ₹125.50 becomes `12550` paise. All additions are then exact.
+
+## Booleans
+
+A **boolean** (`bool`) has only two values, `True` and `False`. Comparisons give booleans, and `if` uses them.
+
+<Example title="Booleans from comparisons">
+
+```python
+age = 20
+is_adult = age >= 18
+print(is_adult)
+print(type(is_adult))
+```
+
+```text
+True
+<class 'bool'>
+```
+
+</Example>
+
+In Python, `bool` is a special kind of `int`: `True` counts as `1` and `False` as `0`. This is why you can add booleans, for example to count how many conditions are true.
+
+<Example title="Counting true values">
+
+```python
+passed_maths = True
+passed_science = False
+passed_english = True
+print(passed_maths + passed_science + passed_english)
+print(True == 1)
+```
+
+```text
+2
+True
+```
+
+</Example>
+
+Use this only for counting. `True * 5` works, but it confuses the reader.
+
+## The math module
+
+`abs`, `round`, `min`, `max` and `sum` are always available. For more, import the `math` module.
+
+<Example title="Useful functions">
+
+```python
+import math
+
+print(abs(-15))
+print(max(12, 45, 7))
+print(math.sqrt(81))
+print(math.floor(4.9), math.ceil(4.1))
+print(math.pi)
+```
+
+```text
+15
+45
+9.0
+4 5
+3.141592653589793
+```
+
+</Example>
+
+`math.ceil` rounds up. Use it for questions such as "How many buses do 130 people need, with 50 seats in each?" The answer is `math.ceil(130 / 50)`, which is `3`.

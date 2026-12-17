@@ -1,0 +1,342 @@
+---
+title: Strings
+summary: Create, search, clean, split and format text in Python, and understand why a string can never be changed in place.
+runtime: browser
+outcomes:
+  - Take characters and parts out of a string with indexes and slices.
+  - Clean and search text with the common string methods.
+  - Format numbers and text with f-strings.
+  - Explain the difference between str and bytes.
+prerequisites:
+  - data-types/variables-and-names
+concepts:
+  - { id: creating-strings, title: Creating strings }
+  - { id: indexes-and-slices, title: Indexing and slicing }
+  - { id: strings-cannot-be-changed, title: Immutability }
+  - { id: searching-and-cleaning, title: String methods }
+  - { id: splitting-and-joining, title: split() and join() }
+  - { id: formatting-values, title: f-strings and format specifiers }
+  - { id: special-characters-and-raw-strings, title: Escapes and raw strings }
+  - { id: text-and-bytes, title: 'Unicode, str and bytes' }
+---
+
+import StringIndexes from '~/components/diagrams/StringIndexes.astro';
+
+Names, messages, file contents and web pages are all text. In Python, text is called a **string**, and its type is `str`. Much of everyday programming is taking text from somewhere, cleaning it and showing it in a better form.
+
+## Creating strings
+
+Use single or double quotes. There is no difference, so choose one and use it everywhere. The other kind is useful when the text itself contains a quote.
+
+<Example title="Quotes and long text">
+
+```python
+shop = "Asha's Books"
+message = 'She said "Welcome"'
+address = """12 MG Road
+Bengaluru
+560001"""
+
+print(shop)
+print(message)
+print(address)
+print(len(shop))
+```
+
+```text
+Asha's Books
+She said "Welcome"
+12 MG Road
+Bengaluru
+560001
+12
+```
+
+</Example>
+
+Three quotes start a string that can continue over several lines. `len` gives the number of characters, and spaces count too.
+
+`+` joins two strings, and `*` repeats one: `"-" * 20` gives a line of 20 hyphens.
+
+## Indexes and slices
+
+Every character has a position, called its **index**. The first index is `0`. Negative indexes count from the end, so `-1` is the last character.
+
+A **slice** takes a part of the string: `text[start:stop]`. The character at `start` is included, and the one at `stop` is not.
+
+<StringIndexes />
+
+<Example title="Taking parts of a string">
+
+```python
+word = "PYTHON"
+print(word[0], word[-1])
+print(word[1:4])
+print(word[:2], word[2:])
+print(word[::-1])
+```
+
+```text
+P N
+YTH
+PY THON
+NOHTYP
+```
+
+</Example>
+
+- Without `start`, the slice begins at the first character. Without `stop`, it goes to the end.
+- A third number is the step. `[::2]` takes every second character, and `[::-1]` gives the string in reverse.
+- `stop - start` is the length of the slice. This is one reason why `stop` is not included.
+
+An index that does not exist gives an `IndexError`. A slice never does. It takes what is available, even if that is nothing.
+
+<Example title="Outside the string" raises="IndexError">
+
+```python
+word = "PYTHON"
+print(word[2:100])
+print(word[50:60] == "")
+print(word[10])
+```
+
+```text
+THON
+True
+IndexError: string index out of range
+```
+
+</Example>
+
+This makes slices convenient, for example `text[:50]` for a short preview. But it can also hide a mistake, because a wrong position gives an empty string and no error.
+
+## Strings cannot be changed
+
+A string is **immutable**, which means that it can never change after it is created.
+
+<Example title="No change in place" raises="TypeError">
+
+```python
+name = "Ravi"
+name[0] = "K"
+```
+
+```text
+TypeError: 'str' object does not support item assignment
+```
+
+</Example>
+
+Every operation on a string gives you a **new** string. The original stays the same, so you must keep the result.
+
+<Example title="Keeping the result">
+
+```python
+city = "mumbai"
+city.upper()
+print(city)
+
+city = city.upper()
+print(city)
+```
+
+```text
+mumbai
+MUMBAI
+```
+
+</Example>
+
+<Callout type="mistake" title="ignoring the result of a method">
+`city.upper()` on its own line does nothing useful. It creates a new string, and nobody keeps it. There is no error, so this mistake is easy to miss.
+</Callout>
+
+## Searching and cleaning
+
+A **method** is a function that belongs to a value. You write it after a dot. These are the methods that you will use most.
+
+<Compare label="Common string methods">
+
+| Method                       | Result                                             |
+| ---------------------------- | -------------------------------------------------- |
+| `s.strip()`                  | Without spaces and line breaks at both ends        |
+| `s.lower()`, `s.upper()`     | All small letters, or all capital letters          |
+| `s.replace(old, new)`        | Every `old` replaced by `new`                      |
+| `s.startswith(x)`, `s.endswith(x)` | `True` or `False`                            |
+| `s.find(x)`                  | The first index of `x`, or `-1` if it is not there |
+| `s.count(x)`                 | How many times `x` appears                         |
+| `s.isdigit()`                | `True` if it has digits only, and is not empty     |
+| `s.removeprefix(x)`, `s.removesuffix(x)` | Without `x` at the start or the end    |
+
+</Compare>
+
+<Example title="Cleaning an email address">
+
+```python
+raw = "  Asha.Rao@Example.COM \n"
+email = raw.strip().lower()
+
+print(email)
+print("@" in email)
+print(email.find("@"))
+print(email.endswith(".com"))
+```
+
+```text
+asha.rao@example.com
+True
+8
+True
+```
+
+</Example>
+
+Methods can be written one after another. Python runs them from left to right, and each one works on the result of the one before it.
+
+To check whether some text is present, use `in`. Use `find` only when you need the position.
+
+<Callout type="mistake" title="strip removes characters, not a word">
+`"report.txt".strip(".txt")` does not remove the ending. It removes any of the characters `.`, `t` and `x` from both ends, and gives `repor`. Use `removesuffix(".txt")`.
+</Callout>
+
+## Splitting and joining
+
+`split` cuts a string into a list of parts. `join` does the opposite: it puts a list of strings together.
+
+<Example title="From text to parts and back">
+
+```python
+line = "rice, 2, 130"
+parts = line.split(", ")
+print(parts)
+
+sentence = "  too   many    spaces "
+words = sentence.split()
+print(words)
+print(" ".join(words))
+```
+
+```text
+['rice', '2', '130']
+['too', 'many', 'spaces']
+too many spaces
+```
+
+</Example>
+
+`split()` without an argument cuts at any amount of white space and ignores it at both ends. Together with `join`, this is the usual way to remove extra spaces.
+
+`join` belongs to the separator, not to the list: `", ".join(names)`. This looks unusual at first. Read it as "use this text to join these parts". All parts must be strings.
+
+### Building a long string
+
+To build a string from many parts, collect the parts in a list and join them once at the end. `text += part` in a long loop may create a new string every time, and the program can become very slow. For a few parts, `+` or an f-string is fine.
+
+## Formatting values
+
+An **f-string** puts values into text. After the value, you can add a colon and a **format specifier**, which says how to show it.
+
+<Example title="Common formats">
+
+```python
+item = "Notebook"
+price = 1234.5
+share = 0.256
+
+print(f"{item}: {price:.2f}")
+print(f"{price:,.2f}")
+print(f"{share:.1%}")
+print(f"{7:03}")
+print(f"[{item:<12}] [{item:>12}]")
+```
+
+```text
+Notebook: 1234.50
+1,234.50
+25.6%
+007
+[Notebook    ] [    Notebook]
+```
+
+</Example>
+
+- `.2f` shows two decimal places.
+- `,` puts commas in large numbers. It uses groups of three digits, not the Indian system of lakhs and crores.
+- `.1%` multiplies by 100 and adds the percent sign.
+- `03` fills with zeros up to three characters.
+- `<12` and `>12` align the text to the left or the right, in a space of 12 characters. This is useful for tables.
+
+While you look for a mistake, `=` inside the brackets is very helpful. It shows the name together with the value.
+
+<Example title="A quick look at a value">
+
+```python
+price = 120
+quantity = 3
+print(f"{price=} {quantity=} {price * quantity=}")
+```
+
+```text
+price=120 quantity=3 price * quantity=360
+```
+
+</Example>
+
+In older code, you will see `"Hello %s" % name` and `"Hello {}".format(name)`. They do the same job. Prefer f-strings in new code, because they are shorter and easier to read.
+
+## Special characters and raw strings
+
+A backslash starts an **escape sequence**, which stands for a special character. `\n` is a line break, `\t` is a tab, and `\\` is one backslash.
+
+In a Windows path, this causes trouble, because `\n` in `C:\new` becomes a line break. Put `r` before the quote to switch escape sequences off. This is called a **raw string**.
+
+<Example title="Escape sequences and raw strings">
+
+```python
+print("Line one\nLine two")
+print("C:\new")
+print(r"C:\new")
+```
+
+```text
+Line one
+Line two
+C:
+ew
+C:\new
+```
+
+</Example>
+
+## Text and bytes
+
+Python strings can contain characters from every language, because they follow the **Unicode** standard. It gives a number to each character, including Indian scripts and emoji.
+
+Files and networks do not carry characters. They carry **bytes**, which are numbers from 0 to 255. An **encoding** is the rule for changing text to bytes and back. Use **UTF-8**, which is the standard encoding almost everywhere.
+
+<Example title="From text to bytes and back">
+
+```python
+word = "नमस्ते"
+data = word.encode("utf-8")
+
+print(type(data))
+print(len("cafe"), len("cafe".encode("utf-8")))
+print(len("café"), len("café".encode("utf-8")))
+print(data.decode("utf-8"))
+```
+
+```text
+<class 'bytes'>
+4 4
+4 5
+नमस्ते
+```
+
+</Example>
+
+In UTF-8, an English letter needs one byte, and most other characters need two to four. So the number of characters and the number of bytes can be different.
+
+`str` and `bytes` do not mix. `"a" + b"a"` is a `TypeError`. Change bytes to text with `decode` when they enter your program, use `str` everywhere inside it, and use `encode` only when you send the data out. [Reading and Writing Files](/learn/files/reading-writing-files/) uses the same rule.
+
+If you decode with the wrong encoding, you get a `UnicodeDecodeError`, or strange characters such as `cafÃ©`. When you see such text, look for a wrong encoding.

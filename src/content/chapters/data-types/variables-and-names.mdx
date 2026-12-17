@@ -1,0 +1,307 @@
+---
+title: Variables and Names
+summary: Understand what a variable really is in Python, what happens when you write a = b, and how to give values clear and useful names.
+runtime: browser
+outcomes:
+  - Describe what an assignment does, step by step.
+  - Predict what happens to one name when another name gets a new value.
+  - Assign several names in one line, and swap two values.
+  - Check the type of a value.
+prerequisites:
+  - getting-started/syntax-basics
+concepts:
+  - { id: a-name-for-an-object, title: Names and objects }
+  - { id: assigning-a-new-value, title: Assignment and rebinding }
+  - { id: several-names-at-once, title: Multiple assignment and swapping }
+  - { id: types-belong-to-values, title: Dynamic typing and type() }
+  - { id: constants, title: Constants }
+  - { id: removing-a-name, title: del }
+  - { id: good-names, title: Good names }
+---
+
+import NamesAndObjects from '~/components/diagrams/NamesAndObjects.astro';
+
+Programs need to remember values: a price, a user's name, a total. You do this by giving the value a name. The idea is simple, but one detail about it explains many surprises later in Python.
+
+## A name for an object
+
+Every value in Python is an **object**: a number, a piece of text, a list. A **variable** is a name that refers to an object.
+
+<Example title="Giving names to values">
+
+```python
+city = "Jaipur"
+population = 3_100_000
+print(city, population)
+```
+
+```text
+Jaipur 3100000
+```
+
+</Example>
+
+The `=` sign does not mean "is equal to", as it does in mathematics. It means **assign**. Python does two things, in this order:
+
+1. It works out the value on the right side.
+2. It makes the name on the left side refer to that value.
+
+Many books describe a variable as a box that holds a value. For Python, a **label** is a better picture. The object exists by itself, and the name is a label tied to it. One object can have several labels.
+
+This order explains a line that looks strange at first:
+
+<Example title="Using the old value to make the new one">
+
+```python
+count = 5
+count = count + 1
+print(count)
+```
+
+```text
+6
+```
+
+</Example>
+
+Python first calculates `count + 1` with the old value, and gets `6`. Then it ties the label `count` to `6`.
+
+## Assigning a new value
+
+What happens to `b` when `a` changes?
+
+<Example title="Two names">
+
+```python
+a = 10
+b = a
+a = 20
+print(a)
+print(b)
+```
+
+```text
+20
+10
+```
+
+</Example>
+
+`b = a` does not connect `b` to `a`. It makes `b` refer to the object that `a` refers to **at that moment**, which is `10`. Later, `a = 20` moves only the label `a`. Nothing happens to `b`.
+
+<NamesAndObjects />
+
+Giving an existing name a new object is called **rebinding**.
+
+This also means that a calculated value does not update itself.
+
+<Example title="The total does not follow the price">
+
+```python
+price = 100
+total = price * 3
+price = 200
+print(total)
+```
+
+```text
+300
+```
+
+</Example>
+
+`total` was calculated once, when that line ran. If you need a new total, calculate it again.
+
+### Rebinding is not the same as changing
+
+Some objects can be changed after they are created. A list is one example. If two names refer to the **same** list, a change made through one name is visible through the other.
+
+<Example title="Two labels on one list">
+
+```python
+first = ["tea", "milk"]
+second = first
+second.append("sugar")
+print(first)
+```
+
+```text
+['tea', 'milk', 'sugar']
+```
+
+</Example>
+
+There is only one list here, with two labels. `append` adds an item to that list. It does not move a label.
+
+Numbers and text can never be changed in this way, so you will not meet the problem yet. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) covers it fully. For now, remember the rule: **`b = a` never makes a copy.**
+
+## Several names at once
+
+You can assign several names in one line. Python matches the values from left to right.
+
+<Example title="Multiple assignment">
+
+```python
+name, age, city = "Farah", 27, "Lucknow"
+print(name, age, city)
+
+x = y = 0
+print(x, y)
+```
+
+```text
+Farah 27 Lucknow
+0 0
+```
+
+</Example>
+
+The number of names and values must match. If it does not, Python raises a `ValueError`.
+
+This form is useful when the values belong together, such as a width and a height. For values that are not related, use separate lines, because they are easier to read.
+
+### Swapping two values
+
+In many languages, you need a third variable to swap two values. In Python, one line is enough.
+
+<Example title="Swapping">
+
+```python
+left = "red"
+right = "blue"
+left, right = right, left
+print(left, right)
+```
+
+```text
+blue red
+```
+
+</Example>
+
+It works because Python works out the whole right side first. Only then does it assign the names.
+
+<Callout type="mistake" title="swapping in two steps">
+`left = right` followed by `right = left` does not swap anything. After the first line, both names refer to the same value, and the old value of `left` is lost.
+</Callout>
+
+## Types belong to values
+
+Every object has a **type**, which decides what you can do with it. `type` shows it.
+
+<Example title="Checking types">
+
+```python
+print(type(42))
+print(type(3.5))
+print(type("42"))
+print(type(True))
+```
+
+```text
+<class 'int'>
+<class 'float'>
+<class 'str'>
+<class 'bool'>
+```
+
+</Example>
+
+`int` is a whole number, `float` is a number with a decimal point, `str` is text, and `bool` is `True` or `False`. Notice that `42` and `"42"` have different types.
+
+In some languages, you must say which type a variable will hold. In Python, the type belongs to the **object**, not to the name. So the same name can refer to a number now and to text later. This is called **dynamic typing**.
+
+<Example title="One name, two types">
+
+```python
+answer = 42
+answer = "forty-two"
+print(answer, type(answer))
+```
+
+```text
+forty-two <class 'str'>
+```
+
+</Example>
+
+Python allows this, but avoid it. A reader who sees `answer` expects one kind of value. Use a second name instead.
+
+Dynamic typing does not mean that types are ignored. `"42" + 1` is still a `TypeError`. Python does not guess whether you want to add or to join.
+
+## Constants
+
+A **constant** is a value that should not change while the program runs, such as a tax rate. Python has no special syntax for it. Developers write the name in capital letters as a message to other people: do not change this.
+
+<Example title="A constant">
+
+```python
+GST_RATE = 18
+
+price = 500
+tax = price * GST_RATE / 100
+print(tax)
+```
+
+```text
+90.0
+```
+
+</Example>
+
+Python does not stop you from assigning a new value to `GST_RATE`. The capital letters are only a convention, but everyone follows it.
+
+A constant also explains a number. `price * 18 / 100` makes the reader ask what `18` is. A number like this, without an explanation, is called a **magic number**.
+
+## Removing a name
+
+`del` removes a name. After that, using the name is an error.
+
+<Example title="Deleting a name" raises="NameError">
+
+```python
+old_price = 450
+del old_price
+print(old_price)
+```
+
+```text
+NameError: name 'old_price' is not defined
+```
+
+</Example>
+
+`del` removes the label, not the object. Python removes an object from memory by itself when nothing refers to it any more.
+
+You rarely need `del` for a simple variable. It is more common for removing an item from a list or a dictionary, which you will see in section 4.
+
+## Good names
+
+[Syntax Basics](/learn/getting-started/syntax-basics/#names) gave the rules for valid names. A valid name is not always a useful one. These habits make a program easier to read:
+
+- **Say what the value means.** `unpaid_bills` is better than `data` or `list1`.
+- **Include the unit** when it is not obvious: `timeout_seconds`, `weight_kg`.
+- **Start yes-or-no values with `is` or `has`:** `is_active`, `has_ticket`.
+- **Use short names only for short code.** `i` is fine as a counter in a three-line loop, but not in the whole program.
+
+<Example title="The same calculation, twice">
+
+```python
+a = 45
+b = 60
+c = a * b / 100
+
+distance_km = 45
+litres_per_100_km = 6
+petrol_litres = distance_km * litres_per_100_km / 100
+
+print(c, petrol_litres)
+```
+
+```text
+27.0 2.7
+```
+
+</Example>
+
+The first version contains a mistake: somebody typed `60` instead of `6`. Nobody can notice it, because the names say nothing. In the second version, 60 litres for 100 kilometres would look wrong at once.

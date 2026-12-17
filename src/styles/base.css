@@ -875,6 +875,9 @@ li > .course-number {
   color: var(--muted);
   font-size: var(--size-small);
 }
+.capstone-link {
+  margin-top: var(--space-4);
+}
 .section-chapters {
   margin-top: var(--space-5);
   margin-bottom: 0;

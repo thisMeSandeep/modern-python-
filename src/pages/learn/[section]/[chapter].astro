@@ -1,5 +1,6 @@
 ---
 import { getEntry, render } from 'astro:content';
+import A from '../../../components/A.astro';
 import Callout from '../../../components/Callout.astro';
 import Compare from '../../../components/Compare.astro';
 import Example from '../../../components/Example.astro';
@@ -35,6 +36,9 @@ export async function getStaticPaths() {
 
 const { curriculum, section, link, chapter, previous, next } = Astro.props;
 const { data } = chapter;
+// The last chapter of a section points to the exercises for the whole section.
+const isLast = section.chapters.at(-1) === link;
+const hasCapstone = isLast && Boolean(await getEntry('exercises', `${section.id}/capstone`));
 const exercises = (await getEntry('exercises', chapter.id))?.data.items ?? [];
 const { Content, headings } = await render(chapter);
 
@@ -122,7 +126,7 @@ const structuredData = [
         </ul>
       </details>
 
-      <Content components={{ Callout, Compare, Example, h2: H2, h3: H3 }} />
+      <Content components={{ Callout, Compare, Example, a: A, h2: H2, h3: H3 }} />
 
       {exercises.length > 0 && (
         <section aria-labelledby="practice" data-pagefind-ignore>
@@ -148,6 +152,14 @@ const structuredData = [
       </button>
       <p>Mark the chapter when you can solve the practice questions on your own.</p>
     </div>
+
+    {hasCapstone && (
+      <p class="capstone-link">
+        This is the last chapter of the section. Now try the{' '}
+        <a href={`${section.href}#section-practice`}>section practice</a>, which uses ideas from all
+        its chapters.
+      </p>
+    )}
 
     <PageNav label="Previous and next chapter" previous={previous} next={next} />
   </main>

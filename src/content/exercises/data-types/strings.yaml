@@ -1,0 +1,196 @@
+items:
+  - id: slices
+    title: Cut the word
+    type: predict-the-output
+    difficulty: easy
+    prompt: The first index is 0, and the last character of a slice is not included.
+    code: |
+      code = "MH12AB1234"
+      print(code[:2])
+      print(code[2:4])
+      print(code[-4:])
+      print(code[20:])
+      print(len(code))
+    output: |
+      MH
+      12
+      1234
+
+      10
+    explanation: |
+      `[:2]` takes indexes 0 and 1. `[2:4]` takes indexes 2 and 3. `[-4:]` takes the last four characters. The slice `[20:]` starts after the end, so it gives an empty string, and `print` shows an empty line. There is no error.
+
+  - id: lost-result
+    title: The name that does not change
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program should remove the spaces and print the name in capital letters:
+
+      ```text
+      [PRIYA]
+      ```
+
+      It prints `[  priya ]`. Correct it.
+    starter: |
+      name = "  priya "
+      name.strip()
+      name.upper()
+      print(f"[{name}]")
+    solution: |
+      name = "  priya "
+      name = name.strip()
+      name = name.upper()
+      print(f"[{name}]")
+    hints:
+      - A string cannot change. Where does the new string go?
+    explanation: |
+      Each method creates a new string, but the program did not keep it. Assign the result to the name, or write it in one line: `name = name.strip().upper()`.
+    tests:
+      - { name: prints the clean name, stdout: '[PRIYA]' }
+
+  - id: clean-spaces
+    title: Clean the title
+    type: implement
+    difficulty: medium
+    prompt: |
+      Read one line of text. Remove the extra spaces at both ends and between the words, and make the first letter of each word a capital. The method `title()` does the last part.
+
+      For the input `  the   discovery of   india `, the output is:
+
+      ```text
+      The Discovery Of India
+      ```
+    starter: |
+      text = input()
+    solution: |
+      text = input()
+      print(" ".join(text.split()).title())
+    hints:
+      - '`split()` without an argument ignores all extra spaces.'
+      - Join the words again with one space.
+    explanation: |
+      `split()` gives a list of words without any spaces, and `" ".join(...)` puts exactly one space between them. Be careful with `title()` for real names: it changes `asha's` to `Asha'S`.
+    tests:
+      - name: removes extra spaces
+        stdin: '  the   discovery of   india '
+        stdout: The Discovery Of India
+      - { name: works for one word, stdin: godan, stdout: Godan }
+
+  - id: mask-card
+    title: Hide the card number
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Read a card number without spaces. Print it with every digit hidden except the last four. The result must have the same length as the input.
+
+      For the input `4111222233334444`, the output is:
+
+      ```text
+      ************4444
+      ```
+    starter: |
+      card = input()
+    solution: |
+      card = input()
+      print("*" * (len(card) - 4) + card[-4:])
+    hints:
+      - '`card[-4:]` gives the last four digits.'
+      - '`"*" * 5` gives `*****`.'
+    explanation: |
+      The number of stars comes from the length, so the program also works for cards with 15 or 19 digits. Never write a fixed number such as `"*" * 12` when you can calculate it.
+    tests:
+      - { name: hides a 16-digit number, stdin: '4111222233334444', stdout: '************4444' }
+      - { name: hides a 15-digit number, stdin: '371449635398431', stdout: '***********8431' }
+
+  - id: receipt-line
+    title: One line of a receipt
+    type: implement
+    difficulty: medium
+    prompt: |
+      Read an item, a quantity and a price from three lines. Print one line for a receipt:
+
+      - the item, aligned left in a space of 12 characters
+      - the quantity, aligned right in a space of 4 characters
+      - the total, aligned right in a space of 10 characters, with two decimal places
+
+      For the input `Rice`, `3` and `62.5`, the output is:
+
+      ```text
+      Rice           3    187.50
+      ```
+    starter: |
+      item = input()
+      quantity = int(input())
+      price = float(input())
+    solution: |
+      item = input()
+      quantity = int(input())
+      price = float(input())
+      print(f"{item:<12}{quantity:>4}{quantity * price:>10.2f}")
+    hints:
+      - '`{item:<12}` aligns to the left in 12 characters.'
+      - The width and the number of decimal places can be combined, as in `>10.2f`.
+    explanation: |
+      The width comes first, then the number of decimal places. Every line has the same length, so the columns of a whole receipt match.
+    tests:
+      - name: aligns the first example
+        stdin: |
+          Rice
+          3
+          62.5
+        stdout: 'Rice           3    187.50'
+      - name: aligns other values
+        stdin: |
+          Sunflower
+          12
+          140
+        stdout: 'Sunflower     12   1680.00'
+
+  - id: file-ending
+    title: Remove the ending
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program should remove `.csv` from the end of a file name. It works for `sales.csv` only by accident, and not for `classics.csv`. Correct it.
+
+      For the input `classics.csv`, the output is `classics`.
+    starter: |
+      filename = input()
+      print(filename.strip(".csv"))
+    solution: |
+      filename = input()
+      print(filename.removesuffix(".csv"))
+    hints:
+      - What does `strip` do with the characters that you give it?
+      - Is there a method that removes an exact ending?
+    explanation: |
+      `strip(".csv")` removes the characters `.`, `c`, `s` and `v` from **both** ends, in any order. From `classics.csv` it leaves `lassi`. It also damages `sales.csv`, which becomes `ale`. `removesuffix` removes the exact text, only at the end and only if it is there.
+    tests:
+      - { name: works for classics.csv, stdin: classics.csv, stdout: classics }
+      - { name: works for sales.csv, stdin: sales.csv, stdout: sales }
+      - { name: leaves other names alone, stdin: notes.txt, stdout: notes.txt }
+
+  - id: palindrome
+    title: Same in both directions
+    type: interview
+    difficulty: hard
+    prompt: |
+      A palindrome reads the same from both ends. Read a line of text, and print `True` if it is a palindrome and `False` if it is not. Ignore spaces, and treat capital and small letters as equal.
+
+      For the input `Never odd or even`, the output is `True`.
+    starter: |
+      text = input()
+    solution: |
+      text = input()
+      cleaned = text.replace(" ", "").lower()
+      print(cleaned == cleaned[::-1])
+    hints:
+      - First remove the spaces and make all letters small.
+      - A slice with the step `-1` gives the text in reverse.
+    explanation: |
+      Cleaning first keeps the comparison simple. The comparison already gives `True` or `False`, so no `if` is needed. The reversed copy needs extra memory. An interviewer may ask for a version with two positions that move from both ends to the middle.
+    tests:
+      - { name: accepts a palindrome with spaces, stdin: Never odd or even, stdout: 'True' }
+      - { name: accepts capital letters, stdin: Malayalam, stdout: 'True' }
+      - { name: rejects other text, stdin: Python, stdout: 'False' }

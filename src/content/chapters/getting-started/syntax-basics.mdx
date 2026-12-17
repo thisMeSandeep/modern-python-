@@ -1,0 +1,318 @@
+---
+title: Syntax Basics
+summary: Learn the basic rules of Python code, including printing, reading input, indentation, comments, names and long lines, by writing small programs.
+runtime: browser
+outcomes:
+  - Write a program that reads input and prints a result.
+  - Use indentation to show which lines belong together.
+  - Choose names that are valid, clear and in the usual Python style.
+  - Recognise the mistakes that most beginners make with input and indentation.
+prerequisites:
+  - getting-started/how-python-works
+concepts:
+  - { id: statements-and-expressions, title: Statements and expressions }
+  - { id: printing-output, title: print() }
+  - { id: reading-input, title: input() }
+  - { id: indentation, title: Indentation }
+  - { id: comments, title: Comments }
+  - { id: names, title: Names and PEP 8 style }
+  - { id: long-lines, title: Long lines and semicolons }
+---
+
+import IndentedBlock from '~/components/diagrams/IndentedBlock.astro';
+
+**Syntax** is the grammar of a programming language. Python has few rules, but it is strict about them. One missing bracket or one extra space can stop the whole program.
+
+## Statements and expressions
+
+Python code is made of statements and expressions.
+
+- An **expression** is code that gives a value, such as `250 * 4`, `"Pune"` or `price`.
+- A **statement** is a complete instruction, such as `price = 250`. It does something, and normally takes one line.
+
+Expressions are used inside statements.
+
+<Example title="Expressions inside statements">
+
+```python
+price = 250
+total = price * 4 + 50
+print(total)
+```
+
+```text
+1050
+```
+
+</Example>
+
+In the second line, `price * 4 + 50` is the expression. Python calculates it first, and then the statement gives the name `total` to the result.
+
+The difference has a practical use. Wherever Python expects a value, you can write any expression. So `print(price * 4 + 50)` also works, without the name `total`.
+
+## Printing output
+
+`print` can show several values at once. Separate them with commas, and Python puts one space between them.
+
+<Example title="Ways to use print">
+
+```python
+city = "Nagpur"
+print("City:", city, "Temperature:", 41)
+print()
+print("17", "12", "2026", sep="-")
+print("Loading", end="... ")
+print("done")
+```
+
+```text
+City: Nagpur Temperature: 41
+
+17-12-2026
+Loading... done
+```
+
+</Example>
+
+- `print()` without a value prints an empty line.
+- `sep` changes the text **between** the values.
+- `end` changes the text **after** the last value. Normally, `print` ends the line there.
+
+You can also put values directly inside text. Write `f` before the opening quote, and put the values in curly brackets. This is called an **f-string**, and it is the usual way to build a message.
+
+<Example title="Values inside text">
+
+```python
+item = "tea"
+price = 15
+print(f"One {item} costs {price} rupees, and four cost {price * 4}.")
+```
+
+```text
+One tea costs 15 rupees, and four cost 60.
+```
+
+</Example>
+
+[Strings](/learn/data-types/strings/) covers f-strings and text in detail.
+
+## Reading input
+
+`input` shows a message, waits for the user to type a line, and gives that line to your program. Run this program and type your name.
+
+<Example title="Asking for a name" stdin="Asha">
+
+```python
+name = input("What is your name? ")
+print(f"Hello, {name}!")
+```
+
+```text
+What is your name? Asha
+Hello, Asha!
+```
+
+</Example>
+
+The space before the closing quote in `"What is your name? "` keeps the question and the answer apart.
+
+### Input is always text
+
+`input` always gives **text**, even when the user types a number. This program should add two numbers. Run it and type `5` and `7`.
+
+<Example title="A wrong total" stdin={"5\n7"}>
+
+```python
+first = input("First number: ")
+second = input("Second number: ")
+print("Total:", first + second)
+```
+
+```text
+First number: 5
+Second number: 7
+Total: 57
+```
+
+</Example>
+
+Python did not add 5 and 7. It joined two pieces of text, `"5"` and `"7"`. There is no error message, only a wrong answer, so this mistake is easy to miss.
+
+Use `int` to change the text into a whole number, or `float` for a number with a decimal point.
+
+<Example title="The correct total" stdin={"5\n7"}>
+
+```python
+first = int(input("First number: "))
+second = int(input("Second number: "))
+print("Total:", first + second)
+```
+
+```text
+First number: 5
+Second number: 7
+Total: 12
+```
+
+</Example>
+
+Read `int(input("First number: "))` from the inside to the outside. First `input` gets the text, and then `int` changes it to a number.
+
+If the user types something that is not a whole number, such as `five` or `5.5`, `int` stops the program with a `ValueError`. [Handling Exceptions](/learn/exceptions/try-except/) shows how to deal with that.
+
+## Indentation
+
+**Indentation** is the space at the start of a line. In many languages it only makes the code look neat. In Python it has a meaning: it shows which lines belong together.
+
+The next program uses `if`, which runs some lines only when a condition is true. [Conditionals](/learn/control-flow/conditionals/) explains it fully. For now, look at the spaces.
+
+<Example title="Lines that belong to the if">
+
+```python
+temperature = 41
+
+if temperature > 35:
+    print("Very hot")
+    print("Drink water")
+print("Done")
+```
+
+```text
+Very hot
+Drink water
+Done
+```
+
+</Example>
+
+A group of lines with the same indentation is called a **block**. The line before a block ends with a colon (`:`).
+
+<IndentedBlock />
+
+Change the temperature to `20` and run the program again. Only `Done` is printed, because that line is outside the block.
+
+The rules are short:
+
+- Start a block after a line that ends with a colon.
+- Use **four spaces** for each level.
+- Give all lines of one block exactly the same indentation.
+- Do not indent a line without a reason.
+
+Breaking these rules gives an `IndentationError`.
+
+<Example title="A missing block" raises="IndentationError">
+
+```python
+temperature = 41
+
+if temperature > 35:
+print("Very hot")
+```
+
+```text
+IndentationError: expected an indented block after 'if' statement on line 3
+```
+
+</Example>
+
+A wrong indentation does not always give an error. If `print("Drink water")` had no spaces before it, the program would run, but it would print that line even on a cold day. When a line runs at the wrong time, check its indentation first.
+
+<Callout type="mistake" title="mixing tabs and spaces">
+A tab and four spaces can look the same on the screen, but they are different for Python. If a block mixes them, you get a `TabError`. Use only spaces. Most code editors, and the editor on this site, insert spaces when you press Tab.
+</Callout>
+
+## Comments
+
+Python ignores everything after `#` on a line. Such a note for people is called a **comment**.
+
+<Example title="Useful comments">
+
+```python
+# Prices include 18% tax.
+price = 1180
+base_price = price / 1.18  # the shop needs the price without tax
+print(round(base_price))
+```
+
+```text
+1000
+```
+
+</Example>
+
+A good comment explains **why** the code does something. Do not repeat what the code already says. `count = count + 1  # add 1 to count` helps nobody, and it becomes wrong when somebody changes the code but forgets the comment.
+
+You can also put `#` before a line of code to switch it off for a short time. Remove such lines when you finish.
+
+A `#` inside quotes is normal text. `print("#1 in class")` prints `#1 in class`.
+
+## Names
+
+Python is **case-sensitive**. `total`, `Total` and `TOTAL` are three different names.
+
+<Example title="A name with the wrong case" raises="NameError">
+
+```python
+total = 500
+print(Total)
+```
+
+```text
+NameError: name 'Total' is not defined. Did you mean: 'total'?
+```
+
+</Example>
+
+A name must follow these rules:
+
+- It can contain letters, digits and underscores (`_`).
+- It cannot start with a digit. `2nd_place` is wrong, and `place_2` is correct.
+- It cannot contain spaces or hyphens. Python reads `total-price` as `total` minus `price`.
+- It cannot be a **keyword**, which is a word reserved by Python, such as `if`, `for`, `class` or `return`.
+
+### Names in good style
+
+Python developers follow a style guide called **PEP 8**. Python does not force you to follow it, but code in this style looks familiar to everyone.
+
+<Compare label="Naming style in PEP 8">
+
+| Used for                 | Style                          | Example                    |
+| ------------------------ | ------------------------------ | -------------------------- |
+| Variables and functions  | Small letters with underscores | `total_price`              |
+| Values that never change | Capital letters                | `MAX_ATTEMPTS`             |
+| Classes (section 9)      | Each word starts with a capital | `BankAccount`             |
+
+</Compare>
+
+Choose a name that says what the value means. `days_left` is better than `d`, and also better than `number_of_days_that_are_left`.
+
+<Callout type="mistake" title="using the name of a built-in function">
+`print`, `input`, `list`, `sum` and `max` are not keywords, so Python lets you use them as your own names. After `sum = 10`, the name `sum` no longer means the function, and `sum([1, 2])` fails with a `TypeError`. Use a name such as `total` instead.
+</Callout>
+
+## Long lines
+
+Write one statement on each line, and keep lines reasonably short. PEP 8 suggests up to 79 characters, and many teams allow a little more.
+
+Inside brackets, you can continue on the next line. Python waits for the closing bracket.
+
+<Example title="One statement on several lines">
+
+```python
+total = (
+    1200  # rent
+    + 350  # food
+    + 180  # travel
+)
+print(total)
+```
+
+```text
+1730
+```
+
+</Example>
+
+In older code, you may see a backslash (`\`) at the end of a line for the same purpose. Prefer brackets. One invisible space after the backslash causes an error.
+
+Python does not need a semicolon at the end of a line. If you come from Java, C or JavaScript, you may type it by habit. `price = 10;` works, but experienced Python developers do not write it. A semicolon can also put two statements on one line, as in `a = 1; b = 2`. Use two lines instead, because they are easier to read.

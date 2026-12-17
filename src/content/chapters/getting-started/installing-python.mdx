@@ -1,0 +1,219 @@
+---
+title: Installing Python and Running Programs
+summary: Install Python on Windows, macOS or Linux, run your first file from the terminal, use the REPL, and set up a code editor.
+runtime: local
+outcomes:
+  - Install a recent version of Python and check that it works.
+  - Move between folders in a terminal and run a Python file.
+  - Start the REPL, use it, and leave it.
+  - Set up VS Code for Python.
+prerequisites:
+  - getting-started/how-python-works
+concepts:
+  - { id: the-terminal, title: Terminal basics }
+  - { id: installing-python, title: Installing Python }
+  - { id: checking-the-installation, title: Checking the installation }
+  - { id: running-a-script, title: Running a script }
+  - { id: using-the-repl, title: Using the REPL }
+  - { id: choosing-an-editor, title: Choosing an editor }
+  - { id: installing-libraries-later, title: uv and virtual environments }
+---
+
+You can learn most of this course in the browser. To work with your own files, use any library, or build something for other people, you need Python on your computer.
+
+If you cannot install software now, continue with [Syntax Basics](/learn/getting-started/syntax-basics/) and return to this chapter later.
+
+## The terminal
+
+A **terminal** is a window where you type commands instead of clicking. Python developers use it every day to run programs and install libraries.
+
+- **Windows:** open the Start menu and search for **Terminal**. It starts a program called PowerShell.
+- **macOS:** press Command and Space together, and search for **Terminal**.
+- **Linux:** search for **Terminal** in your list of applications.
+
+A terminal always works inside one folder, called the **current folder**. Three commands are enough to begin. They work on all three systems.
+
+<Compare label="Basic terminal commands">
+
+| Command     | What it does                          |
+| ----------- | ------------------------------------- |
+| `pwd`       | Shows the current folder              |
+| `ls`        | Lists the files in the current folder |
+| `cd Desktop` | Moves into the folder `Desktop`      |
+| `cd ..`     | Moves up to the parent folder         |
+
+</Compare>
+
+If a folder name has a space, put the name in quotes: `cd "My Projects"`. You can also type the first few letters of a name and press Tab to complete it.
+
+## Installing Python
+
+Install a recent version of Python 3. This site runs **Python 3.14**, and the course works with **3.12 or newer**. A newer version, such as 3.15, is also fine.
+
+Follow only the part for your system.
+
+### Windows
+
+Use the **Python install manager**. It is the official tool for installing and updating Python on Windows.
+
+1. Open [python.org/downloads](https://www.python.org/downloads/) and install the Python install manager. You can also find it in the Microsoft Store.
+2. Open a new terminal window.
+3. Install Python:
+
+```text
+py install 3.14
+```
+
+You can have more than one version. `py list` shows the installed versions.
+
+<Callout type="note" title="older guides">
+Many guides describe a different installer, and tell you to select the option "Add python.exe to PATH". That installer is being replaced by the install manager. If you already have a working Python from it, you can continue to use it.
+</Callout>
+
+### macOS
+
+1. Download the macOS installer from [python.org/downloads](https://www.python.org/downloads/) and open it.
+2. Follow the steps with the default options.
+3. At the end, a Finder window opens. Double-click **Install Certificates.command** in it. Python needs this to open secure websites from your programs.
+4. Open a new terminal window.
+
+A Mac may already have an older `python3` that belongs to Apple's developer tools. Do not delete or change it. The new version is installed beside it.
+
+### Linux
+
+Most Linux systems already include Python, because the system itself uses it. Check the version first:
+
+```text
+python3 --version
+```
+
+If it is 3.12 or newer, you are ready. On Ubuntu and Debian, also install the part that you will need later for projects:
+
+```text
+sudo apt install python3-venv
+```
+
+If your version is older, do not replace or remove it. Parts of the system can stop working. Install a second version beside it, for example with `uv`, which is described at the end of this chapter.
+
+## Checking the installation
+
+The command that starts Python has a different name on each system.
+
+<Compare label="Python command on each system">
+
+|                    | Windows         | macOS and Linux     |
+| ------------------ | --------------- | ------------------- |
+| Show the version   | `py --version`  | `python3 --version` |
+| Run a file         | `py app.py`     | `python3 app.py`    |
+| Start the REPL     | `py`            | `python3`           |
+
+</Compare>
+
+The answer should look like this. Your last number can be different.
+
+```text
+Python 3.14.2
+```
+
+Books, websites and this course often write only `python app.py`. Use the command for your system from the table.
+
+If the terminal says that the command is not found, do these checks in order:
+
+1. Close the terminal and open a new one. A terminal that was open during the installation does not know about the new command.
+2. Check that you typed the command for your system. On many Macs and Linux systems there is no `python` command, only `python3`.
+3. Run the installer again and read its last message.
+
+## Running a script
+
+Create a folder for your Python files, for example `python-course` on your Desktop. In that folder, create a file named `hello.py` with this content. You can use any editor. The last part of this chapter helps you choose one.
+
+<Example title="hello.py" runtime="local">
+
+```python
+import sys
+
+print("Hello from my computer")
+print("Python", sys.version_info.major, sys.version_info.minor)
+```
+
+```text
+Hello from my computer
+Python 3 14
+```
+
+</Example>
+
+Now go to that folder in the terminal and run the file. On Windows, type `py` in place of `python3`.
+
+```text
+cd Desktop
+cd python-course
+python3 hello.py
+```
+
+After each change, save the file and run the same command again. Press the up arrow key to bring back the last command.
+
+To stop a program that does not end, press **Ctrl and C** together. This works on all systems, including macOS.
+
+### When the file does not run
+
+This message means that Python started, but could not find your file:
+
+```text
+can't open file '/Users/asha/hello.py': [Errno 2] No such file or directory
+```
+
+The path in the message shows where Python looked. Usually the terminal is in a different folder. Use `pwd` and `ls` to check, and then `cd` to the correct folder.
+
+Another common cause on Windows is a file that is really named `hello.py.txt`. Windows hides the last part of file names by default. Turn on **File name extensions** in the View menu of File Explorer to see the full name.
+
+<Callout type="mistake" title="naming a file after a module">
+Do not name your file `random.py`, `math.py` or `email.py`. Python has modules with these names. When a program needs the real module, Python may find your file first, and the error message will be confusing.
+</Callout>
+
+## Using the REPL
+
+Type `python3` (or `py` on Windows) without a file name. Python shows its version, and then waits for you after `>>>`.
+
+```text
+>>> 18 * 12
+216
+>>> name = "Asha"
+>>> name
+'Asha'
+>>> exit
+```
+
+Type `exit` and press Enter to leave. In Python 3.12 and older, type `exit()` with brackets.
+
+The up arrow key brings back earlier lines. `help(print)` shows the documentation of `print`. If it fills the whole screen, press `q` to close it.
+
+<Callout type="mistake" title="typing a terminal command in the REPL">
+`python3 hello.py` is a command for the terminal. If you type it after `>>>`, Python reports `SyntaxError: invalid syntax`. Look at the start of the line. If you see `>>>`, you are inside Python. Leave the REPL first, and then run the file.
+</Callout>
+
+## Choosing an editor
+
+A Python file is plain text, so any text editor can create it. A **code editor** helps more: it colours the code, completes names and shows mistakes while you type. Do not use a word processor such as Microsoft Word. It adds formatting that Python cannot read.
+
+**Visual Studio Code** (VS Code) is free, works on all three systems, and is widely used. To set it up:
+
+1. Install it from [code.visualstudio.com](https://code.visualstudio.com/).
+2. Open the Extensions view, search for **Python**, and install the extension published by Microsoft.
+3. Choose **File**, then **Open Folder**, and open your `python-course` folder. Open the folder, not only one file.
+4. Open `hello.py` and press the run button at the top right.
+
+VS Code has its own terminal. Choose **Terminal**, then **New Terminal**. It starts in the folder that you opened, so you can run `python3 hello.py` there without `cd`.
+
+If you have several versions of Python, VS Code may use a different one from your terminal. Press **Ctrl+Shift+P** (**Command+Shift+P** on macOS), type **Python: Select Interpreter**, and choose the version you want.
+
+**PyCharm** is another good choice. It has more features ready from the start, but it needs more memory and takes longer to learn. The editor does not change how Python works, so choose one and begin.
+
+## Installing libraries later
+
+Python comes with many modules, and you do not need anything else for the first part of this course. Later, you will install libraries written by other people. Keep two things in mind until then:
+
+- **Each project should have its own libraries.** Two projects may need different versions of the same library. A **virtual environment** is a separate place for the libraries of one project. [Virtual Environments](/learn/environment-packaging/virtual-environments/) explains it.
+- **`uv` is a modern tool for this work.** It installs Python versions, creates virtual environments and installs libraries, and it is very fast. For example, `uv python install 3.14` installs Python 3.14 beside the version you already have. [uv](/learn/environment-packaging/uv/) describes it in detail.
+
+You do not need either of them today.

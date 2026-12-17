@@ -1,0 +1,153 @@
+items:
+  - id: where-am-i
+    title: Find your way
+    type: concept
+    difficulty: easy
+    prompt: |
+      You open a terminal. Your file is `notes.py`, in the folder `python-course`, which is inside `Desktop`. The terminal starts in your home folder, which contains `Desktop`.
+
+      Which commands do you type to check where you are, go to the file, and run it?
+    explanation: |
+      ```text
+      pwd
+      cd Desktop
+      cd python-course
+      ls
+      python3 notes.py
+      ```
+
+      On Windows, the last line is `py notes.py`. `pwd` and `ls` are optional, but they prevent mistakes. `pwd` shows the current folder, and `ls` confirms that `notes.py` is really there.
+
+  - id: first-file
+    title: Your first file
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write a program that prints two lines. The second line must come from a calculation, not from a number that you typed.
+
+      ```text
+      Setup complete
+      Minutes in a day: 1440
+      ```
+
+      Check it here first. Then save it in a file named `check_setup.py`, and run it on your own computer.
+    starter: |
+      print("Setup complete")
+    solution: |
+      print("Setup complete")
+      print("Minutes in a day:", 24 * 60)
+    hints:
+      - A day has 24 hours, and an hour has 60 minutes.
+      - '`print` can take text and a calculation, separated by a comma.'
+    explanation: |
+      The same file gives the same output here and on your computer. Only the place where Python runs is different.
+    tests:
+      - name: prints both lines
+        stdout: |
+          Setup complete
+          Minutes in a day: 1440
+
+  - id: copied-from-repl
+    title: Copied from the REPL
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      A learner tried some lines in the REPL and copied everything into a file. The file does not run. Correct it, so that it prints only this:
+
+      ```text
+      480
+      ```
+    starter: |
+      >>> price = 160
+      >>> price * 3
+      480
+    solution: |
+      price = 160
+      print(price * 3)
+    hints:
+      - What did Python write in the REPL, and what did the learner type?
+      - A script shows a result only when you ask for it.
+    explanation: |
+      The `>>>` signs and the result `480` were written by Python. They are not part of the program. After you remove them, the second line also needs `print`, because a script does not show the value of a line by itself.
+    tests:
+      - name: prints the result
+        stdout: '480'
+
+  - id: no-such-file
+    title: No such file
+    type: concept
+    difficulty: medium
+    prompt: |
+      Ravi runs `python3 report.py` and sees this message:
+
+      ```text
+      can't open file '/Users/ravi/report.py': [Errno 2] No such file or directory
+      ```
+
+      He can see `report.py` on his Desktop. Is Python installed correctly? What is wrong, and how can he fix it?
+    explanation: |
+      Python is installed correctly. The message comes from Python itself, so it did start.
+
+      It looked for the file in `/Users/ravi`, which is the current folder of the terminal. The file is in `/Users/ravi/Desktop`. He can go there and run it:
+
+      ```text
+      cd Desktop
+      python3 report.py
+      ```
+
+      If it still fails, `ls` shows the exact names of the files. The real name may be `report.py.txt`.
+
+  - id: invalid-syntax
+    title: A correct command that fails
+    type: concept
+    difficulty: medium
+    prompt: |
+      Meera types a command that worked yesterday. Today she sees this:
+
+      ```text
+      >>> python3 hello.py
+      SyntaxError: invalid syntax
+      ```
+
+      What is different today?
+    explanation: |
+      The `>>>` shows that she is inside the REPL. Python tries to read `python3 hello.py` as Python code, and it is not correct Python.
+
+      She should type `exit` to leave the REPL, and then run the same command in the terminal.
+
+  - id: two-versions
+    title: Two versions on one computer
+    type: concept
+    difficulty: medium
+    prompt: |
+      On a Linux laptop, `python3 --version` shows `Python 3.10.12`. A friend suggests: "Delete the old Python, and install the new one in its place."
+
+      Why is this bad advice? What should you do instead?
+    explanation: |
+      Linux uses its own Python for parts of the system, such as settings and update tools. They are made for that version. If you delete it, the system can stop working correctly.
+
+      Install the new version **beside** the old one, for example with `uv python install 3.14`, and use the new one for your own programs. Several versions of Python can stay on one computer without any problem.
+
+      The same advice applies to the `python3` that belongs to Apple's developer tools on a Mac.
+
+  - id: editor-and-terminal-disagree
+    title: The editor and the terminal disagree
+    type: concept
+    difficulty: hard
+    prompt: |
+      A program runs correctly in the terminal. In VS Code, the run button gives a `SyntaxError` for the same file, on a line that uses a newer feature of Python.
+
+      What is the most likely reason? How can you confirm it, and how do you fix it?
+    explanation: |
+      The computer probably has two versions of Python. The terminal uses the new one, and VS Code uses the old one.
+
+      To confirm it, add these lines to the top of the file, and run it in both places:
+
+      ```python
+      import sys
+      print(sys.version)
+      ```
+
+      To fix it, open the Command Palette in VS Code, choose **Python: Select Interpreter**, and select the same version that the terminal uses.
+
+      When a program behaves differently in two places, first check that both places use the same Python.

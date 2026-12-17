@@ -1,0 +1,36 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={156}
+  label="The two indented lines after the if line form one block. The last line is not indented, so it is outside the block and always runs."
+  caption="The spaces decide which lines belong to the if statement."
+>
+  <text class="d-code" x="14" y="26">
+    if temperature &gt; 35:
+  </text>
+  <rect class="d-box d-good" x="40" y="42" width="212" height="62" rx="6"></rect>
+  <text class="d-code" x="52" y="67" xml:space="preserve">
+    print("Very hot")
+  </text>
+  <text class="d-code" x="52" y="92" xml:space="preserve">
+    print("Drink water")
+  </text>
+  <text class="d-code" x="14" y="134">
+    print("Done")
+  </text>
+
+  <path class="d-line" d="M264 73h26"></path>
+  <text class="d-note" x="300" y="69">
+    the block: runs only
+  </text>
+  <text class="d-note" x="300" y="87">
+    when the condition is true
+  </text>
+  <path class="d-line" d="M140 129h150"></path>
+  <text class="d-note" x="300" y="134">
+    outside: always runs
+  </text>
+</Diagram>
