@@ -1,0 +1,299 @@
+---
+title: Paths and the File System
+summary: Build file paths that work on every system with pathlib, find files, create folders, and copy, move and delete safely.
+runtime: partial
+outcomes:
+  - Join, divide and change paths with pathlib.
+  - Create folders, and find files in them.
+  - Copy, move and delete files with care.
+  - Explain relative paths, and find files next to your program.
+prerequisites:
+  - files/reading-writing-files
+concepts:
+  - { id: why-not-plain-strings, title: pathlib.Path }
+  - { id: parts-of-a-path, title: Parts of a path }
+  - { id: short-ways-to-read-and-write, title: read_text and write_text }
+  - { id: folders, title: Creating folders }
+  - { id: finding-files, title: Finding files }
+  - { id: relative-and-absolute-paths, title: Relative and absolute paths }
+  - { id: copying-moving-and-deleting, title: shutil }
+  - { id: temporary-files, title: tempfile }
+  - { id: ospath-in-older-code, title: os.path }
+---
+
+A **path** is the address of a file or folder, such as `reports/2026/december.txt`. You could build it as a string. But Windows separates folders with `\`, and other systems with `/`. It is also easy to forget a separator. The class `Path` from the module `pathlib` solves this.
+
+## Why not plain strings
+
+<Example title="Joining with a slash">
+
+```python
+from pathlib import Path
+
+folder = Path("reports")
+file = folder / "2026" / "december.txt"
+
+print(file.as_posix())
+print(file == Path("reports/2026/december.txt"))
+```
+
+```text
+reports/2026/december.txt
+True
+```
+
+</Example>
+
+The operator `/` joins a path and a name. On Windows, `print(file)` shows `reports\2026\december.txt`, but the code is the same. You can write `/` in your strings on every system.
+
+A `Path` is only an address. Creating one does not create a file, and the file does not have to exist. Almost all functions that need a file name, such as `open`, also accept a `Path`.
+
+## Parts of a path
+
+<Example title="Taking a path apart">
+
+```python
+from pathlib import Path
+
+photo = Path("photos/trip/beach.final.jpg")
+
+print(photo.name)
+print(photo.stem)
+print(photo.suffix)
+print(photo.parent.as_posix())
+print(photo.parent.name)
+print(photo.with_suffix(".png").name)
+print(photo.with_name("sunset.jpg").as_posix())
+```
+
+```text
+beach.final.jpg
+beach.final
+.jpg
+photos/trip
+trip
+beach.final.png
+photos/trip/sunset.jpg
+```
+
+</Example>
+
+The methods that begin with `with_` give a new path. They do not rename anything on the disk.
+
+Compare the suffix in small letters, `path.suffix.lower() == ".jpg"`, because cameras often write `.JPG`.
+
+## Short ways to read and write
+
+For small files, you do not need `open`:
+
+<Example title="One line to write, one to read">
+
+```python
+from pathlib import Path
+
+note = Path("note.txt")
+print(note.exists())
+
+note.write_text("Buy milk\nCall Asha\n", encoding="utf-8")
+print(note.read_text(encoding="utf-8").splitlines())
+print(note.exists(), note.is_file(), note.stat().st_size)
+```
+
+```text
+False
+['Buy milk', 'Call Asha']
+True True 19
+```
+
+</Example>
+
+Both methods open and close the file for you. `write_text` replaces the old content, like the mode `"w"`. For binary files, there are `read_bytes` and `write_bytes`. For large files, use `with path.open(encoding="utf-8") as file:` and read line by line.
+
+## Folders
+
+`mkdir` creates a folder. Two options make it practical:
+
+<Example title="Creating folders">
+
+```python
+from pathlib import Path
+
+folder = Path("data/2026/december")
+folder.mkdir(parents=True, exist_ok=True)
+(folder / "sales.txt").write_text("100", encoding="utf-8")
+
+print(folder.is_dir())
+print([path.name for path in Path("data").iterdir()])
+```
+
+```text
+True
+['2026']
+```
+
+</Example>
+
+- `parents=True` also creates the missing folders above it. Without it, you get a `FileNotFoundError`.
+- `exist_ok=True` accepts a folder that already exists. Without it, you get a `FileExistsError`.
+
+If writing a file fails with a `FileNotFoundError`, the **folder** is usually missing. Python creates files, but never folders, without being asked.
+
+## Finding files
+
+`iterdir` gives everything in a folder. `glob` finds names that match a pattern, and `rglob` also searches in all folders below.
+
+<Example title="Searching">
+
+```python
+from pathlib import Path
+
+for name in ["a.txt", "b.csv", "old/c.txt", "old/2020/d.txt"]:
+    path = Path("files") / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(name, encoding="utf-8")
+
+root = Path("files")
+print(sorted(path.name for path in root.glob("*.txt")))
+print(sorted(path.name for path in root.rglob("*.txt")))
+print(sum(path.stat().st_size for path in root.rglob("*") if path.is_file()))
+```
+
+```text
+['a.txt']
+['a.txt', 'c.txt', 'd.txt']
+33
+```
+
+</Example>
+
+In a pattern, `*` means any characters, and `?` means exactly one.
+
+The order of the results is not guaranteed. It can be different on another computer. Use `sorted` if the order matters.
+
+`root.walk()`, available from Python 3.12, goes through all folders, and gives the folders and files of each level. Use it when you need control, for example to skip a folder completely.
+
+## Relative and absolute paths
+
+A path such as `data/sales.txt` is **relative**. It starts from the **current folder**, which is the folder in which you **run** the program. This is not always the folder in which the program file is.
+
+An **absolute** path contains the whole address, such as `/Users/asha/project/data/sales.txt`.
+
+<Example title="The current folder" runtime="local">
+
+```python
+from pathlib import Path
+
+print(Path.cwd())
+print(Path("data.txt").resolve())
+print(Path.home())
+```
+
+```text
+/Users/asha/project
+/Users/asha/project/data.txt
+/Users/asha
+```
+
+</Example>
+
+Your folders are different, so you will see other paths.
+
+<Callout type="mistake" title="it works only from one folder">
+A program finds its files when you start it in the editor, but not from another folder. The relative path then starts in the wrong place. For a file that belongs to your program, start from the program file: `Path(__file__).parent / "data.txt"`. The name `__file__` contains the path of the present Python file.
+</Callout>
+
+Never write an absolute path such as `C:\Users\asha\data.txt` into your code. It works on one computer only.
+
+## Copying, moving and deleting
+
+<Example title="Copy, rename and delete">
+
+```python
+import shutil
+from pathlib import Path
+
+source = Path("report.txt")
+source.write_text("total: 910", encoding="utf-8")
+Path("backup").mkdir()
+
+shutil.copy2(source, "backup/report.txt")
+source.rename("report-old.txt")
+print(source.exists(), Path("report-old.txt").exists())
+
+Path("report-old.txt").unlink()
+print(sorted(path.as_posix() for path in Path().rglob("*")))
+```
+
+```text
+False True
+['backup', 'backup/report.txt']
+```
+
+</Example>
+
+<Compare label="Operations on files and folders">
+
+| Task                        | Use                                    |
+| --------------------------- | -------------------------------------- |
+| Copy a file                 | `shutil.copy2(source, target)`         |
+| Copy a folder               | `shutil.copytree(source, target)`      |
+| Move a file or folder       | `shutil.move(source, target)`          |
+| Rename in the same place    | `path.rename(target)`                  |
+| Delete a file               | `path.unlink()`                        |
+| Delete an empty folder      | `path.rmdir()`                         |
+| Delete a folder with content | `shutil.rmtree(path)`                 |
+
+</Compare>
+
+From Python 3.14, a `Path` also has the methods `copy` and `move`.
+
+<Callout type="warning" title="there is no recycle bin">
+`unlink` and `rmtree` delete for ever. `rmtree` deletes everything inside the folder without a question. Before you use it, print the path and check it. Never build this path from user input without a check. Copying and renaming can also replace an existing file.
+</Callout>
+
+## Temporary files
+
+Sometimes a program needs a file only for a short time. `tempfile` creates a folder with a unique name, and deletes it at the end.
+
+<Example title="A folder that cleans itself">
+
+```python
+import tempfile
+from pathlib import Path
+
+with tempfile.TemporaryDirectory() as name:
+    folder = Path(name)
+    (folder / "work.txt").write_text("in progress", encoding="utf-8")
+    print(len(list(folder.iterdir())))
+
+print(folder.exists())
+```
+
+```text
+1
+False
+```
+
+</Example>
+
+This is better than your own `temp` folder. Two programs cannot disturb each other, and nothing remains after an error.
+
+## os.path in older code
+
+Before `pathlib`, programs used functions on strings. You will still meet them in older code:
+
+<Compare label="Old and new">
+
+| Older code                       | With pathlib              |
+| -------------------------------- | ------------------------- |
+| `os.path.join(folder, name)`     | `folder / name`           |
+| `os.path.exists(path)`           | `path.exists()`           |
+| `os.path.basename(path)`         | `path.name`               |
+| `os.path.dirname(path)`          | `path.parent`             |
+| `os.path.splitext(path)[1]`      | `path.suffix`             |
+| `os.listdir(folder)`             | `folder.iterdir()`        |
+| `os.makedirs(folder)`            | `folder.mkdir(parents=True)` |
+
+</Compare>
+
+These functions are not wrong. In new code, use `pathlib`, and do not mix the two styles in one program.

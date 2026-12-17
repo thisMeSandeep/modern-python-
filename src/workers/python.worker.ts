@@ -118,23 +118,6 @@ warnings.filterwarnings("ignore", message=".*non-interactive.*")
   }
 }
 
-/** Gives each run an empty working folder, and forgets modules from the last run. */
-function resetWorkspace() {
-  pyodide.globals.set('_work', WORK_DIR);
-  pyodide.runPython(`
-import os, shutil, sys
-# The current folder cannot be deleted, so leave it first.
-os.chdir("/home/pyodide")
-shutil.rmtree(_work, ignore_errors=True)
-os.makedirs(_work, exist_ok=True)
-os.chdir(_work)
-sys.path[:] = [_work] + [p for p in sys.path if p != _work]
-for _name, _module in list(sys.modules.items()):
-    if _name != "__main__" and (getattr(_module, "__file__", None) or "").startswith(_work):
-        del sys.modules[_name]
-`);
-}
-
 async function loadPackages(code: string) {
   const options = { messageCallback: () => {}, errorCallback: () => {} };
   post({ type: 'packages', loading: true });
@@ -155,15 +138,14 @@ async function execute(message: Extract<ToWorker, { type: 'run' | 'test' }>) {
   let done: Extract<FromWorker, { type: 'done' }> = { type: 'done', outcome: 'ok', images: [] };
   try {
     await loadPackages(message.code);
-    resetWorkspace();
     if (message.type === 'run') {
-      done.outcome = await runner.run_program!(message.code);
+      done.outcome = await runner.run_program!(message.code, WORK_DIR);
       const images = runner.take_figures!();
       done.images = images.toJs();
       images.destroy();
     } else {
       const tests = pyodide.toPy(message.tests);
-      const results = await runner.run_tests!(message.code, tests);
+      const results = await runner.run_tests!(message.code, tests, WORK_DIR);
       done.results = results.toJs({ dict_converter: Object.fromEntries });
       results.destroy();
       tests.destroy();

@@ -1,0 +1,251 @@
+items:
+  - id: log-analyser
+    title: Analyse a log file
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Each line of a log file looks like this:
+
+      ```text
+      2026-12-17 09:15 ERROR Payment failed
+      ```
+
+      Write `analyse(path)`. It returns a dictionary:
+
+      - `"levels"`: how often each level (`INFO`, `ERROR` ...) appears, as a dictionary
+      - `"errors"`: a list with the messages of all `ERROR` lines, in order
+      - `"skipped"`: the number of lines that do not have four parts. Empty lines are not counted.
+
+      The file can be very large, so do not load it completely.
+    starter: |
+      def analyse(path):
+          return {"levels": {}, "errors": [], "skipped": 0}
+    solution: |
+      def analyse(path):
+          levels = {}
+          errors = []
+          skipped = 0
+          with open(path, encoding="utf-8") as file:
+              for line in file:
+                  line = line.strip()
+                  if not line:
+                      continue
+                  parts = line.split(maxsplit=3)
+                  if len(parts) != 4:
+                      skipped += 1
+                      continue
+                  _, _, level, message = parts
+                  levels[level] = levels.get(level, 0) + 1
+                  if level == "ERROR":
+                      errors.append(message)
+          return {"levels": levels, "errors": errors, "skipped": skipped}
+    hints:
+      - '`split(maxsplit=3)` gives at most four parts, so the message stays whole.'
+      - Use guard clauses with `continue` for empty and damaged lines.
+    explanation: |
+      The function reports the skipped lines, and does not ignore them silently. `maxsplit` is the important detail. Without it, a message with several words would be divided.
+    tests:
+      - name: analyses the file
+        code: |
+          with open("app.log", "w", encoding="utf-8") as file:
+              file.write(
+                  "2026-12-17 09:00 INFO Start\n"
+                  "2026-12-17 09:15 ERROR Payment failed\n"
+                  "\n"
+                  "damaged line\n"
+                  "2026-12-17 09:20 ERROR No answer from bank\n"
+              )
+          result = analyse("app.log")
+          assert result["levels"] == {"INFO": 1, "ERROR": 2}, result["levels"]
+          assert result["errors"] == ["Payment failed", "No answer from bank"], result["errors"]
+          assert result["skipped"] == 1, result["skipped"]
+
+  - id: csv-to-json
+    title: From CSV to JSON
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `convert(source)`. It reads a CSV file, and writes a JSON file with the same name but the ending `.json`. It returns the new path.
+
+      The JSON file contains a list of objects. Convert each value: a whole number becomes an `int`, another number becomes a `float`, an empty cell becomes `null`, and everything else stays text.
+    starter: |
+      import csv
+      import json
+      from pathlib import Path
+
+
+      def convert(source):
+          return Path(source)
+    solution: |
+      import csv
+      import json
+      from pathlib import Path
+
+
+      def parse(text):
+          if text == "":
+              return None
+          for kind in (int, float):
+              try:
+                  return kind(text)
+              except ValueError:
+                  continue
+          return text
+
+
+      def convert(source):
+          source = Path(source)
+          with source.open(encoding="utf-8", newline="") as file:
+              rows = [
+                  {name: parse(value) for name, value in row.items()}
+                  for row in csv.DictReader(file)
+              ]
+          target = source.with_suffix(".json")
+          target.write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
+          return target
+    hints:
+      - Write a separate function for the conversion of one value.
+      - Try `int` first, then `float`. If both fail, it is text.
+      - '`with_suffix` gives the new name.'
+    explanation: |
+      `parse` can be checked alone. Be careful with such automatic rules in real projects. A phone number such as `020123` would lose its first zero, and a product named `nan` would become a number. If you know the columns, convert each one explicitly.
+    tests:
+      - name: converts all kinds of values
+        code: |
+          Path("data").mkdir()
+          Path("data/items.csv").write_text(
+              "name,price,stock\npen,10.5,3\nbag,900,\n", encoding="utf-8"
+          )
+          target = convert("data/items.csv")
+          assert target == Path("data/items.json"), target
+          rows = json.loads(target.read_text(encoding="utf-8"))
+          assert rows == [
+              {"name": "pen", "price": 10.5, "stock": 3},
+              {"name": "bag", "price": 900, "stock": None},
+          ], rows
+
+  - id: notes-app
+    title: Notes that stay
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write the functions of a small notes program. The notes are in a JSON file, as a list of dictionaries with `id`, `text` and `done`.
+
+      - `add(path, text)` stores a new note and returns its `id`. The first `id` is 1, and each new one is 1 higher than the highest existing one.
+      - `finish(path, note_id)` sets `done` to `True`. If there is no such note, raise a `KeyError`.
+      - `open_notes(path)` returns the texts of all notes that are not done.
+
+      A missing file means that there are no notes.
+    starter: |
+      import json
+      from pathlib import Path
+
+
+      def add(path, text):
+          return 0
+
+
+      def finish(path, note_id):
+          pass
+
+
+      def open_notes(path):
+          return []
+    solution: |
+      import json
+      from pathlib import Path
+
+
+      def load(path):
+          try:
+              return json.loads(Path(path).read_text(encoding="utf-8"))
+          except FileNotFoundError:
+              return []
+
+
+      def save(path, notes):
+          text = json.dumps(notes, indent=2, ensure_ascii=False)
+          Path(path).write_text(text, encoding="utf-8")
+
+
+      def add(path, text):
+          notes = load(path)
+          note_id = max((note["id"] for note in notes), default=0) + 1
+          notes.append({"id": note_id, "text": text, "done": False})
+          save(path, notes)
+          return note_id
+
+
+      def finish(path, note_id):
+          notes = load(path)
+          for note in notes:
+              if note["id"] == note_id:
+                  note["done"] = True
+                  save(path, notes)
+                  return
+          raise KeyError(note_id)
+
+
+      def open_notes(path):
+          return [note["text"] for note in load(path) if not note["done"]]
+    hints:
+      - Write two helper functions, `load` and `save`, and use them everywhere.
+      - '`max(..., default=0)` works for an empty list too.'
+    explanation: |
+      Only `load` and `save` know that the data is in a JSON file. If you change to a database later, the rest can stay. With `len(notes) + 1` as the new `id`, two notes could get the same number after a deletion.
+    tests:
+      - name: keeps the notes in the file
+        code: |
+          assert add("notes.json", "Buy milk") == 1
+          assert add("notes.json", "Call Asha") == 2
+          finish("notes.json", 1)
+          assert open_notes("notes.json") == ["Call Asha"], open_notes("notes.json")
+          data = json.loads(Path("notes.json").read_text(encoding="utf-8"))
+          assert data[0]["done"] is True, data
+      - { name: accepts a missing file, call: 'open_notes("new.json")', expected: '[]' }
+      - { name: refuses an unknown note, call: 'finish("new.json", 5)', raises: KeyError }
+
+  - id: path-bugs
+    title: Three path bugs
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `backup(source, folder)` should copy a text file into the backup folder, with `-backup` before the ending: `data/a.txt` becomes `<folder>/a-backup.txt`. It should create the folder if needed, and return the new path. There are three bugs. Find all of them.
+    starter: |
+      from pathlib import Path
+
+
+      def backup(source, folder):
+          source = Path(source)
+          folder = Path(folder)
+          folder.mkdir()
+          target = folder / (source.name + "-backup")
+          target.write_text(source.read_text())
+          return target
+    solution: |
+      from pathlib import Path
+
+
+      def backup(source, folder):
+          source = Path(source)
+          folder = Path(folder)
+          folder.mkdir(parents=True, exist_ok=True)
+          target = folder / f"{source.stem}-backup{source.suffix}"
+          target.write_bytes(source.read_bytes())
+          return target
+    hints:
+      - What happens at the second call?
+      - Look at the name of the new file.
+      - What is missing when the text is read and written? Or is there a way that needs no encoding at all?
+    explanation: |
+      1. `mkdir()` fails if the folder exists, or if its parent does not.
+      2. `name` already contains the ending, so the result was `a.txt-backup`.
+      3. There was no encoding. A copy should not look at the content at all, so bytes are the best solution. They also keep the line endings. `shutil.copy2` is good too.
+    tests:
+      - name: copies twice into a deep folder
+        code: |
+          Path("a.txt").write_bytes("Café\r\n".encode("utf-8"))
+          backup("a.txt", "x/y")
+          target = backup("a.txt", "x/y")
+          assert target == Path("x/y/a-backup.txt"), target
+          assert target.read_bytes() == "Café\r\n".encode("utf-8"), target.read_bytes()

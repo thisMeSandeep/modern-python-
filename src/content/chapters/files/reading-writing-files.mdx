@@ -1,0 +1,299 @@
+---
+title: Reading and Writing Files
+summary: Save text to a file, read it back line by line, choose the right mode, and avoid the common problems with encoding.
+runtime: browser
+outcomes:
+  - Read and write a text file with the with statement.
+  - Choose the correct mode, and avoid deleting data by accident.
+  - Process a large file line by line.
+  - Explain the difference between text and bytes, and give the encoding.
+prerequisites:
+  - exceptions/try-except
+concepts:
+  - { id: writing-a-file, title: 'open, write and with' }
+  - { id: reading-a-file, title: Reading the whole file }
+  - { id: line-by-line, title: Reading by line }
+  - { id: file-modes, title: Modes }
+  - { id: why-with-is-important, title: Closing files }
+  - { id: encoding, title: Encoding }
+  - { id: text-and-bytes, title: 'Text, binary and chunks' }
+  - { id: line-endings, title: Newline handling }
+---
+
+Variables disappear when a program ends. To keep data, write it to a file. Files are also the simplest way to exchange data between programs.
+
+In your browser, the examples use a small file system in memory. It is empty at the beginning of each run. So every example first creates the file that it needs. On your own computer, the files stay in the folder in which you run the program.
+
+## Writing a file
+
+<Example title="Write and read">
+
+```python
+with open("shopping.txt", "w", encoding="utf-8") as file:
+    file.write("milk\n")
+    file.write("bread\n")
+
+with open("shopping.txt", encoding="utf-8") as file:
+    text = file.read()
+
+print(text)
+```
+
+```text
+milk
+bread
+```
+
+</Example>
+
+- `open` gives a **file object**, which is the connection to the file.
+- `"w"` is the **mode**, and means "write". Without a mode, the file is opened for reading.
+- `encoding="utf-8"` says how the characters are stored. Write it every time.
+- `with ... as file:` closes the file at the end of the block.
+
+`write` does not add a line break. You must write `\n` yourself. If you prefer, `print` can write to a file and adds the line break: `print("milk", file=file)`.
+
+## Reading a file
+
+`read()` gives the whole file as one string. This is fine for small files, such as settings.
+
+If the file does not exist, you get a `FileNotFoundError`:
+
+<Example title="A missing file">
+
+```python
+try:
+    with open("settings.txt", encoding="utf-8") as file:
+        settings = file.read()
+except FileNotFoundError:
+    settings = "theme=light"
+
+print(settings)
+```
+
+```text
+theme=light
+```
+
+</Example>
+
+## Line by line
+
+A file object can be used in a `for` loop. It gives one line at a time.
+
+<Example title="Adding the prices">
+
+```python
+with open("prices.txt", "w", encoding="utf-8") as file:
+    file.write("pen 10\nbag 900\n\ncap 200\n")
+
+total = 0
+with open("prices.txt", encoding="utf-8") as file:
+    for line in file:
+        line = line.strip()
+        if not line:
+            continue
+        name, price = line.split()
+        total += int(price)
+
+print(total)
+```
+
+```text
+1110
+```
+
+</Example>
+
+Every line still has its `\n` at the end. `strip()` removes it, together with other spaces at both ends. If the spaces at the beginning are important, use `line.rstrip("\n")`.
+
+Use this form for large files. Only one line is in memory at a time, so it works for a file of many gigabytes. `read()` and `readlines()` would load everything at once.
+
+<Callout type="note" title="a file is read only once">
+The file object remembers its position. After a complete loop, the position is at the end, and a second `read()` gives an empty string. Open the file again, or go back with `file.seek(0)`.
+</Callout>
+
+## File modes
+
+<Compare label="Modes of open">
+
+| Mode   | Meaning                            | If the file exists       | If it does not exist |
+| ------ | ---------------------------------- | ------------------------ | -------------------- |
+| `"r"`  | Read. This is the default          | Opens it                 | `FileNotFoundError`  |
+| `"w"`  | Write                              | **Deletes the content**  | Creates it           |
+| `"a"`  | Append, which means add at the end | Keeps the content        | Creates it           |
+| `"x"`  | Write a new file only              | `FileExistsError`        | Creates it           |
+
+</Compare>
+
+<Example title="Write, and then append">
+
+```python
+with open("log.txt", "w", encoding="utf-8") as file:
+    file.write("start\n")
+
+with open("log.txt", "a", encoding="utf-8") as file:
+    file.write("login\n")
+
+with open("log.txt", encoding="utf-8") as file:
+    print(file.read())
+```
+
+```text
+start
+login
+```
+
+</Example>
+
+<Callout type="mistake" title="w empties the file at once">
+`open("data.txt", "w")` deletes the old content immediately, even if you never write anything. To add a line, use `"a"`. To protect an existing file, use `"x"`.
+</Callout>
+
+To change something in the middle of a text file, read everything, change the text in memory, and write the whole file again.
+
+## Why with is important
+
+You could also call `open` and `close` yourself. But if an error happens between them, `close` never runs.
+
+An open file can cause two problems. The data may still wait in memory, so the last lines are missing in the file. And the operating system allows only a limited number of open files. `with` closes the file in every case, also after an exception or a `return`.
+
+After the block, the file can no longer be used:
+
+<Example title="Too late" raises="ValueError">
+
+```python
+with open("note.txt", "w", encoding="utf-8") as file:
+    file.write("first\n")
+
+file.write("second\n")
+```
+
+```text
+ValueError: I/O operation on closed file.
+```
+
+</Example>
+
+You can open two files in one `with`, for example to copy selected lines:
+
+<Example title="From one file to another">
+
+```python
+with open("all.txt", "w", encoding="utf-8") as file:
+    file.write("ok 1\nerror 2\nok 3\nerror 4\n")
+
+with (
+    open("all.txt", encoding="utf-8") as source,
+    open("errors.txt", "w", encoding="utf-8") as target,
+):
+    for line in source:
+        if line.startswith("error"):
+            target.write(line)
+
+with open("errors.txt", encoding="utf-8") as file:
+    print(file.read())
+```
+
+```text
+error 2
+error 4
+```
+
+</Example>
+
+[Context Managers](/learn/decorators-context-managers/context-managers/) explains how `with` works.
+
+## Encoding
+
+A file contains only bytes, which are numbers from 0 to 255. An **encoding** is the rule that turns characters into bytes and back. UTF-8 is the standard today. It can store every character: `é`, `₹`, `अ`.
+
+If you write with one encoding and read with another, you get wrong characters or an error.
+
+<Example title="The wrong encoding">
+
+```python
+with open("menu.txt", "w", encoding="utf-8") as file:
+    file.write("Café ₹50")
+
+with open("menu.txt", encoding="cp1252") as file:
+    print(file.read())
+
+with open("menu.txt", encoding="utf-8") as file:
+    print(file.read())
+```
+
+```text
+CafÃ© â‚¹50
+Café ₹50
+```
+
+</Example>
+
+If you see signs such as `Ã©`, UTF-8 text was read with the wrong encoding.
+
+Before Python 3.15, the default encoding depends on the computer. Linux and macOS normally use UTF-8, but Windows often uses `cp1252`. A program without `encoding=` can work for you and fail for a colleague. So always write `encoding="utf-8"`.
+
+Some files come from older programs with another encoding. Then you get a `UnicodeDecodeError`. Find out which encoding was used, and give it to `open`. Files from Excel often need `"utf-8-sig"`, which removes an invisible mark at the beginning.
+
+## Text and bytes
+
+Images, music and ZIP files are not text. Add `b` to the mode for **binary** files. You then read and write `bytes`, and no encoding is used.
+
+<Example title="Bytes">
+
+```python
+with open("data.bin", "wb") as file:
+    file.write(bytes([72, 105, 33, 255]))
+
+with open("data.bin", "rb") as file:
+    content = file.read()
+
+print(content)
+print(content[0], len(content))
+print("₹".encode("utf-8"))
+```
+
+```text
+b'Hi!\xff'
+72 4
+b'\xe2\x82\xb9'
+```
+
+</Example>
+
+A `bytes` value is shown with a `b` in front. `"text".encode("utf-8")` turns text into bytes, and `data.decode("utf-8")` turns bytes into text.
+
+A large binary file has no useful lines. Read it in **chunks**, which are parts of a fixed size:
+
+<Example title="Reading in chunks">
+
+```python
+with open("big.bin", "wb") as file:
+    file.write(b"x" * 10_000)
+
+size = 0
+with open("big.bin", "rb") as file:
+    while chunk := file.read(4096):
+        size += len(chunk)
+        print(len(chunk))
+
+print("Total:", size)
+```
+
+```text
+4096
+4096
+1808
+Total: 10000
+```
+
+</Example>
+
+At the end of the file, `read` gives empty bytes. They count as false, so the loop stops.
+
+## Line endings
+
+Windows ends a line with two characters, `\r\n`. Linux and macOS use only `\n`. In text mode, Python hides this difference. When you read, every line ending becomes `\n`. When you write, `\n` becomes the normal ending of the system.
+
+You can change this with the `newline` parameter of `open`. You need it for one common case: the `csv` module asks for `newline=""`. [JSON, CSV and TOML](/learn/files/json-csv-toml/) shows this.

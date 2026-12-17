@@ -1,0 +1,215 @@
+items:
+  - id: modes
+    title: Which lines remain?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Look at the mode of each `open`.
+    code: |
+      with open("a.txt", "w", encoding="utf-8") as file:
+          file.write("one\n")
+
+      with open("a.txt", "w", encoding="utf-8") as file:
+          file.write("two\n")
+
+      with open("a.txt", "a", encoding="utf-8") as file:
+          file.write("three")
+          file.write("four\n")
+
+      with open("a.txt", encoding="utf-8") as file:
+          print(file.read())
+    output: |
+      two
+      threefour
+    explanation: |
+      The second `"w"` deletes `one`. The mode `"a"` adds to the end. `write` does not add a line break, so `three` and `four` are on the same line.
+
+  - id: count-lines
+    title: Count the lines
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `count_lines(filename)`. It returns the number of lines in the file that are **not empty**. A line with only spaces counts as empty.
+    starter: |
+      def count_lines(filename):
+          return 0
+    solution: |
+      def count_lines(filename):
+          with open(filename, encoding="utf-8") as file:
+              return sum(1 for line in file if line.strip())
+    hints:
+      - Loop over the file object.
+      - '`line.strip()` is empty for a line with only spaces.'
+    explanation: |
+      Only one line is in memory at a time, so the function also works for a very large file. The `return` inside the `with` block is fine. The file is still closed.
+    tests:
+      - name: counts only lines with text
+        code: |
+          with open("test.txt", "w", encoding="utf-8") as file:
+              file.write("a\n\n  \nb\nc")
+          assert count_lines("test.txt") == 3, f"The result is {count_lines('test.txt')}"
+      - name: accepts an empty file
+        code: |
+          open("empty.txt", "w").close()
+          assert count_lines("empty.txt") == 0
+
+  - id: lost-log
+    title: The log has only one line
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `log(message)` should add a line to `log.txt`. After three calls, the file has only the last message. Correct the function.
+    starter: |
+      def log(message):
+          with open("log.txt", "w", encoding="utf-8") as file:
+              file.write(message + "\n")
+    solution: |
+      def log(message):
+          with open("log.txt", "a", encoding="utf-8") as file:
+              file.write(message + "\n")
+    hints:
+      - What does the mode `"w"` do with the old content?
+    explanation: |
+      `"w"` empties the file at each call. `"a"` keeps the content, and it also creates the file at the first call.
+    tests:
+      - name: keeps all messages
+        code: |
+          for message in ["start", "login", "stop"]:
+              log(message)
+          with open("log.txt", encoding="utf-8") as file:
+              content = file.read()
+          assert content == "start\nlogin\nstop\n", f"The file contains {content!r}"
+
+  - id: number-the-lines
+    title: Number the lines
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `number_lines(source, target)`. It copies the text file `source` to `target`, and puts the line number and `: ` before each line. The first line is number 1.
+
+      `milk` in the first line becomes `1: milk`.
+    starter: |
+      def number_lines(source, target):
+          pass
+    solution: |
+      def number_lines(source, target):
+          with (
+              open(source, encoding="utf-8") as reader,
+              open(target, "w", encoding="utf-8") as writer,
+          ):
+              for number, line in enumerate(reader, start=1):
+                  writer.write(f"{number}: {line}")
+    hints:
+      - You can open both files in one `with`.
+      - The line already has its line break at the end.
+    explanation: |
+      The line from the file still ends with `\n`, so you must not add another one. Reading and writing line by line needs very little memory.
+    tests:
+      - name: numbers each line
+        code: |
+          with open("in.txt", "w", encoding="utf-8") as file:
+              file.write("milk\nbread\n")
+          number_lines("in.txt", "out.txt")
+          with open("out.txt", encoding="utf-8") as file:
+              content = file.read()
+          assert content == "1: milk\n2: bread\n", f"The file contains {content!r}"
+
+  - id: second-read
+    title: The second loop finds nothing
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `analyse(filename)` should return the number of lines and the longest line. The longest line is always empty. Correct it, and keep the reading line by line.
+    starter: |
+      def analyse(filename):
+          with open(filename, encoding="utf-8") as file:
+              count = sum(1 for line in file)
+              longest = max((line.strip() for line in file), key=len, default="")
+          return count, longest
+    solution: |
+      def analyse(filename):
+          count = 0
+          longest = ""
+          with open(filename, encoding="utf-8") as file:
+              for line in file:
+                  count += 1
+                  longest = max(longest, line.strip(), key=len)
+          return count, longest
+    hints:
+      - Where is the position in the file after the first loop?
+      - One loop can do both tasks.
+    explanation: |
+      After the first loop, the position is at the end of the file. `file.seek(0)` between the two loops would also help. One loop is better, because the file is read only once.
+    tests:
+      - name: finds both results
+        code: |
+          with open("test.txt", "w", encoding="utf-8") as file:
+              file.write("tea\ncoffee\nmilk\n")
+          assert analyse("test.txt") == (3, "coffee"), f"The result is {analyse('test.txt')}"
+
+  - id: copy-binary
+    title: Copy an image
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `copy_file(source, target)`. It copies **any** file, also an image or a very large video, and returns the number of bytes. If the target already exists, raise a `FileExistsError`, and leave the target unchanged. Do not use `shutil`.
+    starter: |
+      def copy_file(source, target):
+          with open(source, encoding="utf-8") as reader:
+              text = reader.read()
+          with open(target, "w", encoding="utf-8") as writer:
+              writer.write(text)
+          return len(text)
+    solution: |
+      CHUNK_SIZE = 64 * 1024
+
+
+      def copy_file(source, target):
+          size = 0
+          with open(source, "rb") as reader, open(target, "xb") as writer:
+              while chunk := reader.read(CHUNK_SIZE):
+                  writer.write(chunk)
+                  size += len(chunk)
+          return size
+    hints:
+      - An image is not text. Which mode reads bytes?
+      - One mode of `open` refuses an existing file. You can combine it with `b`.
+      - Read in chunks, so that a large file fits into memory.
+    explanation: |
+      Text mode would fail with a `UnicodeDecodeError`, or change the line endings. The mode `"xb"` creates the file only if it does not exist. A separate check with `exists` would leave a gap between the check and the opening. In real code, use `shutil.copyfile`.
+    tests:
+      - name: copies bytes that are not text
+        code: |
+          data = bytes(range(256)) * 1000
+          with open("a.bin", "wb") as file:
+              file.write(data)
+          assert copy_file("a.bin", "b.bin") == 256000
+          with open("b.bin", "rb") as file:
+              assert file.read() == data, "The copy is different"
+      - name: does not replace a file
+        code: |
+          for name in ["a.bin", "b.bin"]:
+              with open(name, "wb") as file:
+                  file.write(name.encode())
+          try:
+              copy_file("a.bin", "b.bin")
+          except FileExistsError:
+              pass
+          else:
+              raise AssertionError("There was no FileExistsError")
+          with open("b.bin", "rb") as file:
+              assert file.read() == b"b.bin", "The target has changed"
+
+  - id: strange-characters
+    title: Strange characters
+    type: concept
+    difficulty: medium
+    prompt: |
+      A program writes names to a file on Windows. A colleague opens the same file on Linux and sees `JosÃ©` in place of `José`. Another file stops the program with a `UnicodeDecodeError`.
+
+      Explain both problems. What should the team do?
+    explanation: |
+      **`JosÃ©`:** The file is UTF-8, where `é` needs two bytes. Somebody read it with an encoding such as `cp1252`, in which each byte is one character. So two wrong characters appear.
+
+      **`UnicodeDecodeError`:** This is the opposite case. The file was written with `cp1252`, and is read as UTF-8. The byte for `é` is not valid there.
+
+      The reason is the same in both: `open` was used without `encoding=`, so each computer used its own default. The team should write `encoding="utf-8"` for every text file, when writing and when reading. Old files must be converted once: read them with the old encoding, and write them as UTF-8.

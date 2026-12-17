@@ -67,6 +67,7 @@ Update this list if a name changes.
 3. Follow the structure of chapter 5.2, the model chapter: `src/content/chapters/functions/function-arguments.mdx`, with its exercises in `src/content/exercises/functions/function-arguments.yaml`.
 4. Cover every listed concept. Include common mistakes and when not to use a feature.
 5. Keep examples short and realistic, with expected output and a runtime label: Browser, Partial or Local.
+   A program with several files starts with `# file: shop.py`, and each such line begins a new file. The last part is `# file: main.py`, which is run.
 6. Add an SVG diagram in `src/components/diagrams/` when a picture explains the idea better than text, such as shared objects. `SharedDefault.astro` is the model.
 7. Add 6 to 10 exercises from easy to hard, with hints, a solution, an explanation, and tests where useful.
 8. Run `pnpm validate:content`. Never write expected output from memory.

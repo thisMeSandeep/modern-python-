@@ -1,0 +1,232 @@
+items:
+  - id: path-parts
+    title: Parts of a path
+    type: predict-the-output
+    difficulty: easy
+    prompt: No file is created here. The program only works with addresses.
+    code: |
+      from pathlib import Path
+
+      path = Path("music") / "2026" / "song.tar.gz"
+      print(path.name)
+      print(path.stem)
+      print(path.suffix)
+      print(path.parent.name)
+      print(path.exists())
+    output: |
+      song.tar.gz
+      song.tar
+      .gz
+      2026
+      False
+    explanation: |
+      `suffix` is only the last part after a dot, and `stem` is the name without it. A `Path` can describe a file that does not exist.
+
+  - id: thumbnail-name
+    title: Name of the small image
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `thumbnail_path(path)`. For `Path("photos/beach.jpg")`, it returns `Path("photos/small/beach-small.jpg")`. The file type must stay the same.
+    starter: |
+      from pathlib import Path
+
+
+      def thumbnail_path(path):
+          return path
+    solution: |
+      from pathlib import Path
+
+
+      def thumbnail_path(path):
+          return path.parent / "small" / f"{path.stem}-small{path.suffix}"
+    hints:
+      - You need `parent`, `stem` and `suffix`.
+      - '`suffix` already contains the dot.'
+    explanation: |
+      The function does not search for a dot or a slash in a string. So it also works for names with several dots, and on Windows.
+    tests:
+      - name: builds the new path
+        call: 'thumbnail_path(Path("photos/beach.jpg"))'
+        expected: 'Path("photos/small/beach-small.jpg")'
+      - name: accepts several dots
+        call: 'thumbnail_path(Path("a/b.c.png"))'
+        expected: 'Path("a/small/b.c-small.png")'
+
+  - id: missing-folder
+    title: The report cannot be saved
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `save_report(year, text)` should write to `reports/<year>/report.txt` and return the path. It fails with a `FileNotFoundError`. Correct it. A second call for the same year must also work.
+    starter: |
+      from pathlib import Path
+
+
+      def save_report(year, text):
+          path = Path("reports") / str(year) / "report.txt"
+          path.write_text(text, encoding="utf-8")
+          return path
+    solution: |
+      from pathlib import Path
+
+
+      def save_report(year, text):
+          path = Path("reports") / str(year) / "report.txt"
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(text, encoding="utf-8")
+          return path
+    hints:
+      - The file may be created, but what about its folder?
+      - '`mkdir` has two useful options.'
+    explanation: |
+      `parents=True` creates `reports` as well. `exist_ok=True` allows the second call. `path.parent` avoids writing the folder a second time.
+    tests:
+      - name: saves twice
+        code: |
+          save_report(2026, "first")
+          path = save_report(2026, "second")
+          assert path.read_text(encoding="utf-8") == "second"
+
+  - id: largest-files
+    title: The largest files
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `largest_files(folder, count=3)`. It searches the folder and all folders below it, and returns the **names** of the largest files, beginning with the largest. Files of the same size are sorted by name.
+    starter: |
+      from pathlib import Path
+
+
+      def largest_files(folder, count=3):
+          return []
+    solution: |
+      from pathlib import Path
+
+
+      def largest_files(folder, count=3):
+          files = [path for path in Path(folder).rglob("*") if path.is_file()]
+          files.sort(key=lambda path: (-path.stat().st_size, path.name))
+          return [path.name for path in files[:count]]
+    hints:
+      - '`rglob("*")` also gives folders. Keep only files.'
+      - '`path.stat().st_size` is the size in bytes.'
+    explanation: |
+      `Path(folder)` accepts both a string and a `Path`. The order of `rglob` is not guaranteed, so the second part of the key makes the result reliable.
+    tests:
+      - name: finds the largest files
+        code: |
+          for name, size in [("a.txt", 5), ("x/b.txt", 50), ("x/y/c.txt", 20), ("d.txt", 20)]:
+              path = Path("root") / name
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_bytes(b"0" * size)
+          assert largest_files("root") == ["b.txt", "c.txt", "d.txt"], largest_files("root")
+          assert largest_files(Path("root"), 1) == ["b.txt"]
+
+  - id: sort-by-type
+    title: Clean the download folder
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `sort_by_type(folder)`. It moves each file that is directly in the folder into a subfolder with the name of its type: `photo.JPG` goes to `jpg/photo.JPG`. Files without a type go to `other`. Existing folders are not touched. Return the number of moved files.
+    starter: |
+      from pathlib import Path
+
+
+      def sort_by_type(folder):
+          return 0
+    solution: |
+      from pathlib import Path
+
+
+      def sort_by_type(folder):
+          folder = Path(folder)
+          files = [path for path in folder.iterdir() if path.is_file()]
+          for path in files:
+              kind = path.suffix.lower().removeprefix(".") or "other"
+              target = folder / kind
+              target.mkdir(exist_ok=True)
+              path.rename(target / path.name)
+          return len(files)
+    hints:
+      - Make a list of the files first. Do not change a folder while you go through it.
+      - '`"".removeprefix(".") or "other"` gives `"other"`.'
+    explanation: |
+      The list is complete before anything is moved. Changing a folder during `iterdir` can give surprising results. On some systems, `rename` replaces an existing file without a question, so a real tool should check `exists` first.
+    tests:
+      - name: moves the files
+        code: |
+          root = Path("downloads")
+          (root / "keep").mkdir(parents=True)
+          for name in ["a.txt", "photo.JPG", "b.txt", "README", "keep/c.txt"]:
+              (root / name).write_text("", encoding="utf-8")
+          assert sort_by_type("downloads") == 4
+          found = sorted(p.as_posix() for p in root.rglob("*") if p.is_file())
+          assert found == ["downloads/jpg/photo.JPG", "downloads/keep/c.txt", "downloads/other/README",
+                           "downloads/txt/a.txt", "downloads/txt/b.txt"], found
+
+  - id: modernise
+    title: From os.path to pathlib
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Rewrite the function with `pathlib`. The result must stay the same: a sorted list of the names of all `.txt` files in the folder, without the ending. Do not import `os`.
+    starter: |
+      import os
+
+
+      def note_titles(folder):
+          titles = []
+          for name in os.listdir(folder):
+              full = os.path.join(folder, name)
+              if os.path.isfile(full) and os.path.splitext(name)[1] == ".txt":
+                  titles.append(os.path.splitext(name)[0])
+          return sorted(titles)
+    solution: |
+      from pathlib import Path
+
+
+      def note_titles(folder):
+          return sorted(path.stem for path in Path(folder).glob("*.txt") if path.is_file())
+    hints:
+      - '`glob("*.txt")` does the search.'
+      - '`stem` is the name without the ending.'
+    explanation: |
+      `glob` replaces the loop and the check of the ending. `is_file` is still needed, because a folder can also be named `old.txt`.
+    tests:
+      - name: gives the same result
+        code: |
+          from pathlib import Path as P
+          P("notes/old.txt").mkdir(parents=True)
+          for name in ["b.txt", "a.txt", "c.md"]:
+              (P("notes") / name).write_text("", encoding="utf-8")
+          assert note_titles("notes") == ["a", "b"], note_titles("notes")
+      - name: does not use os
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "import os" not in source, "The program still imports os"
+
+  - id: works-on-my-computer
+    title: It works on my computer
+    type: concept
+    difficulty: medium
+    prompt: |
+      A program contains `open("C:\\Users\\ravi\\shop\\data\\prices.csv")`. A colleague changes it to `open("data/prices.csv")`. Now it works in the editor, but not when the program is started from another folder.
+
+      Explain both problems, and write a version that always works.
+    explanation: |
+      The first path exists only on the computer of Ravi.
+
+      The second one is relative. It starts in the folder in which the program is **run**. The editor runs it in the project folder, so it works there. From another folder, Python looks for `data/prices.csv` in the wrong place.
+
+      The file belongs to the program, so start from the place of the program file:
+
+      ```python
+      from pathlib import Path
+
+      PRICES = Path(__file__).parent / "data" / "prices.csv"
+      text = PRICES.read_text(encoding="utf-8")
+      ```
+
+      A file that belongs to the **user** is different. Its path should come from the user, for example as a command-line argument.

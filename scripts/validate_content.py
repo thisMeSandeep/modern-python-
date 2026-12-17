@@ -38,9 +38,9 @@ def child():
     job = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
     if job["kind"] == "program":
         echo_input()
-        outcome = asyncio.run(runner.run_program(job["code"]))
+        outcome = asyncio.run(runner.run_program(job["code"], os.getcwd()))
         sys.exit(0 if outcome == "ok" else 1)
-    solution = asyncio.run(runner.run_tests(job["code"], job["tests"]))
+    solution = asyncio.run(runner.run_tests(job["code"], job["tests"], os.getcwd()))
 
     def report(starter):
         print(json.dumps({"solution": solution, "starter": starter}), file=sys.__stdout__, flush=True)
@@ -52,7 +52,7 @@ def child():
 
     signal.signal(signal.SIGALRM, endless)
     signal.alarm(STARTER_TIMEOUT)
-    starter = asyncio.run(runner.run_tests(job["starter"], job["tests"]))
+    starter = asyncio.run(runner.run_tests(job["starter"], job["tests"], os.getcwd()))
     signal.alarm(0)
     report(starter)
 

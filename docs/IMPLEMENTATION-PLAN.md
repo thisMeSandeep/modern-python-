@@ -81,7 +81,7 @@ Write the chapters in curriculum order.
 - [x] 4. Built-in Data Structures (8)
 - [x] 5. Functions and Scope (5)
 - [x] 6. Exception Handling (3)
-- [ ] 7. File Handling (3)
+- [x] 7. File Handling (3)
 - [ ] 8. Modules and Packages (3)
 
 **Batch B: Sections 9 to 14 (21 chapters)**

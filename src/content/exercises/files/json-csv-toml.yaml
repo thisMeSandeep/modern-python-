@@ -1,0 +1,263 @@
+items:
+  - id: round-trip
+    title: There and back
+    type: predict-the-output
+    difficulty: easy
+    prompt: Which types change?
+    code: |
+      import json
+
+      data = {"size": (2, 3), 5: None}
+      text = json.dumps(data)
+      print(text)
+      print(json.loads(text) == data)
+    output: |
+      {"size": [2, 3], "5": null}
+      False
+    explanation: |
+      The tuple becomes an array, and comes back as a list. The key `5` becomes the text `"5"`. So the result is not equal to the original.
+
+  - id: save-load-settings
+    title: Save and load
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write two functions:
+
+      - `save(path, data)` writes the data as JSON, with an indentation of 2, and keeps characters such as `₹` readable.
+      - `load(path)` returns the data. If the file does not exist, it returns an empty dictionary.
+    starter: |
+      import json
+
+
+      def save(path, data):
+          pass
+
+
+      def load(path):
+          return {}
+    solution: |
+      import json
+
+
+      def save(path, data):
+          with open(path, "w", encoding="utf-8") as file:
+              json.dump(data, file, indent=2, ensure_ascii=False)
+
+
+      def load(path):
+          try:
+              with open(path, encoding="utf-8") as file:
+                  return json.load(file)
+          except FileNotFoundError:
+              return {}
+    hints:
+      - '`json.dump` writes to a file. `json.dumps` gives a string.'
+      - Catch only `FileNotFoundError`.
+    explanation: |
+      A damaged file still raises a `JSONDecodeError`. This is right. If `load` returned an empty dictionary here, the next `save` would silently replace all data of the user.
+    tests:
+      - name: saves and loads
+        code: |
+          save("s.json", {"price": "₹50", "tags": ["a"]})
+          assert load("s.json") == {"price": "₹50", "tags": ["a"]}
+          with open("s.json", encoding="utf-8") as file:
+              assert "₹50" in file.read(), "The sign ₹ is not readable in the file"
+      - { name: accepts a missing file, call: 'load("missing.json")', expected: '{}' }
+      - name: does not hide a damaged file
+        code: |
+          with open("bad.json", "w", encoding="utf-8") as file:
+              file.write("{")
+          try:
+              load("bad.json")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("The damaged file was accepted")
+
+  - id: text-prices
+    title: The total is far too long
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `total_price(path)` should add `price * quantity` for all rows of a CSV file. It stops with a `TypeError`. Correct it. The prices can have decimals.
+    starter: |
+      import csv
+
+
+      def total_price(path):
+          total = 0
+          with open(path, encoding="utf-8", newline="") as file:
+              for row in csv.DictReader(file):
+                  total += row["price"] * row["quantity"]
+          return total
+    solution: |
+      import csv
+
+
+      def total_price(path):
+          total = 0
+          with open(path, encoding="utf-8", newline="") as file:
+              for row in csv.DictReader(file):
+                  total += float(row["price"]) * int(row["quantity"])
+          return total
+    hints:
+      - What is the type of `row["price"]`?
+    explanation: |
+      Everything in a CSV file is text. Convert each value at the place where you read it.
+    tests:
+      - name: adds all rows
+        code: |
+          with open("test.csv", "w", encoding="utf-8") as file:
+              file.write("price,quantity\n10.5,2\n900,1\n")
+          assert total_price("test.csv") == 921.0, total_price("test.csv")
+
+  - id: group-csv
+    title: Sales for each city
+    type: real-world
+    difficulty: medium
+    prompt: |
+      A CSV file has the columns `city` and `amount`. Write `sales_by_city(source, target)`. It adds the amounts for each city, and writes a new CSV file with the columns `city` and `total`, sorted by the total with the highest first. The amounts are whole numbers. Skip rows with an empty amount.
+    starter: |
+      import csv
+
+
+      def sales_by_city(source, target):
+          pass
+    solution: |
+      import csv
+      from collections import defaultdict
+
+
+      def sales_by_city(source, target):
+          totals = defaultdict(int)
+          with open(source, encoding="utf-8", newline="") as file:
+              for row in csv.DictReader(file):
+                  if row["amount"]:
+                      totals[row["city"]] += int(row["amount"])
+
+          ordered = sorted(totals.items(), key=lambda item: item[1], reverse=True)
+          with open(target, "w", encoding="utf-8", newline="") as file:
+              writer = csv.writer(file)
+              writer.writerow(["city", "total"])
+              writer.writerows(ordered)
+    hints:
+      - Collect the totals in a dictionary first.
+      - '`writerows` accepts a list of tuples.'
+    explanation: |
+      Reading, calculating and writing are three clear steps. The `csv` module takes care of cities with a comma in the name.
+    tests:
+      - name: writes the sorted totals
+        code: |
+          with open("in.csv", "w", encoding="utf-8") as file:
+              file.write('city,amount\nPune,10\n"Goa, North",50\nPune,20\nDelhi,\n')
+          sales_by_city("in.csv", "out.csv")
+          with open("out.csv", encoding="utf-8", newline="") as file:
+              rows = list(csv.reader(file))
+          assert rows == [["city", "total"], ["Goa, North", "50"], ["Pune", "30"]], rows
+
+  - id: settings-with-defaults
+    title: Settings with default values
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `read_settings(text)`. The text is TOML. Return a dictionary with the keys `theme` and `size`. Use `"light"` and `14` for missing values. Ignore all other keys. If the text is not valid TOML, raise a `ValueError` with a message that begins with `settings are not valid`.
+    starter: |
+      import tomllib
+
+      DEFAULTS = {"theme": "light", "size": 14}
+
+
+      def read_settings(text):
+          return tomllib.loads(text)
+    solution: |
+      import tomllib
+
+      DEFAULTS = {"theme": "light", "size": 14}
+
+
+      def read_settings(text):
+          try:
+              data = tomllib.loads(text)
+          except tomllib.TOMLDecodeError as error:
+              raise ValueError(f"settings are not valid: {error}") from error
+          return {key: data.get(key, default) for key, default in DEFAULTS.items()}
+    hints:
+      - Go through `DEFAULTS`, and look in the data for each key.
+      - The error type is `tomllib.TOMLDecodeError`.
+    explanation: |
+      The default values are in one place. To add a new setting, you change only `DEFAULTS`. The original message contains the line of the mistake, so it is useful for the person who edits the file.
+    tests:
+      - { name: uses the defaults, call: 'read_settings("")', expected: '{"theme": "light", "size": 14}' }
+      - name: uses the given values
+        call: "read_settings('theme = \"dark\"\\nother = 1')"
+        expected: '{"theme": "dark", "size": 14}'
+      - name: reports a mistake
+        code: |
+          try:
+              read_settings("size = ")
+          except ValueError as error:
+              assert str(error).startswith("settings are not valid"), f"The message is: {error}"
+          else:
+              raise AssertionError("There was no ValueError")
+
+  - id: encode-special-types
+    title: Dates and sets in JSON
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `to_json(data)`. It returns JSON text, and also accepts these values at any depth:
+
+      - a `date` becomes text such as `"2026-12-17"`
+      - a `set` becomes a sorted list
+
+      Every other unknown type must still raise a `TypeError`.
+    starter: |
+      import json
+      from datetime import date
+
+
+      def to_json(data):
+          return json.dumps(data, default=str)
+    solution: |
+      import json
+      from datetime import date
+
+
+      def convert(value):
+          if isinstance(value, date):
+              return value.isoformat()
+          if isinstance(value, set):
+              return sorted(value)
+          raise TypeError(f"cannot store a {type(value).__name__} as JSON")
+
+
+      def to_json(data):
+          return json.dumps(data, default=convert)
+    hints:
+      - '`default` is a function. `json` calls it for each value that it does not know.'
+      - The function must raise a `TypeError` for all other types.
+    explanation: |
+      `default=str` is short, but it accepts everything. A set would be stored as the text `"{'a', 'b'}"`, which no other program can read. Your own function converts only what you have planned. `json` calls it at any depth, so you do not need recursion.
+    tests:
+      - name: converts dates and sets
+        call: "to_json({'day': date(2026, 12, 17), 'x': [{'tags': {'b', 'a'}}]})"
+        expected: '''{"day": "2026-12-17", "x": [{"tags": ["a", "b"]}]}'''
+      - { name: refuses other types, call: 'to_json({"f": len})', raises: TypeError }
+
+  - id: which-format
+    title: Which format?
+    type: concept
+    difficulty: easy
+    prompt: |
+      Choose a format for each case, and give a reason.
+
+      1. A monthly list of expenses that an accountant opens in a spreadsheet.
+      2. The colours and the language of a program, changed by the user in an editor.
+      3. Orders with a customer, an address and several products, sent to another company.
+      4. A colleague sends you a `.pickle` file by email.
+    explanation: |
+      1. **CSV.** It is a simple table, and every spreadsheet program can open it.
+      2. **TOML.** It is easy to edit by hand, and allows comments.
+      3. **JSON.** The data is nested, and every language can read it.
+      4. **Do not load it.** Loading a pickle file can execute any code, and an email can be forged. Ask for the data as JSON or CSV.

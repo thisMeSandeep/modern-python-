@@ -148,7 +148,7 @@ To treat several types in the same way, write them in brackets, as a tuple. From
 
 ## The exception object
 
-With `as`, you get the exception itself. It contains the message and other details.
+With `as`, you get the exception itself. It contains the message and other details. `print(error)` shows the whole message. A file error also has separate parts:
 
 <Example title="Reading the details">
 
@@ -156,13 +156,13 @@ With `as`, you get the exception itself. It contains the message and other detai
 try:
     open("report.txt", encoding="utf-8")
 except FileNotFoundError as error:
-    print(error)
+    print(error.strerror)
     print(error.filename)
     print(type(error).__name__)
 ```
 
 ```text
-[Errno 2] No such file or directory: 'report.txt'
+No such file or directory
 report.txt
 FileNotFoundError
 ```

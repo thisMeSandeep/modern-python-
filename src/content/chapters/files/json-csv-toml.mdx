@@ -1,0 +1,318 @@
+---
+title: JSON, CSV and TOML
+summary: Exchange structured data with other programs using JSON, tables as CSV, and settings as TOML, and know what each format cannot store.
+runtime: browser
+outcomes:
+  - Convert Python data to JSON and back.
+  - Read and write CSV files with the csv module.
+  - Read settings from a TOML file.
+  - Choose the right format, and avoid pickle for data from others.
+prerequisites:
+  - files/reading-writing-files
+  - data-structures/dictionaries
+concepts:
+  - { id: json, title: 'json.dumps and json.loads' }
+  - { id: json-files, title: JSON files }
+  - { id: what-json-cannot-store, title: Type mapping }
+  - { id: csv, title: csv.DictReader }
+  - { id: writing-csv, title: csv.writer }
+  - { id: toml, title: tomllib }
+  - { id: choosing-a-format, title: Choosing a format }
+  - { id: do-not-use-pickle-for-data-from-others, title: pickle }
+---
+
+Lists and dictionaries exist only in memory. To store them, or to send them to another program, you need a **format**: an agreed way to write data as text. Three formats cover most needs, and Python reads all of them without an extra package.
+
+## JSON
+
+JSON is the most common format on the web. It looks almost like Python.
+
+<Example title="From Python to JSON and back">
+
+```python
+import json
+
+user = {"name": "Asha", "age": 30, "active": True, "phone": None}
+
+text = json.dumps(user)
+print(text)
+print(type(text).__name__)
+
+data = json.loads(text)
+print(data["name"], data["active"])
+```
+
+```text
+{"name": "Asha", "age": 30, "active": true, "phone": null}
+str
+Asha True
+```
+
+</Example>
+
+The `s` in `dumps` and `loads` stands for "string". Look at the differences in the text: JSON uses `true`, `false` and `null`, and always double quotes.
+
+Never build JSON with f-strings. A quote or a line break inside a value would destroy it. `json.dumps` handles such characters correctly.
+
+Text that is not valid JSON raises a `JSONDecodeError`, which belongs to the family of `ValueError`:
+
+<Example title="Wrong quotes" raises="JSONDecodeError">
+
+```python
+import json
+
+json.loads("{'name': 'Asha'}")
+```
+
+```text
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+```
+
+</Example>
+
+## JSON files
+
+`json.dump` writes directly to a file, and `json.load` reads from one.
+
+<Example title="Saving and loading">
+
+```python
+import json
+
+tasks = [{"title": "Pay ₹500", "done": False}]
+
+with open("tasks.json", "w", encoding="utf-8") as file:
+    json.dump(tasks, file, indent=2, ensure_ascii=False)
+
+with open("tasks.json", encoding="utf-8") as file:
+    print(file.read())
+
+with open("tasks.json", encoding="utf-8") as file:
+    print(json.load(file) == tasks)
+```
+
+```text
+[
+  {
+    "title": "Pay ₹500",
+    "done": false
+  }
+]
+True
+```
+
+</Example>
+
+- `indent=2` makes the file easy to read for people. Leave it out for data between programs.
+- `ensure_ascii=False` keeps characters such as `₹`. Without it, you see `\u20b9`. Both are valid.
+
+## What JSON cannot store
+
+JSON knows only objects, arrays, strings, numbers, true, false and null. Some Python values change on the way, and others are refused.
+
+<Example title="What comes back is different">
+
+```python
+import json
+
+original = {1: "one", "point": (3, 4)}
+copy = json.loads(json.dumps(original))
+print(copy)
+
+try:
+    json.dumps({"tags": {"new", "sale"}})
+except TypeError as error:
+    print(error)
+```
+
+```text
+{'1': 'one', 'point': [3, 4]}
+Object of type set is not JSON serializable
+```
+
+</Example>
+
+<Compare label="Python and JSON">
+
+| Python                      | JSON                        | When you read it back  |
+| --------------------------- | --------------------------- | ---------------------- |
+| `dict`                      | object                      | `dict`, keys are text  |
+| `list`, `tuple`             | array                       | `list`                 |
+| `int`, `float`              | number                      | `int` or `float`       |
+| `True`, `None`              | `true`, `null`              | `True`, `None`         |
+| `set`, `datetime`, `Decimal` | not possible               |                        |
+
+</Compare>
+
+Convert such values yourself before you save: a set into a sorted list, a date into text with `isoformat()`, and money in `Decimal` into a string. The parameter `default` can do this for every unknown value:
+
+<Example title="Dates as text">
+
+```python
+import json
+from datetime import date
+
+order = {"item": "pen", "day": date(2026, 12, 17)}
+print(json.dumps(order, default=str))
+```
+
+```text
+{"item": "pen", "day": "2026-12-17"}
+```
+
+</Example>
+
+When you read it back, the date is a string. JSON does not remember that it was a date.
+
+## CSV
+
+CSV files contain tables. Every spreadsheet program can open and save them. Each line is a row, and commas separate the values.
+
+It looks easy to read such a file with `line.split(",")`, but this fails when a value contains a comma:
+
+<Example title="Why split is not enough">
+
+```python
+import csv
+
+line = 'Asha,"Pune, India",30'
+print(line.split(","))
+print(next(csv.reader([line])))
+```
+
+```text
+['Asha', '"Pune', ' India"', '30']
+['Asha', 'Pune, India', '30']
+```
+
+</Example>
+
+`csv.DictReader` uses the first row as names for the columns, and gives a dictionary for each row:
+
+<Example title="Reading a table">
+
+```python
+import csv
+
+with open("sales.csv", "w", encoding="utf-8") as file:
+    file.write("item,price,quantity\npen,10,5\nbag,900,1\n")
+
+total = 0
+with open("sales.csv", encoding="utf-8", newline="") as file:
+    for row in csv.DictReader(file):
+        print(row)
+        total += int(row["price"]) * int(row["quantity"])
+
+print(total)
+```
+
+```text
+{'item': 'pen', 'price': '10', 'quantity': '5'}
+{'item': 'bag', 'price': '900', 'quantity': '1'}
+950
+```
+
+</Example>
+
+<Callout type="mistake" title="every value is text">
+CSV has no types. `row["price"]` is the string `'10'`, so `row["price"] * 2` gives `'1010'`. Convert numbers yourself, and expect empty cells.
+</Callout>
+
+## Writing CSV
+
+<Example title="Writing a table">
+
+```python
+import csv
+
+rows = [
+    {"city": "Pune, India", "temperature": 24},
+    {"city": "Delhi", "temperature": 12},
+]
+
+with open("weather.csv", "w", encoding="utf-8", newline="") as file:
+    writer = csv.DictWriter(file, fieldnames=["city", "temperature"])
+    writer.writeheader()
+    writer.writerows(rows)
+
+with open("weather.csv", encoding="utf-8") as file:
+    print(file.read())
+```
+
+```text
+city,temperature
+"Pune, India",24
+Delhi,12
+```
+
+</Example>
+
+The module adds the quotes where they are needed. `newline=""` leaves the line endings to the `csv` module. Without it, Windows shows an empty line after each row.
+
+For rows that are lists, use `csv.writer` with `writerow`. Some files use another separator, for example `;` or a tab. Give it as `delimiter=";"`.
+
+For calculations on large tables, the library [pandas](/learn/libraries/popular-libraries/) is more comfortable.
+
+## TOML
+
+TOML is made for **settings** that people write by hand. It allows comments, and it has real types, even dates. Python projects use it for the file [`pyproject.toml`](/learn/environment-packaging/pyproject-toml/).
+
+<Example title="Reading settings">
+
+```python
+import tomllib
+
+text = """
+# Settings of the shop
+name = "Corner Shop"
+open = 2026-01-15
+
+[tax]
+rate = 18
+included = true
+"""
+
+settings = tomllib.loads(text)
+print(settings["name"], settings["open"])
+print(settings["tax"])
+```
+
+```text
+Corner Shop 2026-01-15
+{'rate': 18, 'included': True}
+```
+
+</Example>
+
+`[tax]` starts a table, which becomes a dictionary inside the dictionary. The module `tomllib` is available from Python 3.11.
+
+To read from a file, open it in **binary** mode:
+
+```python
+with open("settings.toml", "rb") as file:
+    settings = tomllib.load(file)
+```
+
+`tomllib` can only read. This is enough in most cases, because people write the settings.
+
+## Choosing a format
+
+<Compare label="Which format?">
+
+| Need                                        | Format |
+| ------------------------------------------- | ------ |
+| Nested data, or exchange with a web service | JSON   |
+| A simple table, also for a spreadsheet      | CSV    |
+| Settings that a person edits                | TOML   |
+| Plain notes or a log                        | Text   |
+| Much data that changes often                | A database, such as SQLite |
+
+</Compare>
+
+A JSON file must be written completely again for each change. With thousands of entries, a [database](/learn/libraries/popular-libraries/) is the better choice.
+
+## Do not use pickle for data from others
+
+The module `pickle` can store almost any Python object. It looks practical, but it has a serious danger: a pickle file can contain instructions, and they are executed **when you load it**. A prepared file can delete your data or steal passwords.
+
+So never load a pickle file that comes from another person, from the internet, or from a place where others can change it. A pickle also cannot be read by other languages, and it may stop working after you change your classes. JSON has none of these problems.
