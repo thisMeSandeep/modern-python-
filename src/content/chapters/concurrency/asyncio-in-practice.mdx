@@ -385,7 +385,7 @@ The code before `yield` opens the connection. The code in `finally` can wait whi
 
 **HTTP** is the protocol a browser uses to request a page from a server. A client sends a request and receives a response with a status code and often some data. For example, 200 means success and 404 means the resource was not found.
 
-[HTTPX](https://www.python-httpx.org/async/) provides an asynchronous client. Save the example as `stock.py` and run it with `uv run --with httpx stock.py` on your computer. It uses `MockTransport`, which sends the requests to a function in the same program. You can try error cases without a network connection once HTTPX is installed.
+[HTTPX](https://www.python-httpx.org/async/) provides an asynchronous client. Save the example as `stock.py` and run it with `uv run --with httpx stock.py` on your computer. It uses `MockTransport`, which sends the requests to a function in the same program. You can try error cases without a network connection once HTTPX is installed. A continuation called HTTPX2 offers almost the same interface. [Popular Third-Party Libraries](/learn/libraries/popular-libraries/#calling-an-api) explains how to choose.
 
 <Example title="Read the stock from three branches" runtime="local">
 

@@ -1,180 +1,368 @@
 ---
 title: Popular Third-Party Libraries
-summary: Know which packages help with common Python tasks and how to choose one.
+summary: Find the usual library for a task, see what its code looks like, and decide whether you need it at all.
 runtime: partial
 outcomes:
-  - Match common tasks with third-party Python packages.
-  - Compare packages using project needs and maintenance signals.
-  - Find documentation and install packages in a project environment.
+  - Name a suitable library for a common task and explain the choice.
+  - Decide when the standard library is enough.
+  - Check a package before you add it to a project.
 prerequisites:
-  - modules/packages
-  - stdlib/stdlib-tour
   - environment-packaging/pip
+  - files/json-csv-toml
+  - oop/dataclasses
 concepts:
-  - { id: why-add-a-package, title: Why add a package? }
-  - { id: choosing-a-library, title: Choosing a library }
-  - { id: web-and-http, title: Web and HTTP }
-  - { id: data-and-numbers, title: Data and numbers }
-  - { id: validation-and-databases, title: Validation and databases }
-  - { id: command-line, title: Command line and terminal }
-  - { id: developer-tools, title: Developer tools }
-  - { id: data-science-and-ai, title: Data science and AI }
-  - { id: choose-with-care, title: Choose with care }
+  - { id: before-you-install, title: Choosing a library }
+  - { id: calling-an-api, title: 'Requests, HTTPX and Beautiful Soup' }
+  - { id: building-a-web-application, title: 'Flask, FastAPI and Django' }
+  - { id: arrays-and-tables, title: 'NumPy, pandas and Polars' }
+  - { id: drawing-a-chart, title: 'Matplotlib, Seaborn and Plotly' }
+  - { id: checking-data-from-outside, title: Pydantic }
+  - { id: working-with-a-database, title: 'SQLAlchemy, Alembic and redis-py' }
+  - { id: command-line-tools, title: 'Click, Typer and Rich' }
+  - { id: tools-for-developers, title: 'pytest, Ruff and type checkers' }
+  - { id: notebooks-machine-learning-and-images, title: 'Jupyter, scikit-learn, PyTorch and Pillow' }
 ---
 
-Python includes a large standard library. Third-party packages add features and save development time. They also add code and maintenance work. This chapter is a map of common choices. It does not teach each package in depth.
+The **Python Package Index**, PyPI, holds several hundred thousand projects. A small number of them appear in job descriptions, tutorials and other people's code again and again. This chapter tells you what each of these is for and shows a few lines of the code. Use it as a map. Each library has its own documentation, which teaches it properly.
 
-## Why add a package
+The NumPy, pandas, Matplotlib and Pydantic examples run here in the browser. The first run takes longer, because the library has to load. For the others, save the code as `main.py` and run it on your computer with `uv run --with requests main.py`, using the package named in the text. [uv](/learn/environment-packaging/uv/) then installs the package in a separate environment.
 
-A **third-party package** is software installed separately from Python, often from PyPI. Install it in a project's environment with [pip](/learn/environment-packaging/pip/) or [uv](/learn/environment-packaging/uv/). First name the task. Then check whether the standard library is enough.
+## Before you install
 
-## Choosing a library
+Every package you add is code that you trust, update and depend on. Start with the [standard library](/learn/stdlib/stdlib-tour/). If it needs a lot of extra work for your task, look for a library and check these points.
 
-Read the official documentation and recent release notes. Check maintenance activity, licence, supported Python versions, type hints, size and dependencies. Try a short example in your project environment. Check major-version changes before upgrading. A high download count alone does not show that a package fits your project.
+- **Maintenance.** When was the last release? Do the maintainers answer bug reports?
+- **Documentation.** Can you find your own task in it within a few minutes?
+- **Dependencies and size.** A small script may not be worth fifty extra packages.
+- **Licence.** Does it allow the use you have in mind, such as a commercial product?
+- **Python version and type hints.** Does it support your version? Does it help your [type checker](/learn/typing/static-type-checking/)?
 
-## Web and HTTP
+The number of downloads tells you that many people use a package. It does not tell you that the package suits your task.
 
-| Package | What it helps with | Consider it when |
-| --- | --- | --- |
-| `requests` | Synchronous HTTP requests | You need a familiar API client. |
-| `httpx` | Synchronous and asynchronous HTTP | Your application uses async requests. |
-| `beautifulsoup4` | Parsing HTML (`bs4`) | You need to extract information from downloaded pages. |
-| `playwright` | Browser automation | A task needs a real browser or JavaScript. |
-| Flask | Web applications | You want a flexible, small framework. |
-| FastAPI | Typed web APIs | You want request validation and generated API documentation. |
-| Django | Full web applications | You need an integrated framework, database tools and admin. |
-| Celery | Background jobs | Tasks should run outside a web request using a broker. |
+<Callout type="warning" title="check the name before you install">
+Anyone can publish on PyPI, and some harmful packages have names that differ from a popular one by a single letter. Copy the install command from the project's own documentation. The install name can also differ from the import name. You install `beautifulsoup4` and import `bs4`. You install `pillow` and import `PIL`.
+</Callout>
 
-The standard library's `urllib.request` can make a small HTTP request. `html.parser` can handle simple HTML parsing. Frameworks bring conventions and dependencies that suit larger applications.
+A new major version, such as 2.0 after 1.9, can remove functions you use. Read the release notes and run your tests before you upgrade. A [lock file](/learn/environment-packaging/uv/#resolve-and-install) keeps the versions the same until you decide to change them.
 
-<Example title="Check an HTTP response with requests" runtime="local">
+## Calling an API
+
+Many services give out their data over HTTP, the protocol that browsers use. **Requests** is the best-known library for this. This program asks PyPI about a package and reads the [JSON](/learn/files/json-csv-toml/) reply.
+
+<Example title="Ask PyPI about a package" runtime="local">
 
 ```python
 import requests
 
-response = requests.get("https://httpbin.org/json", timeout=10)
+response = requests.get("https://pypi.org/pypi/requests/json", timeout=10)
 response.raise_for_status()
-print(response.status_code)
-print(response.json()["slideshow"]["title"])
+print(response.json()["info"]["summary"])
 ```
 
 ```text
-200
-Sample Slide Show
+Python HTTP for Humans.
 ```
 
 </Example>
 
-This example needs network access and the `requests` package. Set a timeout and check the response before reading its contents.
+Always give a `timeout`. Without one, the program can wait forever for a server that does not answer. `raise_for_status` raises an exception for a reply such as 404, so that you do not read an error page as data.
 
-## Data and numbers
+**Beautiful Soup** finds the parts you want in an HTML page.
 
-| Package | What it helps with | Consider it when |
-| --- | --- | --- |
-| NumPy | Numerical arrays | You need array or matrix calculations. |
-| pandas | Labelled tables and data cleaning | Your work includes table joins and transformations. |
-| Polars | DataFrames and query expressions | Its parallel query model fits the data and workflow. |
-| Matplotlib | Static charts | You need detailed control over figures. |
-| Seaborn | Statistical charts | You want a statistical plotting interface over Matplotlib. |
-| Plotly | Interactive charts | Readers need to explore a chart. |
+<Example title="Take the prices out of a page" runtime="local">
 
-A list or `statistics` may be enough for a small calculation. Choose a DataFrame package when your data and operations justify one.
+```python
+from bs4 import BeautifulSoup
 
-<Example title="Use NumPy arrays" runtime="local">
+page = """
+<ul>
+  <li class="book">Godan <b>Rs 250</b></li>
+  <li class="book">Nirmala <b>Rs 150</b></li>
+</ul>
+"""
+soup = BeautifulSoup(page, "html.parser")
+for price in soup.select("li.book b"):
+    print(price.text)
+```
+
+```text
+Rs 250
+Rs 150
+```
+
+</Example>
+
+<Compare label="HTTP and web pages">
+
+| Library | Choose it when | Think again when |
+| ------- | -------------- | ---------------- |
+| Requests | You make a few ordinary calls. | Your program uses `asyncio`. |
+| HTTPX | You need normal and `async` calls with one interface. See [asyncio in Practice](/learn/concurrency/asyncio-in-practice/#an-http-client). | You make one call in a small script. `urllib.request` can do it. |
+| Beautiful Soup | The data exists only in an HTML page. | The site offers an API. Pages change without notice, and the site's terms may not allow reading them with a program. |
+| Playwright | The page needs a real browser, because JavaScript builds it. | The data is already in the HTML. A browser is slow and large. |
+
+</Compare>
+
+HTTPX shows why maintenance matters. In 2026, when it was seeing little activity, the team behind Pydantic began to publish a continuation called [HTTPX2](https://pypi.org/project/httpx2/). Some projects already recommend the new package. Look at the release history of both before you choose one for a new project.
+
+## Building a web application
+
+A **web framework** receives a request, calls one of your functions and sends back what it returns. In **FastAPI**, the type hints decide how the request is read. The example needs `fastapi` and `httpx2`. `TestClient` calls the application directly, so there is no server to start.
+
+<Example title="An address that returns an order" runtime="local">
+
+```python
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+app = FastAPI()
+
+
+@app.get("/orders/{number}")
+def read_order(number: int):
+    return {"order": number, "status": "sent"}
+
+
+client = TestClient(app)
+print(client.get("/orders/42").json())
+print(client.get("/orders/abc").status_code)
+```
+
+```text
+{'order': 42, 'status': 'sent'}
+422
+```
+
+</Example>
+
+The hint `number: int` turned the text `42` into an integer. For `abc`, FastAPI refused the request with the status 422, and `read_order` was not called.
+
+<Compare label="Web frameworks">
+
+| Library | Choose it when | Think again when |
+| ------- | -------------- | ---------------- |
+| Flask | You want a small core and will choose the other parts yourself. | You need users, an admin site and a database from the first day. |
+| FastAPI | You are building an API for other programs, with checked input and generated documentation. | You mostly need HTML pages and forms. |
+| Django | You want one framework with a database layer, user accounts, forms and an admin site. | The whole application is two or three addresses. |
+| Celery | Work such as sending a thousand emails must continue after the reply has gone. It needs a separate message service, such as Redis. | The job takes a fraction of a second. |
+
+</Compare>
+
+## Arrays and tables
+
+**NumPy** gives you an array whose items all have the same type. One expression works on every item, and the loop runs in compiled code.
+
+<Example title="Change every price at once">
 
 ```python
 import numpy as np
 
-values = np.array([12, 8, 4])
-print(values.sum())
-print((values * 2).tolist())
+prices = np.array([120, 80, 250])
+print(prices * 2)
+print(prices[prices > 100])
+print(prices.mean())
 ```
 
 ```text
-24
-[24, 16, 8]
+[240 160 500]
+[120 250]
+150.0
 ```
 
 </Example>
 
-<Example title="Select and transform rows with pandas" runtime="local">
+`prices > 100` gives an array of true and false values. Using it as an index keeps the items where the value is true. [Going Beyond Pure Python](/learn/performance/beyond-pure-python/#working-on-whole-arrays) looks at the speed.
+
+**pandas** works with tables. A table is called a **DataFrame**, and each column has a name.
+
+<Example title="Total sales per shop">
 
 ```python
 import pandas as pd
 
-sales = pd.DataFrame({"shop": ["A", "B", "A"], "amount": [8, 5, 3]})
-selected = sales[sales["shop"] == "A"].copy()
-selected["doubled"] = selected["amount"] * 2
-print(selected["doubled"].tolist())
+sales = pd.DataFrame({
+    "shop": ["Pune", "Goa", "Pune"],
+    "amount": [120, 80, None],
+})
+sales["amount"] = sales["amount"].fillna(0)
+print(sales.groupby("shop")["amount"].sum())
 ```
 
 ```text
-[16, 6]
+shop
+Goa      80.0
+Pune    120.0
+Name: amount, dtype: float64
 ```
 
 </Example>
 
-<Example title="Create a chart with Matplotlib" runtime="local">
+The column contains decimal numbers, because pandas stored the missing amount as a special float value, `NaN`. Replacing it with zero is a decision about your data. Sometimes a missing amount should stop the report.
+
+**Polars** does similar work with a different style. You describe the whole query first, and Polars arranges the steps and uses several cores.
+
+<Example title="A query in Polars" runtime="local">
+
+```python
+import polars as pl
+
+sales = pl.DataFrame({"shop": ["A", "B", "A"], "amount": [120, 80, 45]})
+totals = (
+    sales.lazy()
+    .filter(pl.col("amount") > 50)
+    .group_by("shop")
+    .agg(pl.col("amount").sum())
+    .sort("shop")
+    .collect()
+)
+print(totals.to_dicts())
+```
+
+```text
+[{'shop': 'A', 'amount': 120}, {'shop': 'B', 'amount': 80}]
+```
+
+</Example>
+
+<Compare label="Numbers and tables">
+
+| Library | Choose it when | Think again when |
+| ------- | -------------- | ---------------- |
+| NumPy | You do the same arithmetic on many numbers, or work with matrices. | You have ten numbers. Use a list, `sum` and [statistics](/learn/stdlib/math-random-statistics/). |
+| pandas | You clean, join and group tables. Many other libraries accept its tables. | You add up one column of a CSV file. The `csv` module and a loop are enough. |
+| Polars | Your tables are large and pandas is too slow or uses too much memory. | Your team's code and the libraries you use expect pandas. |
+
+</Compare>
+
+## Drawing a chart
+
+**Matplotlib** is the library that many other Python chart libraries build on. Run the example to see the chart below the code.
+
+<Example title="Visitors in a week">
 
 ```python
 import matplotlib.pyplot as plt
 
-plt.plot([1, 2, 3], [4, 2, 5], marker="o")
-plt.title("Weekly visits")
+days = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+visitors = [42, 38, 55, 61, 90]
+
+figure, axes = plt.subplots(figsize=(6, 3))
+axes.plot(days, visitors, marker="o")
+axes.set_title("Visitors to the library")
+axes.set_ylabel("People")
 plt.show()
 ```
 
-```text
-A line chart titled Weekly visits with three marked points.
-```
-
 </Example>
 
-The browser runner records text output. It cannot show the chart image.
+The line rises from 42 visitors on Monday to 90 on Friday, with a small drop on Tuesday. Try `axes.bar(days, visitors)` in place of the call to `plot`.
 
-## Validation and databases
+- **Matplotlib** gives you control over every part of a chart for a report or a paper.
+- **Seaborn** is built on Matplotlib. It draws common statistical charts from a DataFrame in one call.
+- **Plotly** makes charts for a web page. The reader can zoom, and can point at a value to see it.
 
-| Package | What it helps with | Consider it when |
-| --- | --- | --- |
-| Pydantic | Parse and validate external data | Inputs cross an API or configuration boundary. |
-| SQLAlchemy | Work with relational databases | You need a shared database abstraction or ORM. |
-| Alembic | Database schema migrations | A SQLAlchemy project needs versioned schema changes. |
-| redis-py | Connect Python to Redis | Your system uses Redis for caching or queues. |
+## Checking data from outside
 
-For a local database, see standard-library [`sqlite3`](/learn/stdlib/sqlite/). A validator can parse input, but you still choose the business rules.
+A type hint does not check anything when the program runs. **Pydantic** uses the hints of a class to check and convert the data you give it. This is useful for data that comes from a form, a file or another service.
 
-<Example title="Parse input with Pydantic" runtime="local">
+<Example title="A good order and a bad one">
 
 ```python
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
 
-class Item(BaseModel):
-    name: str
-    quantity: int
 
-item = Item.model_validate({"name": "Notebook", "quantity": "3"})
-print(item.name, item.quantity)
+class Order(BaseModel):
+    item: str
+    quantity: int = Field(gt=0)
+
+
+print(Order.model_validate({"item": "Pen", "quantity": "3"}))
+
+try:
+    Order.model_validate({"quantity": 0})
+except ValidationError as error:
+    for problem in error.errors():
+        print(problem["loc"][0], "-", problem["msg"])
 ```
 
 ```text
-Notebook 3
+item='Pen' quantity=3
+item - Field required
+quantity - Input should be greater than 0
 ```
 
 </Example>
 
-Pydantic converts the input string into an integer. Choose validation constraints that fit the application.
+The text `"3"` became the integer 3. The second call reported both problems together. For objects that your own code creates, a [dataclass](/learn/oop/dataclasses/) is simpler and faster.
 
-## Command line
+## Working with a database
 
-| Package | What it helps with | Consider it when |
-| --- | --- | --- |
-| Click | Command-line tools | You want a command framework with explicit decorators. |
-| Typer | Typed command-line interfaces | Function annotations should describe options and arguments. |
-| Rich | Tables, colour and progress displays | A human-readable interactive terminal matters. |
+**SQLAlchemy** lets you describe tables as classes and build queries in Python. This is called an **ORM**, an object-relational mapper. The same code can work with SQLite, PostgreSQL and other databases.
 
-The standard library's `argparse` is a good default for scripts and many tools. Rich display should not change output that another program reads.
+<Example title="Save two books and find the cheap one" runtime="local">
 
-<Example title="Draw a terminal table with Rich" runtime="local">
+```python
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Book(Base):
+    __tablename__ = "books"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str]
+    price: Mapped[int]
+
+
+engine = create_engine("sqlite:///:memory:")
+Base.metadata.create_all(engine)
+with Session(engine) as session:
+    session.add_all([Book(title="Godan", price=250), Book(title="Nirmala", price=150)])
+    session.commit()
+    cheap = select(Book.title).where(Book.price < 200)
+    print(session.scalars(cheap).all())
+```
+
+```text
+['Nirmala']
+```
+
+</Example>
+
+- **SQLAlchemy** helps when an application has many related tables. For a few queries on a local file, [sqlite3](/learn/stdlib/sqlite/) needs no installation. You still need to understand the SQL that an ORM sends.
+- **Alembic** works with SQLAlchemy. When you add a column to a class, Alembic keeps a small script that makes the same change in every copy of the database. Such a change is called a **migration**.
+- **redis-py** connects to Redis, a separate server that keeps data in memory. Applications use it for results that several processes share, and for queues. For one process, [a cache decorator](/learn/functional/functools-and-operator/#storing-results) may be enough.
+
+## Command-line tools
+
+In [Command-Line Programs](/learn/stdlib/system-and-cli/) you described each option to `argparse`. **Typer** reads them from the function's parameters. **Click**, the older library that Typer grew from, uses decorators for the same job.
+
+<Example title="Options from type hints" runtime="local">
+
+```python
+import typer
+
+
+def main(name: str, copies: int = 1):
+    """Print address labels."""
+    for _ in range(copies):
+        print("To", name)
+
+
+if __name__ == "__main__":
+    typer.run(main)
+```
+
+</Example>
+
+Run `uv run --with typer main.py Asha --copies 2`. The program prints `To Asha` twice. With `--copies many` it reports an invalid value, and `--help` shows the docstring.
+
+**Rich** writes tables, colours and progress bars in the terminal.
+
+<Example title="A table in the terminal" runtime="local">
 
 ```python
 from rich.console import Console
@@ -184,38 +372,54 @@ table = Table(title="Stock")
 table.add_column("Item")
 table.add_column("Units", justify="right")
 table.add_row("Pens", "12")
+table.add_row("Notebooks", "140")
 Console().print(table)
 ```
 
 ```text
-A bordered terminal table titled Stock, with Item and Units columns.
+        Stock
+┏━━━━━━━━━━━┳━━━━━━━┓
+┃ Item      ┃ Units ┃
+┡━━━━━━━━━━━╇━━━━━━━┩
+│ Pens      │    12 │
+│ Notebooks │   140 │
+└───────────┴───────┘
 ```
 
 </Example>
 
-## Developer tools
+Choose `argparse` for a script that should run without installing anything. Click and Typer save work when a tool has many commands. Use Rich for text that a person reads. If another program reads the output, keep it plain.
 
-| Package | What it helps with | Consider it when |
-| --- | --- | --- |
-| pytest | Testing | You want fixtures and a broad plugin ecosystem. |
-| Ruff | Linting and formatting | You want fast code checks in one tool. |
-| mypy | Static type checking | Your project uses gradual typing. |
-| Pyright | Static type checking | Its analysis or editor integration suits your team. |
-| pre-commit | Checks before commits | Contributors need consistent local checks. |
+## Tools for developers
 
-The standard library's `unittest` is enough for many projects. A type checker finds some errors without running code, but does not replace tests. Put development tools in a dependency group in [pyproject.toml](/learn/environment-packaging/pyproject-toml/).
+These packages work on your code. Your program does not import them, so put them in a [dependency group](/learn/environment-packaging/pyproject-toml/#three-kinds-of-dependency).
 
-## Data science and AI
+**pytest** runs functions whose names start with `test_` and reports every `assert` that fails. Save this as `test_fee.py`.
 
-| Package | Main use |
-| --- | --- |
-| Jupyter | Interactive notebooks for exploration and explanation. |
-| scikit-learn | Classical machine-learning models. |
-| PyTorch | Deep-learning models. |
-| Pillow | Image processing (`PIL` is its import name). |
+```python
+import pytest
 
-These packages serve different tasks. Learn the data and goal before choosing a model or framework. Move repeated notebook work into tested modules when it becomes an application.
 
-## Choose with care
+def fee(days):
+    return max(days - 1, 0) * 5
 
-Third-party code is a trust and maintenance decision. Check its licence, documentation, releases, Python support and dependencies. Prefer the smallest package that solves the task. Package names on PyPI can differ from import names. For example, install `beautifulsoup4` and import `bs4`, or install `Pillow` and import `PIL`. The [standard library tour](/learn/stdlib/stdlib-tour/) helps you check built-in options first.
+
+@pytest.mark.parametrize("days, expected", [(0, 0), (1, 0), (3, 10)])
+def test_fee(days, expected):
+    assert fee(days) == expected
+```
+
+Run `uv run --with pytest pytest -q test_fee.py`. It reports `3 passed`, one for each pair of values. The standard library has `unittest`, which needs more code for the same test.
+
+- **Ruff** finds common mistakes and formats the code. Try `uvx ruff check .` and `uvx ruff format .` in a project. It can replace several older tools.
+- **mypy** and **Pyright** check type hints without running the program. Pylance, the Python support in VS Code, is built on Pyright. [Static Type Checking in Practice](/learn/typing/static-type-checking/) compares them.
+- **pre-commit** runs chosen checks each time someone makes a Git commit, so that a mistake is found before it is shared.
+
+## Notebooks, machine learning and images
+
+- **Jupyter** gives you a **notebook**, a page that mixes code, results, charts and notes. It suits exploring data. Cells can run in any order, so move code that you want to keep into a module.
+- **scikit-learn** offers the classical methods of machine learning, such as predicting a price from past sales or grouping similar customers. Start here for data in a table.
+- **PyTorch** builds and trains neural networks, usually on a graphics processor. It is a large installation, and many tasks with tables do not need it.
+- **Pillow** opens, resizes, crops and saves images.
+
+You will meet many libraries that are not in this list. The same questions apply to all of them. What does it save you from writing? Who maintains it? How difficult would it be to remove it later?

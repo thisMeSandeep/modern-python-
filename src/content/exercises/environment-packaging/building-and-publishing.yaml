@@ -32,6 +32,36 @@ items:
     explanation: |
       Use 2.5.5 for the fix, 2.6.0 for the flag and 3.0.0 for the removal. Describe how to replace the removed command in the changelog.
 
+  - id: next-version
+    title: Calculate the next version
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `next_version(version, change)`. The change is `"fix"`, `"feature"` or `"breaking"`. Return the next version under semantic versioning. Raise `ValueError` for any other change.
+    starter: |
+      def next_version(version, change):
+          major, minor, patch = version.split(".")
+          return f"{major}.{minor}.{patch + 1}"
+    solution: |
+      def next_version(version, change):
+          major, minor, patch = (int(part) for part in version.split("."))
+          if change == "fix":
+              return f"{major}.{minor}.{patch + 1}"
+          if change == "feature":
+              return f"{major}.{minor + 1}.0"
+          if change == "breaking":
+              return f"{major + 1}.0.0"
+          raise ValueError(f"Unknown change: {change}")
+    hints:
+      - The parts are text after `split`. Convert them to integers.
+    explanation: |
+      The numbers to the right of the increased one go back to zero. Integers are needed, because 9 is followed by 10.
+    tests:
+      - { name: a fix, call: 'next_version("2.5.9", "fix")', expected: '"2.5.10"' }
+      - { name: a feature, call: 'next_version("2.5.4", "feature")', expected: '"2.6.0"' }
+      - { name: a breaking change, call: 'next_version("2.5.4", "breaking")', expected: '"3.0.0"' }
+      - { name: unknown, call: 'next_version("2.5.4", "other")', raises: ValueError }
+
   - id: missing-file
     title: An absent template
     type: concept

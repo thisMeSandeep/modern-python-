@@ -79,7 +79,7 @@ def check(job):
                 encoding="utf-8",
                 cwd=work,
                 timeout=TIMEOUT,
-                env={**os.environ, "PYTHON_COLORS": "0", "PYTHONUTF8": "1"},
+                env={**os.environ, "PYTHON_COLORS": "0", "PYTHONUTF8": "1", "MPLBACKEND": "agg"},
             )
         except subprocess.TimeoutExpired:
             return f"{job['where']}: did not finish in {TIMEOUT} seconds"

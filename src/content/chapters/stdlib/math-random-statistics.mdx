@@ -237,7 +237,7 @@ Use `stdev` when your records are a sample used to estimate the spread in a larg
 
 ## Choose a rounding rule
 
-Suppose a shop rounds each line to the nearest paise and rounds a half paise upwards for positive amounts. Use `Decimal` with an explicit rule.
+Suppose a shop rounds each line to the nearest paisa and rounds half a paisa upwards for positive amounts. Use `Decimal` with an explicit rule.
 
 <Example title="Round each item or round the total">
 
@@ -261,7 +261,7 @@ print((price * 2).quantize(unit, rounding=ROUND_HALF_UP))
 
 </Example>
 
-The two totals differ by one paise. You must decide at which step to round. Construct `Decimal` from the original text or an integer. Passing a float can carry its binary approximation into the decimal calculation. Divisions such as one third still need a finite precision.
+The two totals differ by one paisa. You must decide at which step to round. Construct `Decimal` from the original text or an integer. Passing a float can carry its binary approximation into the decimal calculation. Divisions such as one third still need a finite precision.
 
 ## Ratios that stay exact
 

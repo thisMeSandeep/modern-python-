@@ -18,7 +18,7 @@ items:
     hints:
       - "Call the constructor each time."
     explanation: |
-      The factory keeps the choice in one place. Constructing a new container each time prevents one caller from changing another caller’s data.
+      The factory keeps the choice in one place. Constructing a new container each time prevents one caller from changing another caller's data.
     tests:
       - { name: ordered, call: "make(\"ordered\")", expected: "[]" }
       - { name: unique, call: "make(\"unique\")", expected: "set()" }

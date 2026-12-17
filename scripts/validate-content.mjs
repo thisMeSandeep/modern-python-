@@ -6,6 +6,9 @@ import { readFileSync } from 'node:fs';
 import { glob } from 'node:fs/promises';
 import { parse } from 'yaml';
 
+// The versions that Pyodide has in the browser.
+const LIBRARIES = ['numpy==2.4.6', 'pandas==3.0.2', 'matplotlib==3.10.8', 'pydantic==2.12.5'];
+
 const filter = process.argv[2] ?? '';
 const jobs = [];
 const problems = [];
@@ -65,7 +68,11 @@ for (const { file, text } of await read('src/content/exercises/**/*.yaml')) {
 
 const report = execFileSync(
   'uv',
-  ['run', '--no-project', '--python', '3.14', 'scripts/validate_content.py'],
+  [
+    ...['run', '--no-project', '--python', '3.14'],
+    ...LIBRARIES.flatMap((library) => ['--with', library]),
+    'scripts/validate_content.py',
+  ],
   { input: JSON.stringify(jobs), encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] },
 );
 problems.push(...JSON.parse(report));

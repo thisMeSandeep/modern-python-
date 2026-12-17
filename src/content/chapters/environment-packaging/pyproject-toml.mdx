@@ -61,6 +61,8 @@ strict = true
 
 [TOML](/learn/files/json-csv-toml/) groups settings into tables. Each heading starts a table. The keys that follow belong to it until the next heading. Keep `dependencies` under `[project]`. Moving it below a different heading changes its meaning.
 
+<Compare label="Project metadata">
+
 | Field | Purpose |
 | --- | --- |
 | `name` | Distribution name used by installers |
@@ -69,6 +71,8 @@ strict = true
 | `readme` | File containing the longer description |
 | `requires-python` | Interpreter versions the project supports |
 | `dependencies` | Requirements for a normal installation |
+
+</Compare>
 
 The project requires Python 3.14 or later. A local `.python-version` can request one interpreter within that range. Only promise versions you intend to test.
 

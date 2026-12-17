@@ -59,7 +59,7 @@ items:
     type: fix-the-bug
     difficulty: medium
     prompt: |
-      The reminder always uses the computer’s date. Change `overdue(due, today)` to accept a function returning the current date. Return the number of days late, with a minimum of zero. Call the clock once.
+      The reminder always uses the computer's date. Change `overdue(due, today)` to accept a function returning the current date. Return the number of days late, with a minimum of zero. Call the clock once.
     starter: |
       from datetime import date
 

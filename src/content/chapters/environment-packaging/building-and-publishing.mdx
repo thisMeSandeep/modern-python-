@@ -97,11 +97,15 @@ Both tests should pass. The command should print `2.10`. uv normally installs yo
 
 Use one backend for the project. Keep the Hatchling configuration from the previous chapter for this walkthrough.
 
+<Compare label="Build backends">
+
 | Backend | Build requirement | Backend name |
 | --- | --- | --- |
 | Hatchling | `hatchling` | `hatchling.build` |
 | setuptools | `setuptools` | `setuptools.build_meta` |
 | uv's build backend | `uv_build` | `uv_build` |
+
+</Compare>
 
 Hatchling recognises the matching package under `src`. Many existing projects use setuptools, which also supports compiled extensions. `uv_build` suits conventional pure Python packages. Using uv to manage dependencies still leaves you free to choose the backend. When switching, review package discovery and data file settings as well.
 
@@ -116,10 +120,14 @@ uvx twine check dist/*
 
 `--with build` makes the build frontend available for this command. By default `python -m build` creates the **source distribution** and then builds a **wheel** from that archive. This can reveal a file present in your checkout but missing from the source distribution.
 
+<Compare label="Files in the dist folder">
+
 | File under `dist` | What to inspect |
 | --- | --- |
 | `release_desk-0.1.0.tar.gz` | Source, project metadata and files needed to rebuild |
 | `release_desk-0.1.0-py3-none-any.whl` | Installable package, command entry point and metadata |
+
+</Compare>
 
 Twine checks the description for packaging problems. It does not run your program. List the actual contents using the standard library.
 

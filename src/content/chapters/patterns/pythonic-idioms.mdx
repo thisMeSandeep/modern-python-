@@ -23,7 +23,7 @@ concepts:
   - { id: when-a-function-is-enough, title: "Common anti-patterns" }
 ---
 
-Which version would you prefer to correct if a student said that her marks were missing?
+Which version would you prefer to correct if a student reported a missing mark?
 
 <Example title="Two ways to print the register">
 
@@ -52,7 +52,7 @@ The second loop gives names to the parts of each row. You can see what the zero 
 
 An **idiom** is a familiar way of expressing an idea in a language. Python programmers recognise `for item in items` immediately. Code that makes good use of such conventions is often called **Pythonic**.
 
-The [Zen of Python](https://peps.python.org/pep-0020/) is a short collection of ideas by Tim Peters. You can read it by typing `import this` in a fresh interpreter. One line is particularly useful during a review. “Readability counts.”
+The [Zen of Python](https://peps.python.org/pep-0020/) is a short collection of ideas by Tim Peters. You can read it by typing `import this` in a fresh interpreter. One line is particularly useful during a review. "Readability counts."
 
 For the register, removing the index calculations made the loop easier to read. Combining the whole report into one long expression would make it harder. Judge a change by what the next reader has to work out.
 
@@ -170,7 +170,7 @@ Both methods evaluate the default argument before the call. In `prices.get(code,
 
 ## Try the operation
 
-**EAFP** is short for “easier to ask forgiveness than permission”. Try an operation and handle the specific failure you expect. A separate check can easily disagree with the real operation.
+**EAFP** is short for "easier to ask forgiveness than permission". Try an operation and handle the specific failure you expect. A separate check can easily disagree with the real operation.
 
 <Example title="Let the conversion decide">
 

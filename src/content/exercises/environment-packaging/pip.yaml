@@ -50,6 +50,37 @@ items:
     explanation: |
       The other packages may be indirect dependencies. Inspect `python -m pip show` for each distribution. A direct requirement alone may allow newer indirect versions on a future install. Keep the tested pins for an application snapshot.
 
+  - id: read-pins
+    title: Read the pinned versions
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `pins(text)`. It receives the text of a `requirements.txt` file and returns a dictionary from each pinned name to its version. Ignore blank lines, comments and lines without `==`. Write the names in lower case. Every line in this exercise has at most one requirement, and comments start at the beginning of a line.
+    starter: |
+      def pins(text):
+          return {}
+    solution: |
+      def pins(text):
+          result = {}
+          for line in text.splitlines():
+              line = line.strip()
+              if line.startswith("#") or "==" not in line:
+                  continue
+              name, version = line.split("==")
+              result[name.strip().lower()] = version.strip()
+          return result
+    hints:
+      - Skip the lines you do not need first. Then split the others at `==`.
+    explanation: |
+      A line such as `rich>=13` is a range, so it does not tell you which version was tested. Real files can contain more, for example options and conditions. For those, use `packaging.requirements`.
+    tests:
+      - name: pins, a comment and a range
+        code: |
+          text = "# report\nPackaging==25.0\n\nrich>=13\npandas == 3.0.2\n"
+          assert pins(text) == {"packaging": "25.0", "pandas": "3.0.2"}, pins(text)
+      - { name: a commented requirement, call: 'pins("# rich==13.0")', expected: '{}' }
+      - { name: an empty file, call: 'pins("")', expected: '{}' }
+
   - id: find-wheel
     title: A compiler error
     type: concept
@@ -71,3 +102,32 @@ items:
       - "Intersect all the ranges before looking at the available files."
     explanation: |
       The shared range is `>=2.5,<3`. Only 2.6 fits. Adding the third requirement leaves no solution. Look for a compatible release of one tool or isolate independent tools in separate environments. Running the installs one after another can leave a broken environment.
+
+  - id: compatible-release
+    title: Write the rule for ~=
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `allows(base, release)`. It tells whether `release` satisfies `~=base`. Both are text with numbers and dots, such as `"2.3"` and `"2.3.4"`. The base has at least two numbers.
+
+      The rule has two parts. The release must not be lower than the base. All the numbers of the base except the last one must also start the release.
+    starter: |
+      def allows(base, release):
+          return release.startswith(base)
+    solution: |
+      def allows(base, release):
+          low = [int(part) for part in base.split(".")]
+          found = [int(part) for part in release.split(".")]
+          fixed = low[:-1]
+          return found >= low and found[:len(fixed)] == fixed
+    hints:
+      - Turn both versions into lists of integers.
+      - For the base 2.3 the fixed part is 2. For 2.3.0 it is 2.3.
+    explanation: |
+      The slice without the last number is the part that must stay the same. This is why the number of components in the base matters. In a real project, use `SpecifierSet` from `packaging`, which also understands pre-releases and treats 2.3 and 2.3.0 as equal.
+    tests:
+      - { name: a later minor release, call: 'allows("2.3", "2.10.1")', expected: 'True' }
+      - { name: the next major release, call: 'allows("2.3", "3.0")', expected: 'False' }
+      - { name: three numbers fix the minor release, call: 'allows("2.3.0", "2.4.0")', expected: 'False' }
+      - { name: three numbers allow a patch, call: 'allows("2.3.0", "2.3.9")', expected: 'True' }
+      - { name: lower than the base, call: 'allows("2.3", "2.2.9")', expected: 'False' }

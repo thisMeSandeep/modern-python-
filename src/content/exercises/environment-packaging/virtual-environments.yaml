@@ -38,6 +38,33 @@ items:
 
       A different prefix means Python is using a virtual environment. A terminal prompt alone cannot establish which interpreter an editor started.
 
+  - id: new-enough
+    title: Is this Python new enough?
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      A project needs Python 3.9 or later. `new_enough(version, minimum)` receives both as text, for example `"3.14"` and `"3.9"`. It wrongly rejects 3.14. Fix it. A version can also have a third number, as in `"3.9.2"`.
+    starter: |
+      def new_enough(version, minimum):
+          return version >= minimum
+    solution: |
+      def new_enough(version, minimum):
+          return numbers(version) >= numbers(minimum)
+
+
+      def numbers(version):
+          return [int(part) for part in version.split(".")]
+    hints:
+      - Text is compared one character at a time, and `"1"` comes before `"9"`.
+      - Split the version at the dots, and compare lists of integers.
+    explanation: |
+      Lists are compared item by item, so `[3, 14]` is greater than `[3, 9]`. A longer list wins when the beginning is equal, so 3.9.2 is new enough for 3.9. In a running program, compare `sys.version_info` with a tuple such as `(3, 9)`.
+    tests:
+      - { name: two digits, call: 'new_enough("3.14", "3.9")', expected: 'True' }
+      - { name: too old, call: 'new_enough("3.8", "3.14")', expected: 'False' }
+      - { name: the same version, call: 'new_enough("3.9", "3.9")', expected: 'True' }
+      - { name: three numbers, call: 'new_enough("3.9.2", "3.9")', expected: 'True' }
+
   - id: scheduled
     title: A scheduled report
     type: concept

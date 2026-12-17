@@ -134,7 +134,7 @@ items:
     type: real-world
     difficulty: hard
     prompt: |
-      Write `parse(argv)` with required subcommands. `add 40` returns `("add", 40)` and rejects amounts below 1. `list` returns `("list", "all")` unless `--category` is supplied. Use the parser’s normal error handling for invalid calls.
+      Write `parse(argv)` with required subcommands. `add 40` returns `("add", 40)` and rejects amounts below 1. `list` returns `("list", "all")` unless `--category` is supplied. Use the parser's normal error handling for invalid calls.
     starter: |
       import argparse
 

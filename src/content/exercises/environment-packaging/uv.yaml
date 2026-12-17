@@ -71,6 +71,56 @@ items:
 
       Run `uv run compare.py`. uv reads the script requirements independently of a surrounding project.
 
+  - id: read-inline-metadata
+    title: What does uv read in a script?
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write `script_dependencies(source)`. It receives the text of a Python file and returns the list of dependencies in its PEP 723 block. Return an empty list if there is no block, or if the block has no `dependencies`.
+
+      The block starts with the line `# /// script` and ends with the line `# ///`. Each line between them starts with `# `, or is just `#`. Without these characters, the lines are TOML.
+    starter: |
+      import tomllib
+
+
+      def script_dependencies(source):
+          return []
+    solution: |
+      import tomllib
+
+
+      def script_dependencies(source):
+          lines = source.splitlines()
+          if "# /// script" not in lines:
+              return []
+          start = lines.index("# /// script") + 1
+          end = lines.index("# ///", start)
+          block = "\n".join(line[2:] for line in lines[start:end])
+          return tomllib.loads(block).get("dependencies", [])
+    hints:
+      - "`lines.index(text, start)` looks for a line from a given position."
+      - Remove the first two characters of each line, join the lines and give the text to `tomllib.loads`.
+    explanation: |
+      Python sees only comments, so the file still runs without uv if the packages are installed. A tool that knows PEP 723 reads the same lines as TOML and prepares the environment.
+    tests:
+      - name: a block with two dependencies
+        code: |
+          source = """# /// script
+          # requires-python = ">=3.14"
+          # dependencies = [
+          #     "rich",
+          #     "packaging>=24",
+          # ]
+          # ///
+          import rich
+          """
+          assert script_dependencies(source) == ["rich", "packaging>=24"], script_dependencies(source)
+      - { name: an ordinary script, call: 'script_dependencies("import sys\n# a comment\n")', expected: '[]' }
+      - name: no dependencies in the block
+        code: |
+          source = "import os\n# /// script\n#\n# requires-python = '>=3.14'\n# ///\n"
+          assert script_dependencies(source) == [], script_dependencies(source)
+
   - id: lock-update
     title: Review a dependency update
     type: concept

@@ -93,7 +93,7 @@ items:
     hints:
       - "Create one generator and take one sample."
     explanation: |
-      A sample chooses positions without replacement. Seeding a private generator once keeps the draw repeatable without changing other code’s random sequence.
+      A sample chooses positions without replacement. Seeding a private generator once keeps the draw repeatable without changing other code's random sequence.
     tests:
       - name: same seed and distinct results
         code: |

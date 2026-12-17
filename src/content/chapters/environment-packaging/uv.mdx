@@ -45,12 +45,16 @@ uv run python --version
 
 `--no-package` suits an application you run directly from its directory. The [packaging chapter](/learn/environment-packaging/building-and-publishing/) shows how to make an installable command.
 
+<Compare label="Files in a uv project">
+
 | File or folder | What it tells you |
 | --- | --- |
 | `.python-version` | The Python version requested for local work |
 | `pyproject.toml` | Project details, supported Python versions and requirements |
 | `uv.lock` | The releases and files selected by the resolver |
 | `.venv/` | The environment on this computer |
+
+</Compare>
 
 `uv run` prepares the project environment when needed and starts the command inside it. You do not have to activate it first. Save this check as `where.py` and run `uv run python where.py`.
 
@@ -172,6 +176,8 @@ print(max(v for v in versions if not v.is_prerelease))
 
 ## Choose a workflow
 
+<Compare label="Where to start">
+
 | Situation | A reasonable starting point |
 | --- | --- |
 | A small project already has a requirements file | `venv` and pip, or `uv pip` |
@@ -179,5 +185,7 @@ print(max(v for v in versions if not v.is_prerelease))
 | The project uses Poetry for its lock file and releases | Poetry |
 | You need native libraries and other languages from conda channels | conda |
 | You want one tool for Python versions, scripts and a locked project | uv |
+
+</Compare>
 
 Check a project's README before introducing a second lock file. The [uv project guide](https://docs.astral.sh/uv/guides/projects/) describes the files and commands in more detail.

@@ -1,99 +1,297 @@
 items:
-  - id: match-task
-    title: Match the package to the task
+  - id: twelve-tasks
+    title: Twelve tasks, twelve libraries
     type: concept
     difficulty: easy
     prompt: |
-      Choose a library for each job. Validate an API input against a typed model. Build an interactive chart. Test a function. Format a terminal table.
-    hints:
-      - "Consider data validation, plotting, testing and terminal output."
-    explanation: |
-      Pydantic validates model data, Plotly creates interactive charts, pytest tests Python code and Rich formats terminal output. Check whether a standard-library feature already meets the need.
+      Name a library for each task.
 
-  - id: web-framework
-    title: Choose a web framework
+      1. Join two large tables and fill the missing values.
+      2. Add an admin site, user accounts and a database to a new web application.
+      3. Check the JSON that a form sends, and report every wrong field.
+      4. Read the prices from an HTML page that you are allowed to use.
+      5. Run the tests of a project.
+      6. Show a progress bar in the terminal.
+      7. Make a chart in which the reader can zoom.
+      8. Multiply two matrices with a million numbers each.
+      9. Call forty services at the same time with `asyncio`.
+      10. Make a small copy of every photograph in a folder.
+      11. Read a page that stays empty until its JavaScript has run.
+      12. Send a thousand emails after the web page has replied.
+    explanation: |
+      1. pandas. Polars is a good choice if the tables are too large for pandas.
+      2. Django.
+      3. Pydantic.
+      4. Beautiful Soup.
+      5. pytest.
+      6. Rich.
+      7. Plotly.
+      8. NumPy.
+      9. HTTPX, or its continuation HTTPX2.
+      10. Pillow.
+      11. Playwright.
+      12. Celery.
+
+      Other answers can be right too. What matters is the reason you give.
+
+  - id: already-included
+    title: Install something, or not?
     type: concept
     difficulty: easy
     prompt: |
-      Which framework would you investigate first for a full application that needs an admin interface and integrated database features, Flask, FastAPI or Django?
-    hints:
-      - "One framework includes more application features."
-    explanation: |
-      Django is a useful starting point when an integrated database layer and admin interface fit the application. Flask and FastAPI suit different needs. Compare their current documentation and project requirements.
+      For each task, decide whether the standard library is enough. Name the module or the library.
 
-  - id: standard-library
-    title: Start with the standard library
-    type: concept
+      1. Add up one column of a CSV file with 200 rows.
+      2. Keep a list of expenses on one computer and search it by date.
+      3. Read two options from the command line of a script that you send to a colleague.
+      4. Train a model that predicts the sale price of a flat.
+      5. Find the median of twenty delivery times.
+      6. Offer an API that thirty other programs will call.
+    explanation: |
+      1. `csv` and a loop.
+      2. `sqlite3`.
+      3. `argparse`. Your colleague then has nothing to install.
+      4. scikit-learn. The standard library has no such tools.
+      5. `statistics.median`.
+      6. A web framework such as FastAPI. The module `http.server` is not meant for real use on the internet.
+
+  - id: two-kinds-of-times-two
+    title: A list and an array
+    type: predict-the-output
     difficulty: easy
     prompt: |
-      Name a standard-library starting point for reading CSV with quoted commas, making a small HTTP request, storing local records and parsing command-line options.
-    hints:
-      - "Check the relevant library reference chapters."
-    explanation: |
-      Consider `csv`, `urllib.request`, `sqlite3` and `argparse`. A third-party package can still be useful when it brings a feature or interface your project needs.
+      The same operator is used on a list and on an array. What does each line print?
+    code: |
+      import numpy as np
 
-  - id: evaluate-package
-    title: Review a package before adopting it
-    type: concept
+      marks = [40, 75, 90]
+      scores = np.array(marks)
+
+      print(marks * 2)
+      print(scores * 2)
+      print(scores[scores >= 75])
+      print((scores >= 75).sum())
+    output: |
+      [40, 75, 90, 40, 75, 90]
+      [ 80 150 180]
+      [75 90]
+      2
+    explanation: |
+      Multiplying a list repeats it. Multiplying an array changes every item. The comparison gives an array of true and false values. Used as an index, it selects items. In a sum, each true value counts as one.
+
+  - id: discount-on-large-amounts
+    title: A discount without a loop
+    type: implement
     difficulty: medium
     prompt: |
-      A package solves your task and has many downloads. What else would you check before using it at work?
-    hints:
-      - "Read its documentation and release history."
-    explanation: |
-      Check recent maintenance, licence, supported Python versions, type hints, dependencies, package size, documentation and major-version changes. Try a short example in the project environment.
+      Write `discounted(amounts)`. It receives a NumPy array of amounts and returns a new array. Amounts of 500 or more are reduced by 10 per cent. The others stay the same. Do not write a loop, and do not change the array you receive.
 
-  - id: http-client
-    title: Choose an HTTP client
-    type: concept
+      For `[100, 500, 1000]` the result is `[100, 450, 900]`.
+    starter: |
+      import numpy as np
+
+
+      def discounted(amounts):
+          return amounts * 0.9
+    solution: |
+      import numpy as np
+
+
+      def discounted(amounts):
+          return np.where(amounts >= 500, amounts * 0.9, amounts)
+    hints:
+      - The function `np.where(condition, a, b)` takes an item from `a` where the condition is true, and from `b` where it is false.
+    explanation: |
+      `np.where` builds a new array, so the original stays as it was. The calculation `amounts * 0.9` runs for every item, also for those where the result is not used. For this kind of arithmetic, that is still faster than a Python loop.
+    tests:
+      - { name: the boundary, call: 'discounted(np.array([100, 500, 1000])).tolist()', expected: '[100, 450, 900]' }
+      - { name: only small amounts, call: 'discounted(np.array([20, 499])).tolist()', expected: '[20, 499]' }
+      - { name: no amounts, call: 'discounted(np.array([])).tolist()', expected: '[]' }
+      - name: the original array
+        code: |
+          amounts = np.array([600, 10])
+          discounted(amounts)
+          assert amounts.tolist() == [600, 10], "Do not change the array you receive"
+
+  - id: two-conditions
+    title: Two conditions in pandas
+    type: fix-the-bug
     difficulty: medium
     prompt: |
-      A small synchronous script fetches one JSON response. A service built with asyncio makes concurrent HTTP calls. Which client would you investigate for each?
-    hints:
-      - "One client supports both synchronous and asynchronous APIs."
-    explanation: |
-      Requests is a common synchronous client for the script. HTTPX provides synchronous and asynchronous interfaces and is worth investigating for the service. Check timeouts, status handling and current documentation for either choice.
+      `urgent(orders)` should return the numbers of the unpaid orders with an amount of 1000 or more, as a list. The starter raises `ValueError`. Fix it.
 
-  - id: dependency-group
-    title: Place dependencies in the right group
-    type: concept
+      The table `orders` has the columns `number`, `amount` and `paid`.
+    starter: |
+      import pandas as pd
+
+
+      def urgent(orders):
+          rows = orders[orders["amount"] >= 1000 and not orders["paid"]]
+          return rows["number"].tolist()
+    solution: |
+      import pandas as pd
+
+
+      def urgent(orders):
+          rows = orders[(orders["amount"] >= 1000) & ~orders["paid"]]
+          return rows["number"].tolist()
+    hints:
+      - The words `and` and `not` need one true or false value. A column has many.
+      - Use `&` and `~`. They work on each row. Put brackets around the comparison.
+    explanation: |
+      `and` asks whether the whole column is true, and pandas refuses to guess the answer. `&` compares the two columns row by row, and `~` reverses each value. The brackets are needed, because `&` is calculated before `>=`.
+    tests:
+      - name: one unpaid large order
+        code: |
+          table = pd.DataFrame({"number": [1, 2, 3, 4], "amount": [1500, 1000, 999, 4000], "paid": [True, False, False, True]})
+          assert urgent(table) == [2], urgent(table)
+      - name: several orders, in the same order as the table
+        code: |
+          table = pd.DataFrame({"number": [9, 5], "amount": [2000, 1200], "paid": [False, False]})
+          assert urgent(table) == [9, 5], urgent(table)
+      - name: everything is paid
+        code: |
+          table = pd.DataFrame({"number": [7], "amount": [5000], "paid": [True]})
+          assert urgent(table) == [], urgent(table)
+
+  - id: total-per-shop
+    title: From a table to a dictionary
+    type: implement
     difficulty: medium
     prompt: |
-      An application needs packaging at runtime. Contributors use pytest and Ruff. Where should those requirements go in `pyproject.toml`?
-    hints:
-      - "Separate runtime requirements from contributor tools."
-    explanation: |
-      Put packaging in `[project].dependencies`. Put pytest and Ruff in a development dependency group. Users of the application do not need its test runner or linter.
+      Write `totals(rows)`. The input is a list of dictionaries with the keys `shop` and `amount`. An amount can be `None`. Leave such rows out. Return a dictionary from each shop to its total. A shop that has only missing amounts does not appear.
 
-  - id: numpy-or-list
-    title: NumPy or a Python list?
-    type: concept
+      Use pandas. `dropna(subset=["amount"])` removes the rows where the amount is missing. The list has at least one row.
+    starter: |
+      import pandas as pd
+
+
+      def totals(rows):
+          table = pd.DataFrame(rows)
+          return {}
+    solution: |
+      import pandas as pd
+
+
+      def totals(rows):
+          table = pd.DataFrame(rows).dropna(subset=["amount"])
+          return table.groupby("shop")["amount"].sum().to_dict()
+    hints:
+      - Group by the shop, select the column `amount` and call `sum`.
+      - The result is a pandas Series. It has a method `to_dict`.
+    explanation: |
+      Without `dropna`, pandas also leaves missing values out of a sum, but a shop with only missing amounts would get a total of zero. The two cases mean different things in a report. For a list this small, a loop and a dictionary would do the same without pandas.
+    tests:
+      - name: two shops
+        code: |
+          rows = [{"shop": "Pune", "amount": 120}, {"shop": "Goa", "amount": 80}, {"shop": "Pune", "amount": 30}]
+          assert totals(rows) == {"Pune": 150, "Goa": 80}, totals(rows)
+      - name: missing amounts
+        code: |
+          rows = [{"shop": "Pune", "amount": 50}, {"shop": "Pune", "amount": None}, {"shop": "Goa", "amount": None}]
+          assert totals(rows) == {"Pune": 50}, totals(rows)
+
+  - id: check-a-registration
+    title: Check a registration form
+    type: real-world
     difficulty: medium
     prompt: |
-      A script adds five numbers once. Another program performs large matrix calculations. Which one should investigate NumPy?
-    hints:
-      - "Consider scale and the type of operations."
-    explanation: |
-      A list and built-in arithmetic suit five numbers. NumPy is useful for array and matrix operations at scale, especially when the surrounding project already uses its numerical ecosystem.
+      A form sends its data as a dictionary. Write a Pydantic model `Registration` with these fields.
 
-  - id: choose-dataframe
-    title: Clean a table
+      - `name` is text with at least one character.
+      - `age` is an integer of 18 or more.
+      - `city` is text, and is `"Pune"` if the form leaves it out.
+
+      Then write `problems(data)`. It returns a sorted list of the names of the wrong fields, or an empty list if the data is correct.
+    starter: |
+      from pydantic import BaseModel, Field, ValidationError
+
+
+      class Registration(BaseModel):
+          name: str
+          age: int
+
+
+      def problems(data):
+          return []
+    solution: |
+      from pydantic import BaseModel, Field, ValidationError
+
+
+      class Registration(BaseModel):
+          name: str = Field(min_length=1)
+          age: int = Field(ge=18)
+          city: str = "Pune"
+
+
+      def problems(data):
+          try:
+              Registration.model_validate(data)
+          except ValidationError as error:
+              return sorted(problem["loc"][0] for problem in error.errors())
+          return []
+    hints:
+      - "`Field` accepts `min_length` for text, and `ge` for greater than or equal to."
+      - Each item of `error.errors()` is a dictionary. The first item of its `loc` is the field name.
+    explanation: |
+      The rules are written next to the fields, and Pydantic reports all the problems of one form together. It also converted the age from text to an integer. Whether 18 is the right limit is still your decision.
+    tests:
+      - name: correct data with a default city
+        code: |
+          data = {"name": "Asha", "age": "21"}
+          assert problems(data) == [], problems(data)
+          person = Registration.model_validate(data)
+          assert person.age == 21 and person.city == "Pune", person
+      - { name: two wrong fields, call: 'problems({"name": "", "age": 17})', expected: '["age", "name"]' }
+      - { name: a missing field, call: 'problems({"name": "Ravi"})', expected: '["age"]' }
+      - { name: not a number, call: 'problems({"name": "Ravi", "age": "old"})', expected: '["age"]' }
+
+  - id: read-the-documentation
+    title: A library you have not used
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Open the [Pillow documentation](https://pillow.readthedocs.io/en/stable/reference/Image.html) and find the method `Image.thumbnail`. Read what it does to the shape of the image, what it returns, and what happens to a small image.
+
+      Then write `small_copy(image, side)`. It returns a copy that fits into a square with the given side. The original image must stay the same.
+    starter: |
+      from PIL import Image
+
+
+      def small_copy(image, side):
+          return image.thumbnail((side, side))
+    solution: |
+      from PIL import Image
+
+
+      def small_copy(image, side):
+          copy = image.copy()
+          copy.thumbnail((side, side))
+          return copy
+    hints:
+      - The documentation says that the method modifies the image in place. What does such a method usually return?
+    explanation: |
+      `thumbnail` changes the image itself and returns `None`, as `list.sort` does. It keeps the proportions, and it never makes an image larger. With a new library, look for three things in the documentation of a method. They are the return value, whether the object is changed, and the limits.
+    tests:
+      - { name: a wide photograph, call: 'small_copy(Image.new("RGB", (400, 200)), 100).size', expected: '(100, 50)' }
+      - { name: a small image keeps its size, call: 'small_copy(Image.new("RGB", (30, 20)), 100).size', expected: '(30, 20)' }
+      - name: the original image
+        code: |
+          photo = Image.new("RGB", (400, 200))
+          small_copy(photo, 50)
+          assert photo.size == (400, 200), "Do not change the original"
+
+  - id: review-a-package
+    title: A request for a new package
     type: concept
     difficulty: hard
     prompt: |
-      A report joins labelled tables, selects rows and fills missing values. Which DataFrame package might you try first? What other choice could you compare?
-    hints:
-      - "Compare pandas and Polars using representative data."
-    explanation: |
-      pandas is a common starting point for labelled tables and data cleaning. Polars offers a different expression API and query engine. Compare the operations, data size, ecosystem and team experience.
+      A colleague wants to add the package `quick-dates` to your company's application. It converts dates such as `05/08/2026` into ISO format. It has 2 million downloads, its last release was three years ago, and it needs eleven other packages. Its page does not mention a licence.
 
-  - id: validate-boundary
-    title: Validate input at a boundary
-    type: concept
-    difficulty: hard
-    prompt: |
-      An API receives a JSON object containing a quantity. Why might the team use Pydantic, and what decisions still belong to the application?
-    hints:
-      - "Parsing does not define business rules."
+      What do you answer?
     explanation: |
-      Pydantic can parse values into a typed model and report invalid fields. The application still defines meaningful constraints, handles errors and decides what values mean. Small fixed input may need only standard-library checks.
+      The task is one line with the standard library. `datetime.strptime(text, "%d/%m/%Y").date().isoformat()` does it, so the package is not needed.
+
+      Say why the other facts matter too. Without a licence, you have no clear permission to use the code in a product. After three years without a release, it may fail on a new Python version, and a security problem may stay open. Each of the eleven other packages needs the same trust. The number of downloads answers none of these questions.
+
+      If the task were larger, such as reading dates in many languages, the answer could change. Then compare maintained libraries, try one on real data, and write down why you chose it.

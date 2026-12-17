@@ -80,6 +80,8 @@ A **dependency** is another distribution a project needs. If you install a repor
 
 A **specifier** limits which releases pip may select. Quote requirements on the command line because shells give special meanings to characters such as `>`.
 
+<Compare label="Version specifiers">
+
 | Requirement | Meaning |
 | --- | --- |
 | `packaging` | Any version allowed by the installer and your Python |
@@ -87,6 +89,8 @@ A **specifier** limits which releases pip may select. Quote requirements on the 
 | `packaging>=24.2,<26` | At least 24.2 and below 26 |
 | `packaging!=24.1` | Exclude one release |
 | `packaging~=24.2` | At least 24.2 and below 25 |
+
+</Compare>
 
 A comma means both conditions must hold. The number of components matters for `~=`.
 

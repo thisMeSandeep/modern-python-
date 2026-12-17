@@ -74,7 +74,7 @@ items:
     type: real-world
     difficulty: medium
     prompt: |
-      Write `local_time(seconds)`. Given a POSIX timestamp in seconds, return the time in Asia/Kolkata as `YYYY-MM-DD HH:MM`. The answer must be independent of the computer’s local zone.
+      Write `local_time(seconds)`. Given a POSIX timestamp in seconds, return the time in Asia/Kolkata as `YYYY-MM-DD HH:MM`. The answer must be independent of the computer's local zone.
     starter: |
       from datetime import datetime
       from zoneinfo import ZoneInfo

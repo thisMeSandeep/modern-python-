@@ -126,15 +126,15 @@ Return the fee in rupees for a non-negative number of late days.
 
 [PEP 257](https://peps.python.org/pep-0257/) describes docstring conventions. Use a brief summary on the first line. For a longer explanation, leave a blank line after the summary. Mention units, side effects and exceptions when they affect the caller.
 
-A comment saying “subtract one” would repeat the code. The reason for the extra day helps a future maintainer decide whether to keep it.
+A comment saying "subtract one" would repeat the code. The reason for the extra day helps a future maintainer decide whether to keep it.
 
 ## One place for a rule
 
-**DRY** stands for “Don't Repeat Yourself”. Keep one authoritative definition of a rule. If the report and the admission form both need the same pass rule, call `passed` from both.
+**DRY** stands for "Don't Repeat Yourself". Keep one authoritative definition of a rule. If the report and the admission form both need the same pass rule, call `passed` from both.
 
 Two similar expressions can also describe independent rules. A minimum pass mark of 40 and a minimum attendance of 40 days might change separately. Giving them a common constant called `MINIMUM` would connect two unrelated decisions.
 
-**YAGNI** stands for “You Aren't Gonna Need It”. Avoid building features only because you might want them later. If the school prints one report, start with a function. Wait for a second format before deciding what the formats share.
+**YAGNI** stands for "You Aren't Gonna Need It". Avoid building features only because you might want them later. If the school prints one report, start with a function. Wait for a second format before deciding what the formats share.
 
 <Callout type="mistake" title="an option for every new request">
 A call such as `report(rows, True, False, True)` is hard to review. Give the options [keyword-only names](/learn/functions/function-arguments/#keyword-only-parameters). If the options select completely different jobs, consider separate functions.

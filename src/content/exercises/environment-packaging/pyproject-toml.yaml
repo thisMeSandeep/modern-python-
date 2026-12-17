@@ -48,6 +48,52 @@ items:
 
       Merge these keys into the existing tables. The test group stays in the source project.
 
+  - id: with-extras
+    title: Requirements for a chosen extra
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `requirements(text, extras)`. It receives the text of a `pyproject.toml` file and a list of extra names. Return the normal dependencies, followed by those of each extra in the given order. Both tables in the file are optional. Raise `KeyError` for an extra that the project does not have.
+    starter: |
+      import tomllib
+
+
+      def requirements(text, extras):
+          return tomllib.loads(text)["project"]["dependencies"]
+    solution: |
+      import tomllib
+
+
+      def requirements(text, extras):
+          project = tomllib.loads(text)["project"]
+          result = list(project.get("dependencies", []))
+          available = project.get("optional-dependencies", {})
+          for name in extras:
+              result += available[name]
+          return result
+    hints:
+      - The extras are in `project["optional-dependencies"]`.
+      - Use `get` with a default for the keys that can be missing.
+    explanation: |
+      This is what an installer reads for `release-desk[colour]`. Development groups are in a different table, so they cannot appear in the result.
+    tests:
+      - name: one extra
+        code: |
+          text = """
+          [project]
+          name = "shop"
+          dependencies = ["packaging"]
+          [project.optional-dependencies]
+          colour = ["rich"]
+          excel = ["openpyxl"]
+          [dependency-groups]
+          test = ["pytest"]
+          """
+          assert requirements(text, []) == ["packaging"], requirements(text, [])
+          assert requirements(text, ["excel", "colour"]) == ["packaging", "openpyxl", "rich"]
+      - { name: no dependencies, call: 'requirements("project.name = \"a\"", [])', expected: '[]' }
+      - { name: an unknown extra, call: 'requirements("project.name = \"a\"", ["colour"])', raises: KeyError }
+
   - id: include
     title: Reuse a test group
     type: concept
