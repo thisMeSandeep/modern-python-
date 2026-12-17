@@ -1,0 +1,36 @@
+---
+import Icon from './Icon.astro';
+
+interface Target {
+  title: string;
+  /** Missing until the page exists. */
+  href?: string;
+}
+interface Props {
+  label: string;
+  previous?: Target;
+  next?: Target;
+}
+const { label, previous, next } = Astro.props;
+const sides = [
+  { name: 'Previous', target: previous },
+  { name: 'Next', target: next },
+];
+---
+
+<nav class="chapter-nav" aria-label={label}>
+  {sides.map(({ name, target }) => {
+    if (!target) return <span />;
+    const Tag = target.href ? 'a' : 'div';
+    return (
+      <Tag class={`chapter-nav-${name.toLowerCase()}`} href={target.href}>
+        <span class="label">
+          {name === 'Previous' && <Icon name="arrow-left" size={14} />}
+          <span>{target.href ? name : `${name}, coming soon`}</span>
+          {name === 'Next' && <Icon name="arrow-right" size={14} />}
+        </span>
+        <span class="chapter-nav-title">{target.title}</span>
+      </Tag>
+    );
+  })}
+</nav>

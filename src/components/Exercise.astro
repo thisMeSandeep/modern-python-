@@ -1,5 +1,6 @@
 ---
 import type { Exercise } from '../content.config';
+import CopyButton from '../islands/CopyButton';
 import ExerciseRunner from '../islands/ExerciseRunner';
 import PredictOutput from '../islands/PredictOutput';
 import { renderMarkdown, renderPython } from '../lib/render';
@@ -27,7 +28,9 @@ const solution = 'solution' in exercise && (await renderPython(exercise.solution
 
 <section class="exercise" id={`exercise-${exercise.id}`}>
   <h3>
-    {number}. {exercise.title}
+    <a class="heading-link" href={`#exercise-${exercise.id}`}>
+      {number}. {exercise.title}
+    </a>
   </h3>
   <p class="exercise-meta">
     <span class="badge">{labels[exercise.type]}</span>
@@ -52,7 +55,12 @@ const solution = 'solution' in exercise && (await renderPython(exercise.solution
   ))}
   <details>
     <summary>{exercise.type === 'concept' ? 'Show answer' : 'Show solution'}</summary>
-    {solution && <Fragment set:html={solution} />}
+    {'solution' in exercise && (
+      <div class="copyable">
+        <Fragment set:html={solution} />
+        <CopyButton client:visible text={exercise.solution} />
+      </div>
+    )}
     {'output' in exercise && <pre class="plain-output">{exercise.output.trimEnd()}</pre>}
     <Fragment set:html={explanation} />
   </details>

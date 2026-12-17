@@ -780,7 +780,7 @@ Pattern matching; walrus operator; f-string formatting; `decimal` and `fractions
 /learn/<section-slug>/<chapter-slug>/#<concept-slug>    A concept
 /learn/<section-slug>/<chapter-slug>/#exercise-<id>     An exercise
 /playground/                          Python playground
-/playground/?example=<chapter>/<id>   Open a chapter example in the playground
+/playground/#code=<program>           Open a program in the playground
 /search/                              Search page (also available as a global dialog)
 ```
 

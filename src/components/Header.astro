@@ -2,15 +2,18 @@
 import Search from '../islands/Search';
 import Icon from './Icon.astro';
 import PythonMark from './PythonMark.astro';
+import XLink from './XLink.astro';
 
 interface Props {
   hasSidebar: boolean;
+  /** Uses the full window width, like the page below it. */
+  wide: boolean;
 }
-const { hasSidebar } = Astro.props;
+const { hasSidebar, wide } = Astro.props;
 ---
 
 <header class="site-header">
-  <div class:list={['site-header-inner', !hasSidebar && 'site-header-narrow']}>
+  <div class:list={['site-header-inner', !wide && 'site-header-narrow']}>
     {hasSidebar && (
       <button
         type="button"
@@ -22,16 +25,25 @@ const { hasSidebar } = Astro.props;
         <span class="visually-hidden">Curriculum</span>
       </button>
     )}
-    <a class="brand" href="/">
+    <a class="brand" href="/" aria-label="Modern Python, home">
       <PythonMark />
       <span>Modern Python</span>
     </a>
     <div class="site-header-actions">
+      <a
+        class="header-link"
+        href="/playground/"
+        aria-current={Astro.url.pathname === '/playground/' ? 'page' : undefined}
+      >
+        <Icon name="terminal" size={20} />
+        <span>Playground</span>
+      </a>
       <button type="button" class="search-button" data-open-search>
         <Icon name="search" />
         <span>Search</span>
         <kbd>/</kbd>
       </button>
+      <XLink />
       <button type="button" class="icon-button" data-theme-toggle>
         <span data-icon="light">
           <Icon name="sun" size={20} />
@@ -106,40 +118,5 @@ const { hasSidebar } = Astro.props;
     document.addEventListener('keydown', (event) => event.key === 'Escape' && closeDrawer());
     wide.addEventListener('change', update);
     update();
-  }
-
-  // Reading progress, on chapter pages only.
-  const article = document.querySelector<HTMLElement>('[data-chapter]');
-  const bar = document.querySelector<HTMLElement>('[data-reading-progress]')!;
-  if (article) {
-    bar.hidden = false;
-    const draw = () => {
-      const distance = article.offsetTop + article.offsetHeight - innerHeight;
-      const progress = distance > 0 ? Math.min(1, Math.max(0, scrollY / distance)) : 1;
-      bar.style.transform = `scaleX(${progress})`;
-    };
-    addEventListener('scroll', draw, { passive: true });
-    addEventListener('resize', draw);
-    draw();
-  }
-
-  // Marks the current heading in "On this page".
-  const links = new Map(
-    [...document.querySelectorAll<HTMLAnchorElement>('.toc-side a')].map((link) => [
-      link.hash.slice(1),
-      link,
-    ]),
-  );
-  const targets = [...links.keys()].flatMap((id) => document.getElementById(id) ?? []);
-  if (targets.length) {
-    const mark = () => {
-      const current = targets.findLast((item) => item.getBoundingClientRect().top < 140);
-      for (const [id, link] of links) {
-        if (id === current?.id) link.setAttribute('aria-current', 'true');
-        else link.removeAttribute('aria-current');
-      }
-    };
-    addEventListener('scroll', mark, { passive: true });
-    mark();
   }
 </script>

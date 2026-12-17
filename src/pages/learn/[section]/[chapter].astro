@@ -4,10 +4,14 @@ import Callout from '../../../components/Callout.astro';
 import Compare from '../../../components/Compare.astro';
 import Example from '../../../components/Example.astro';
 import Exercise from '../../../components/Exercise.astro';
+import H2 from '../../../components/H2.astro';
+import H3 from '../../../components/H3.astro';
 import Icon from '../../../components/Icon.astro';
+import PageNav from '../../../components/PageNav.astro';
 import Sidebar from '../../../components/Sidebar.astro';
 import Layout from '../../../layouts/Layout.astro';
 import { getCurriculum } from '../../../lib/curriculum';
+import { breadcrumbData } from '../../../lib/seo';
 
 export async function getStaticPaths() {
   const curriculum = await getCurriculum();
@@ -45,95 +49,187 @@ const contents = headings
   .map(({ depth, slug, text }) => ({ depth, slug, text }));
 if (exercises.length) contents.push({ depth: 2, slug: 'practice', text: 'Practice' });
 const minutes = Math.max(1, Math.round((chapter.body ?? '').split(/\s+/).length / 180));
-const neighbours = [
-  { label: 'Previous', chapter: previous },
-  { label: 'Next', chapter: next },
+const structuredData = [
+  {
+    '@type': 'LearningResource',
+    name: data.title,
+    description: data.summary,
+    url: new URL(link.href!, Astro.site).href,
+    inLanguage: 'en-IN',
+    learningResourceType: 'Tutorial',
+    educationalLevel: section.level,
+    teaches: data.outcomes,
+    timeRequired: `PT${minutes}M`,
+    isAccessibleForFree: true,
+    isPartOf: { '@type': 'Course', name: 'Modern Python', url: Astro.site?.href },
+  },
+  breadcrumbData(Astro.site, [
+    { name: 'Curriculum', path: '/' },
+    { name: section.title, path: section.href! },
+    { name: data.title, path: link.href! },
+  ]),
 ];
 ---
 
-<Layout title={`${data.title} | Modern Python`} description={data.summary} hasSidebar>
-  <div class="chapter-layout">
-    <Sidebar curriculum={curriculum} currentId={chapter.id} />
+<Layout
+  title={`${data.title} | Modern Python`}
+  description={data.summary}
+  hasSidebar
+  structuredData={structuredData}
+>
+  <Sidebar curriculum={curriculum} currentId={chapter.id} />
 
-    <main id="content" class="chapter-main">
-      <article class="prose" data-chapter data-pagefind-body>
-        <div class="chapter-top" data-pagefind-ignore>
-          <nav class="breadcrumb" aria-label="Breadcrumb">
-            <a href="/">Curriculum</a>
-            <Icon name="chevron" size={14} />
-            <a href={`/#${section.id}`}>{section.title}</a>
-          </nav>
-        </div>
-        <p class="label" data-pagefind-ignore>
-          <span>Chapter {link.number}</span>
-          {section.chapters.length > 0 && <span>{minutes} min read</span>}
-          {exercises.length > 0 && <span>{exercises.length} exercises</span>}
-        </p>
-        <h1>{data.title}</h1>
-        <p class="lead">{data.summary}</p>
+  <main id="content" class="chapter-main">
+    <article class="prose" data-chapter={chapter.id} data-pagefind-body>
+      <div class="chapter-top" data-pagefind-ignore>
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Curriculum</a>
+          <Icon name="chevron" size={14} />
+          <a href={section.href}>{section.title}</a>
+        </nav>
+        <button type="button" class="bookmark-button" data-bookmark aria-pressed="false">
+          <Icon name="bookmark" />
+          <span>Bookmark</span>
+        </button>
+      </div>
+      <p class="label" data-pagefind-ignore>
+        <span>Chapter {link.number}</span>
+        <span>{minutes} min read</span>
+        {exercises.length > 0 && <span>{exercises.length} exercises</span>}
+      </p>
+      <h1>{data.title}</h1>
+      <p class="lead">{data.summary}</p>
 
-        <section class="outcomes" aria-labelledby="outcomes">
-          <h2 id="outcomes" class="label">
-            What you will learn
-          </h2>
-          <ul>
-            {data.outcomes.map((outcome) => (
-              <li>{outcome}</li>
-            ))}
-          </ul>
+      <section class="outcomes" aria-labelledby="outcomes">
+        <h2 id="outcomes" class="label">
+          What you will learn
+        </h2>
+        <ul>
+          {data.outcomes.map((outcome) => (
+            <li>{outcome}</li>
+          ))}
+        </ul>
+      </section>
+
+      <details class="toc-inline" data-pagefind-ignore>
+        <summary>On this page</summary>
+        <ul>
+          {contents.map((item) => (
+            <li class={`toc-${item.depth}`}>
+              <a href={`#${item.slug}`}>{item.text}</a>
+            </li>
+          ))}
+        </ul>
+      </details>
+
+      <Content components={{ Callout, Compare, Example, h2: H2, h3: H3 }} />
+
+      {exercises.length > 0 && (
+        <section aria-labelledby="practice" data-pagefind-ignore>
+          <H2 id="practice">Practice</H2>
+          <p>Try each question before you open a hint or the solution.</p>
+          {exercises.map((exercise, index) => (
+            <Exercise exercise={exercise} number={index + 1} />
+          ))}
         </section>
+      )}
+    </article>
 
-        <details class="toc-inline" data-pagefind-ignore>
-          <summary>On this page</summary>
-          <ul>
-            {contents.map((item) => (
-              <li class={`toc-${item.depth}`}>
-                <a href={`#${item.slug}`}>{item.text}</a>
-              </li>
-            ))}
-          </ul>
-        </details>
+    <div class="complete">
+      <button
+        type="button"
+        class="button"
+        data-complete
+        aria-label="Mark as completed"
+        aria-pressed="false"
+      >
+        <Icon name="check" />
+        <span>Mark as completed</span>
+      </button>
+      <p>Mark the chapter when you can solve the practice questions on your own.</p>
+    </div>
 
-        <Content components={{ Callout, Compare, Example }} />
+    <PageNav label="Previous and next chapter" previous={previous} next={next} />
+  </main>
 
-        {exercises.length > 0 && (
-          <section aria-labelledby="practice" data-pagefind-ignore>
-            <h2 id="practice">Practice</h2>
-            <p>Try each question before you open a hint or the solution.</p>
-            {exercises.map((exercise, index) => (
-              <Exercise exercise={exercise} number={index + 1} />
-            ))}
-          </section>
-        )}
-      </article>
-
-      <nav class="chapter-nav" aria-label="Previous and next chapter">
-        {neighbours.map(({ label, chapter: target }) => {
-          if (!target) return <span />;
-          const Tag = target.href ? 'a' : 'div';
-          return (
-            <Tag class={`chapter-nav-${label.toLowerCase()}`} href={target.href}>
-              <span class="label">
-                {label === 'Previous' && <Icon name="arrow-left" size={14} />}
-                <span>{target.href ? label : `${label}, coming soon`}</span>
-                {label === 'Next' && <Icon name="arrow-right" size={14} />}
-              </span>
-              <span class="chapter-nav-title">{target.title}</span>
-            </Tag>
-          );
-        })}
-      </nav>
-    </main>
-
-    <nav class="toc-side" aria-label="On this page">
-      <p class="label">On this page</p>
-      <ul>
-        {contents.map((item) => (
-          <li class={`toc-${item.depth}`}>
-            <a href={`#${item.slug}`}>{item.text}</a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  </div>
+  <nav class="toc-side" aria-label="On this page">
+    <p class="label">On this page</p>
+    <ul>
+      {contents.map((item) => (
+        <li class={`toc-${item.depth}`}>
+          <a href={`#${item.slug}`}>{item.text}</a>
+        </li>
+      ))}
+    </ul>
+  </nav>
 </Layout>
+
+<script>
+  import { effect } from '@preact/signals';
+  import {
+    bookmarks,
+    completed,
+    recordReading,
+    toggleBookmark,
+    toggleCompleted,
+  } from '../../../lib/learner';
+
+  const article = document.querySelector<HTMLElement>('[data-chapter]')!;
+  const id = article.dataset.chapter!;
+
+  const bookmark = document.querySelector<HTMLButtonElement>('[data-bookmark]')!;
+  const complete = document.querySelector<HTMLButtonElement>('[data-complete]')!;
+  bookmark.addEventListener('click', () => toggleBookmark(id));
+  complete.addEventListener('click', () => toggleCompleted(id));
+  effect(() => bookmark.setAttribute('aria-pressed', String(bookmarks.value.includes(id))));
+  effect(() => {
+    const done = completed.value.includes(id);
+    complete.setAttribute('aria-pressed', String(done));
+    complete.classList.toggle('button-solid', done);
+    complete.querySelector('span')!.textContent = done ? 'Completed' : 'Mark as completed';
+  });
+
+  // Reading position: the bar in the header, the current heading, and the saved place.
+  const bar = document.querySelector<HTMLElement>('[data-reading-progress]')!;
+  bar.hidden = false;
+  const links = new Map(
+    [...document.querySelectorAll<HTMLAnchorElement>('.toc-side a')].map((link) => [
+      link.hash.slice(1),
+      link,
+    ]),
+  );
+  const targets = [...links.keys()].flatMap((name) => document.getElementById(name) ?? []);
+  let heading: string | undefined;
+  let saving: ReturnType<typeof setTimeout> | undefined;
+
+  const measure = () => {
+    const distance = article.offsetTop + article.offsetHeight - innerHeight;
+    return distance > 0 ? Math.min(1, Math.max(0, scrollY / distance)) : 1;
+  };
+  const draw = () => {
+    bar.style.transform = `scaleX(${measure()})`;
+    heading = targets.findLast((item) => item.getBoundingClientRect().top < 140)?.id;
+    for (const [name, link] of links) {
+      if (name === heading) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+  };
+  const savePlace = () => {
+    clearTimeout(saving);
+    saving = undefined;
+    recordReading(id, { read: measure() * 100, heading });
+  };
+  addEventListener(
+    'scroll',
+    () => {
+      draw();
+      saving ??= setTimeout(savePlace, 1000);
+    },
+    { passive: true },
+  );
+  addEventListener('resize', draw);
+  addEventListener('pagehide', () => saving && savePlace());
+  draw();
+  // Records the visit. The saved place changes only when the learner scrolls.
+  recordReading(id);
+</script>

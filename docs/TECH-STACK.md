@@ -72,7 +72,7 @@ Install the latest release within these major versions at project start, and pin
 ## 4. Interactive UI
 
 - **Preact islands** (`client:visible` or `client:idle`) for runnable examples, exercises, the progress and bookmark controls, the sidebar's progress state and the search dialog. The playground uses `client:only="preact"`.
-- **Shared state:** `@preact/signals` in plain TypeScript modules (progress, bookmarks, recent chapters, theme, saved code). Islands on the same page share them with no provider component. A `storage` event listener keeps several open tabs in step.
+- **Shared state:** `@preact/signals` in plain TypeScript modules (`src/lib/learner.ts`: completed chapters, bookmarks and reading position). Islands and page scripts share them with no provider component. A `storage` event listener keeps several open tabs in step.
 - **No router and no client-side page transitions to start with.** Normal page loads are fast for static HTML, and this keeps navigation simple and accessible.
 - **Accessibility:** Native elements first (`<details>` for hints and solutions, `<button>`, `<dialog>` for search). Visible focus rings, skip link, landmarks and keyboard shortcuts that can be turned off.
 
@@ -135,7 +135,7 @@ Install the latest release within these major versions at project start, and pin
 ## 9. Storage
 
 - **`localStorage`** for preferences, progress, bookmarks, recent chapters and saved playground code. All of this data is small.
-- **Versioned keys** (`pylearn:v1:progress`) with a small migration function. Reading progress and chapter completion are stored separately, as the goal requires.
+- **Versioned keys** (`modern-python:v1:completed`). A change of format gets a new version number. Reading progress and chapter completion are stored separately, as the goal requires.
 - Reads are guarded, so private browsing or full storage never breaks the page.
 - **IndexedDB is not used** at the start. Add it only if we later store large data such as many saved snippets.
 

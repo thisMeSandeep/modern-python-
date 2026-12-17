@@ -4,6 +4,7 @@ import type { TestResult } from '../workers/protocol';
 import Icon from './Icon';
 import Editor from './editor/Editor';
 import Console from './runner/Console';
+import StopButton from './runner/StopButton';
 import { useRunner } from './runner/use-runner';
 
 interface Props {
@@ -18,12 +19,14 @@ export default function ExerciseRunner({ title, starter, tests }: Props) {
   const runner = useRunner();
 
   const run = () => {
+    if (runner.active) return;
     setResults(undefined);
     void runner.run(code);
   };
   const check = async () => {
+    if (runner.active) return;
     setResults(undefined);
-    setResults((await runner.test(code, tests)).results);
+    setResults((await runner.test(code, tests))?.results);
   };
   const passed = results?.filter((result) => result.passed).length ?? 0;
 
@@ -31,35 +34,34 @@ export default function ExerciseRunner({ title, starter, tests }: Props) {
     <div class="exercise-runner">
       <Editor code={code} label={`Your code for ${title}`} onChange={setCode} onRun={run} />
       <div class="toolbar">
-        {runner.active ? (
-          <button type="button" class="code-button code-button-stop" onClick={runner.stop}>
-            <Icon name="stop" />
-            <span>Stop</span>
-          </button>
-        ) : (
-          <>
-            <button type="button" class="code-button code-button-main" onClick={check}>
-              <Icon name="check" />
-              <span>Check answer</span>
-            </button>
-            <button type="button" class="code-button" onClick={run}>
-              <Icon name="play" />
-              <span>Run</span>
-            </button>
-            <button
-              type="button"
-              class="code-button"
-              onClick={() => {
-                setCode(starter);
-                setResults(undefined);
-                runner.clear();
-              }}
-            >
-              <Icon name="reset" />
-              <span>Reset</span>
-            </button>
-          </>
-        )}
+        <button
+          type="button"
+          class="code-button code-button-main"
+          aria-disabled={runner.active}
+          onClick={check}
+        >
+          <Icon name="check" />
+          <span>Check answer</span>
+        </button>
+        <button type="button" class="code-button" aria-disabled={runner.active} onClick={run}>
+          <Icon name="play" />
+          <span>Run</span>
+        </button>
+        <StopButton runner={runner} />
+        <button
+          type="button"
+          class="code-button"
+          aria-disabled={runner.active}
+          onClick={() => {
+            if (runner.active) return;
+            setCode(starter);
+            setResults(undefined);
+            runner.clear();
+          }}
+        >
+          <Icon name="reset" />
+          <span>Reset</span>
+        </button>
       </div>
       {!results && <Console runner={runner} />}
       <div role="status">

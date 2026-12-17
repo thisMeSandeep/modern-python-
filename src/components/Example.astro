@@ -1,6 +1,7 @@
 ---
 // Write one ```python block inside, then an optional ```text block with the expected output.
 // `pnpm validate:content` checks that the output is correct.
+// ExampleRunner uses client:idle, because its wrapper has no box for client:visible to watch.
 import ExampleRunner from '../islands/ExampleRunner';
 
 interface Props {
@@ -21,6 +22,6 @@ const { title, runtime = 'browser', stdin } = Astro.props;
   </figcaption>
   <slot />
   {runtime === 'browser' && (
-    <ExampleRunner client:visible label={title} stdin={stdin?.split('\n') ?? []} />
+    <ExampleRunner client:idle label={title} stdin={stdin?.split('\n') ?? []} />
   )}
 </figure>

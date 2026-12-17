@@ -18,3 +18,12 @@ export function save(key: string, value: unknown): void {
     // Private browsing or full storage. The page still works without saving.
   }
 }
+
+/** Calls back when another tab changes the value. */
+export function watch(key: string, onChange: () => void): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('storage', (event) => {
+    // The key is null when all storage is cleared.
+    if (event.key === null || event.key === PREFIX + key) onChange();
+  });
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { playgroundHref } from '../lib/playground-link';
 import CopyButton from './CopyButton';
 import Icon from './Icon';
 import Editor from './editor/Editor';
@@ -77,6 +78,14 @@ export default function ExampleRunner({ label, stdin }: Props) {
           </button>
         )}
         <CopyButton text={code} />
+        <a
+          class="code-button"
+          href={playgroundHref(code)}
+          title="Open in the playground"
+          aria-label="Open in the playground"
+        >
+          <Icon name="terminal" />
+        </a>
       </div>
       <Console runner={runner} />
     </div>

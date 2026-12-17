@@ -1,0 +1,26 @@
+---
+import type { SectionLink } from '../lib/curriculum';
+
+// Shown after the learner completes the first chapter of the section.
+interface Props {
+  section: SectionLink;
+}
+const ids = Astro.props.section.chapters.filter((chapter) => chapter.href).map(({ id }) => id);
+---
+
+<p class="section-progress" data-section-progress={ids.join(' ')} hidden></p>
+
+<script>
+  import { effect } from '@preact/signals';
+  import { completed } from '../lib/learner';
+
+  const items = document.querySelectorAll<HTMLElement>('[data-section-progress]');
+  effect(() => {
+    for (const item of items) {
+      const ids = item.dataset.sectionProgress!.split(' ');
+      const done = ids.filter((id) => completed.value.includes(id)).length;
+      item.hidden = done === 0;
+      item.textContent = `${done} of ${ids.length} completed`;
+    }
+  });
+</script>

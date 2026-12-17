@@ -1,0 +1,23 @@
+---
+import Icon from './Icon.astro';
+
+// A tick that appears when the learner has completed the chapter.
+interface Props {
+  id: string;
+}
+---
+
+<span class="done-mark" data-done={Astro.props.id} hidden>
+  <Icon name="check" size={16} />
+  <span class="visually-hidden">Completed</span>
+</span>
+
+<script>
+  import { effect } from '@preact/signals';
+  import { completed } from '../lib/learner';
+
+  const marks = document.querySelectorAll<HTMLElement>('[data-done]');
+  effect(() => {
+    for (const mark of marks) mark.hidden = !completed.value.includes(mark.dataset.done!);
+  });
+</script>

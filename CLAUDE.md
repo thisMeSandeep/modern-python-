@@ -47,7 +47,7 @@ Update this list if a name changes.
 - Keep the design calm: serif headings, sage green accent, thin borders, few boxes. See `docs/TECH-STACK.md`, section 5.
 - Add icons to `src/lib/icons.ts`. Do not use emoji or an icon package.
 - Use design tokens for colours and spacing. Check both light and dark themes.
-- Use `localStorage` only through the helper in `src/lib/`. Keep reading progress separate from chapter completion.
+- Use `localStorage` only through `src/lib/storage.ts`. Completion, bookmarks and reading position are in `src/lib/learner.ts`. Keep reading progress separate from chapter completion.
 - Navigation, progress and search must come from the content collections. Never hard-code a chapter list.
 - URLs use slugs without numbers. Do not change a published slug.
 

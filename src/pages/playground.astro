@@ -1,0 +1,17 @@
+---
+import Playground from '../islands/Playground';
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Python Playground | Modern Python"
+  description="Write and run Python 3.14 in your browser. Nothing to install. Includes input, charts, NumPy and pandas, and your code is saved on your device."
+  wide
+>
+  <main id="content" class="playground-page">
+    <h1>Playground</h1>
+    <Playground client:only="preact">
+      <p slot="fallback">The playground needs JavaScript to run Python in your browser.</p>
+    </Playground>
+  </main>
+</Layout>

@@ -1,0 +1,20 @@
+---
+import XLogo from '../assets/x-formerly-twitter.svg';
+
+interface Props {
+  showName?: boolean;
+}
+const { showName = false } = Astro.props;
+const account = 'DevSandeepSingh';
+---
+
+<a
+  class="x-link"
+  href={`https://x.com/${account}`}
+  target="_blank"
+  rel="me noopener"
+  aria-label={`@${account} on X`}
+>
+  <XLogo width={showName ? 13 : 16} height={showName ? 13 : 16} aria-hidden="true" />
+  {showName && <span>@{account}</span>}
+</a>

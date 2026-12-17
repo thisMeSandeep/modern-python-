@@ -1,6 +1,9 @@
 ---
+import DoneMark from '../components/DoneMark.astro';
 import Icon from '../components/Icon.astro';
 import PythonArt from '../components/PythonArt.astro';
+import SectionProgress from '../components/SectionProgress.astro';
+import Dashboard from '../islands/Dashboard';
 import Layout from '../layouts/Layout.astro';
 import { getCurriculum, parts } from '../lib/curriculum';
 
@@ -8,12 +11,28 @@ const curriculum = await getCurriculum();
 const chapters = curriculum.flatMap((section) => section.chapters);
 // Until chapter 1.1 is written, the button names the chapter that it opens.
 const first = chapters.find((chapter) => chapter.href);
+const written = chapters.flatMap(({ id, number, title, href }) =>
+  href ? { id, number, title, href } : [],
+);
+const description =
+  'A structured Python course with short explanations, examples that run in your browser, and practice questions in every chapter.';
+const structuredData = [
+  {
+    '@type': 'Course',
+    name: 'Modern Python',
+    description,
+    url: Astro.site?.href,
+    inLanguage: 'en-IN',
+    isAccessibleForFree: true,
+  },
+];
 const unwritten = chapters.some((chapter) => !chapter.href);
 ---
 
 <Layout
   title="Modern Python: learn Python from the basics to professional code"
-  description="A structured Python course with short explanations, examples that run in your browser, and practice questions in every chapter."
+  description={description}
+  structuredData={structuredData}
 >
   <main id="content" class="page">
     <section class="hero">
@@ -34,12 +53,18 @@ const unwritten = chapters.some((chapter) => !chapter.href);
           )}
           <button type="button" class="button" data-open-search>
             <Icon name="search" />
-            <span>Search the course</span>
+            <span>Search</span>
           </button>
+          <a class="button" href="/playground/">
+            <Icon name="terminal" />
+            <span>Open the playground</span>
+          </a>
         </div>
       </div>
       <PythonArt />
     </section>
+
+    <Dashboard client:only="preact" chapters={written} />
 
     <nav class="part-nav" aria-label="Parts of the course">
       {parts.map((part, index) => (
@@ -62,15 +87,19 @@ const unwritten = chapters.some((chapter) => !chapter.href);
             <section class="course-section" id={section.id}>
               <div class="course-heading">
                 <span class="course-number">{section.number}</span>
-                <h3>{section.title}</h3>
+                <h3>{section.href ? <a href={section.href}>{section.title}</a> : section.title}</h3>
                 <p>{section.summary}</p>
+                {section.href && <SectionProgress section={section} />}
               </div>
               <ol>
                 {section.chapters.map((chapter) => (
                   <li>
                     <span class="course-number">{chapter.number}</span>
                     {chapter.href ? (
-                      <a href={chapter.href}>{chapter.title}</a>
+                      <>
+                        <a href={chapter.href}>{chapter.title}</a>
+                        <DoneMark id={chapter.id} />
+                      </>
                     ) : (
                       <span class="unwritten">{chapter.title}</span>
                     )}

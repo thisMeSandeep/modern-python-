@@ -36,6 +36,11 @@ export interface SectionLink {
   part: number;
   title: string;
   summary: string;
+  level: string;
+  /** Text for search engines. */
+  description: string;
+  /** Missing until the section has a written chapter. */
+  href?: string;
   chapters: ChapterLink[];
 }
 
@@ -44,13 +49,8 @@ export async function getCurriculum(): Promise<SectionLink[]> {
   const written = new Map((await getCollection('chapters')).map((entry) => [entry.id, entry]));
   const sections = (await getCollection('sections')).sort((a, b) => a.data.order - b.data.order);
 
-  const curriculum = sections.map(({ id: sectionId, data }) => ({
-    id: sectionId,
-    number: data.order,
-    part: data.part,
-    title: data.title,
-    summary: data.summary,
-    chapters: data.chapters.map(({ slug, title }, index): ChapterLink => {
+  const curriculum = sections.map(({ id: sectionId, data }): SectionLink => {
+    const chapters = data.chapters.map(({ slug, title }, index): ChapterLink => {
       const id = `${sectionId}/${slug}`;
       const entry = written.get(id);
       written.delete(id);
@@ -61,8 +61,19 @@ export async function getCurriculum(): Promise<SectionLink[]> {
         href: entry && `/learn/${id}/`,
         entry,
       };
-    }),
-  }));
+    });
+    return {
+      id: sectionId,
+      number: data.order,
+      part: data.part,
+      title: data.title,
+      summary: data.summary,
+      level: data.level,
+      description: `${data.summary} Section ${data.order} of the Modern Python course, with ${data.chapters.length} chapters.`,
+      href: chapters.some((chapter) => chapter.href) ? `/learn/${sectionId}/` : undefined,
+      chapters,
+    };
+  });
 
   if (written.size) {
     throw new Error(`Add these chapters to their section file: ${[...written.keys()].join(', ')}`);

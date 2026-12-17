@@ -27,7 +27,7 @@ The code is written. Ticked items work in a browser. Tick the others after tryin
 - [x] Load Pyodide in a Web Worker on the first Run
 - [x] Stream output and show readable errors
 - [ ] Stop a running program, including an infinite loop
-- [ ] Support `input()`
+- [x] Support `input()`
 - [ ] Run exercise tests and show the result of each test
 - [ ] Add the fallback for pages without cross-origin isolation
 
@@ -42,26 +42,24 @@ The code is written. Ticked items work in a browser. Tick the others after tryin
 
 **Design**
 - [x] Design tokens, typography, and light, dark and system themes
-- [ ] Responsive layout for phone, tablet and desktop
-
-The home page, chapter page, search dialog and sidebar are designed and built. Tick them after trying them in a browser.
+- [x] Responsive layout for phone, tablet and desktop
 
 **Pages**
-- [ ] Home page: curriculum, progress, continue learning, search, playground link
-- [ ] Section overview page
-- [ ] Chapter page: sidebar, table of contents, breadcrumbs, previous and next links, reading progress bar
-- [ ] Playground: editor, console, input, Run, Stop, Reset, Copy, Clear, resizable panels, shortcuts, autosave
-- [ ] Open a chapter example in the playground
+- [x] Home page: curriculum, progress, continue learning, search, playground link
+- [x] Section overview page
+- [x] Chapter page: sidebar, table of contents, breadcrumbs, previous and next links, reading progress bar
+- [x] Playground: editor, console, input, Run, Stop, Reset, Copy, Clear, resizable panels, shortcuts, autosave
+- [x] Open a chapter example in the playground
 
 **Learning features**
-- [ ] Chapter completion, kept separate from reading progress
-- [ ] Section and overall progress
-- [ ] Bookmarks, recent chapters and resume
-- [ ] Copy buttons, and links to headings and concepts
-- [ ] Pagefind search dialog
+- [x] Chapter completion, kept separate from reading progress
+- [x] Section and overall progress
+- [x] Bookmarks, recent chapters and resume
+- [x] Copy buttons, and links to headings and concepts
+- [x] Pagefind search dialog
 
 **SEO**
-- [ ] Titles, descriptions, canonical URLs, structured data, sitemap and `robots.txt`
+- [x] Titles, descriptions, canonical URLs, structured data, sitemap and `robots.txt`
 
 **Done when:** Every feature works with the one real chapter, on a phone, and using only the keyboard.
 

@@ -22,6 +22,7 @@ export function useRunner() {
   const [finished, setFinished] = useState(false);
   const pending = useRef<ConsoleEntry[]>([]);
   const frame = useRef(0);
+  const busy = useRef(false);
 
   const flush = () => {
     cancelAnimationFrame(frame.current);
@@ -57,6 +58,9 @@ export function useRunner() {
   };
 
   const perform = async (action: (handlers: python.RunHandlers) => Promise<RunResult>) => {
+    // The keyboard shortcut also works during a run. Stop comes first.
+    if (busy.current) return undefined;
+    busy.current = true;
     clear();
     setActive(true);
     const result = await action({
@@ -66,6 +70,7 @@ export function useRunner() {
     const notice = NOTICES[result.outcome];
     if (notice) write('notice', notice);
     flush();
+    busy.current = false;
     setImages(result.images);
     setWaitingForInput(false);
     setActive(false);

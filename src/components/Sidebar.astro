@@ -1,9 +1,11 @@
 ---
 import type { SectionLink } from '../lib/curriculum';
+import DoneMark from './DoneMark.astro';
 import Icon from './Icon.astro';
 
 interface Props {
   curriculum: SectionLink[];
+  /** A chapter id, or "<section>/" on a section page. */
   currentId: string;
 }
 const { curriculum, currentId } = Astro.props;
@@ -44,11 +46,22 @@ const { curriculum, currentId } = Astro.props;
         <span>{section.title}</span>
       </summary>
       <ol>
+        {section.href && (
+          <li>
+            <a
+              href={section.href}
+              aria-current={currentId === `${section.id}/` ? 'page' : undefined}
+            >
+              Overview
+            </a>
+          </li>
+        )}
         {section.chapters.map((chapter) => (
           <li>
             {chapter.href ? (
               <a href={chapter.href} aria-current={chapter.id === currentId ? 'page' : undefined}>
-                {chapter.title}
+                <span>{chapter.title}</span>
+                <DoneMark id={chapter.id} />
               </a>
             ) : (
               <span class="unwritten">{chapter.title}</span>

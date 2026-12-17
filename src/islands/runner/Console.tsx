@@ -19,7 +19,12 @@ export default function Console({ runner }: { runner: Runner }) {
     if (waitingForInput) input.current?.focus();
   }, [waitingForInput]);
   useEffect(() => {
-    if (output.current) output.current.scrollTop = output.current.scrollHeight;
+    const pre = output.current;
+    if (!pre) return;
+    pre.scrollTop = pre.scrollHeight;
+    // In the playground the whole panel scrolls.
+    const panel = pre.closest('.playground-output');
+    if (panel) panel.scrollTop = panel.scrollHeight;
   }, [entries]);
 
   if (!active && !finished) return null;

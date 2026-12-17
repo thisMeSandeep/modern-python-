@@ -1,0 +1,81 @@
+---
+import DoneMark from '../../../components/DoneMark.astro';
+import Icon from '../../../components/Icon.astro';
+import PageNav from '../../../components/PageNav.astro';
+import SectionProgress from '../../../components/SectionProgress.astro';
+import Sidebar from '../../../components/Sidebar.astro';
+import Layout from '../../../layouts/Layout.astro';
+import { getCurriculum } from '../../../lib/curriculum';
+import { breadcrumbData } from '../../../lib/seo';
+
+export async function getStaticPaths() {
+  const curriculum = await getCurriculum();
+  return curriculum.flatMap((section, index) =>
+    section.href
+      ? {
+          params: { section: section.id },
+          props: {
+            curriculum,
+            section,
+            previous: curriculum[index - 1],
+            next: curriculum[index + 1],
+          },
+        }
+      : [],
+  );
+}
+
+const { curriculum, section, previous, next } = Astro.props;
+---
+
+<Layout
+  title={`${section.title} | Modern Python`}
+  description={section.description}
+  hasSidebar
+  structuredData={[
+    breadcrumbData(Astro.site, [
+      { name: 'Curriculum', path: '/' },
+      { name: section.title, path: section.href! },
+    ]),
+  ]}
+>
+  <Sidebar curriculum={curriculum} currentId={`${section.id}/`} />
+  <main id="content" class="chapter-main">
+    <div class="prose">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Curriculum</a>
+        <Icon name="chevron" size={14} />
+        <span aria-current="page">{section.title}</span>
+      </nav>
+      <p class="label">
+        <span>Section {section.number}</span>
+        <span>{section.level}</span>
+        <span>{section.chapters.length} chapters</span>
+      </p>
+      <h1>{section.title}</h1>
+      <p class="lead">{section.summary}</p>
+      <SectionProgress section={section} />
+    </div>
+
+    <ol class="section-chapters">
+      {section.chapters.map((chapter) => (
+        <li>
+          <span class="course-number">{chapter.number}</span>
+          <div>
+            <h2>
+              {chapter.href ? (
+                <a href={chapter.href}>{chapter.title}</a>
+              ) : (
+                <span class="unwritten">{chapter.title}</span>
+              )}
+              {chapter.href && <DoneMark id={chapter.id} />}
+            </h2>
+            <p>{chapter.entry?.data.summary ?? 'Coming soon'}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <PageNav label="Previous and next section" previous={previous} next={next} />
+  </main>
+</Layout>

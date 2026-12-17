@@ -1,5 +1,6 @@
 ---
 import { Font } from 'astro:assets';
+import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
 import '../styles/tokens.css';
 import '../styles/base.css';
@@ -9,9 +10,27 @@ import '../styles/code.css';
 interface Props {
   title: string;
   description: string;
+  /** The page starts with <Sidebar>. The footer then stays beside it, not below it. */
   hasSidebar?: boolean;
+  wide?: boolean;
+  noindex?: boolean;
+  /** Schema.org objects for search engines. */
+  structuredData?: object[];
 }
-const { title, description, hasSidebar = false } = Astro.props;
+const {
+  title,
+  description,
+  hasSidebar = false,
+  wide = hasSidebar,
+  noindex = false,
+  structuredData = [],
+} = Astro.props;
+const url = new URL(Astro.url.pathname, Astro.site);
+// Escaped, so that text from a chapter cannot close the script tag.
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': structuredData,
+}).replaceAll('<', '\\u003c');
 ---
 
 <!doctype html>
@@ -20,7 +39,14 @@ const { title, description, hasSidebar = false } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url} />}
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta property="og:site_name" content="Modern Python" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    {structuredData.length > 0 && <script is:inline type="application/ld+json" set:html={jsonLd} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>{title}</title>
     <Font cssVariable="--font-inter" />
@@ -40,13 +66,17 @@ const { title, description, hasSidebar = false } = Astro.props;
     <a class="skip-link" href="#content">
       Skip to content
     </a>
-    <Header hasSidebar={hasSidebar} />
-    <slot />
-    <footer class="site-footer">
-      <div class="site-footer-inner">
-        <span class="brand">Modern Python</span>
-        <span>Read, run and practise. All Python code runs in your own browser.</span>
+    <Header hasSidebar={hasSidebar} wide={wide} />
+    {hasSidebar ? (
+      <div class="chapter-layout">
+        <slot />
+        <Footer />
       </div>
-    </footer>
+    ) : (
+      <>
+        <slot />
+        <Footer />
+      </>
+    )}
   </body>
 </html>

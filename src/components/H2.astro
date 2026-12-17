@@ -1,0 +1,10 @@
+---
+// Markdown headings link to themselves, so a learner can share the address.
+const { id } = Astro.props;
+---
+
+<h2 id={id}>
+  <a class="heading-link" href={`#${id}`}>
+    <slot />
+  </a>
+</h2>
