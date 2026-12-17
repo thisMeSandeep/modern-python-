@@ -1,0 +1,223 @@
+items:
+  - id: which-case
+    title: Which case matches?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Python runs only the first case that matches.
+    code: |
+      for value in [["a"], ["a", "b"], ["b", "a", "c"], []]:
+          match value:
+              case ["a", *rest]:
+                  print("starts with a,", len(rest), "more")
+              case [first, *_]:
+                  print("starts with", first)
+              case _:
+                  print("empty")
+    output: |
+      starts with a, 0 more
+      starts with a, 1 more
+      starts with b
+      empty
+    explanation: |
+      `*rest` can be empty, so the first pattern also matches `["a"]`. `*_` takes all other items without giving them a name. An empty list has no first item, so only the wildcard matches it.
+
+  - id: weekday-type
+    title: Working day or weekend
+    type: implement
+    difficulty: easy
+    prompt: |
+      Read the short name of a day, such as `Mon`. Use `match` to print `Weekend` for `Sat` and `Sun`, `Working day` for `Mon`, `Tue`, `Wed`, `Thu` and `Fri`, and `Unknown day` for anything else.
+    starter: |
+      day = input()
+    solution: |
+      day = input()
+
+      match day:
+          case "Sat" | "Sun":
+              print("Weekend")
+          case "Mon" | "Tue" | "Wed" | "Thu" | "Fri":
+              print("Working day")
+          case _:
+              print("Unknown day")
+    hints:
+      - '`|` joins several values in one case.'
+      - '`case _:` matches everything else.'
+    explanation: |
+      Without `case _`, a spelling mistake such as `Wedn` would print nothing, and nobody would notice it.
+    tests:
+      - { name: knows the weekend, stdin: Sun, stdout: Weekend }
+      - { name: knows a working day, stdin: Thu, stdout: Working day }
+      - { name: reports an unknown day, stdin: Wedn, stdout: Unknown day }
+
+  - id: calculator-command
+    title: Calculator commands
+    type: implement
+    difficulty: medium
+    prompt: |
+      Read one command and print the result:
+
+      - `add 5 7` prints `12`
+      - `double 6` prints `12`
+      - anything else prints `Error`
+
+      The numbers are whole numbers. Remember that `split` gives text.
+    starter: |
+      parts = input().split()
+    solution: |
+      parts = input().split()
+
+      match parts:
+          case ["add", a, b]:
+              print(int(a) + int(b))
+          case ["double", a]:
+              print(int(a) * 2)
+          case _:
+              print("Error")
+    hints:
+      - 'The pattern for the first command has three items: `["add", a, b]`.'
+      - Change the captured values with `int`.
+    explanation: |
+      The pattern checks the word and the number of items, and gives the other items a name. `add 5` has only two items, so it falls to the last case.
+    tests:
+      - { name: adds, stdin: add 5 7, stdout: '12' }
+      - { name: doubles, stdin: double 6, stdout: '12' }
+      - { name: needs two numbers to add, stdin: add 5, stdout: Error }
+      - { name: reports an empty line, stdin: "\n", stdout: Error }
+
+  - id: captured-constant
+    title: Everyone is an admin
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      This program prints `Full access` for every role. Correct it, so that only `admin` has full access. For the input `guest`, the output is `Read only`.
+    starter: |
+      ADMIN = "admin"
+      role = input()
+
+      match role:
+          case ADMIN:
+              print("Full access")
+
+      if role != ADMIN:
+          print("Read only")
+    solution: |
+      role = input()
+
+      match role:
+          case "admin":
+              print("Full access")
+          case _:
+              print("Read only")
+    hints:
+      - Does `case ADMIN:` compare the value, or capture it?
+      - A fixed text in quotes is always compared.
+    explanation: |
+      A plain name captures every value. It also changed `ADMIN` to the role of the user, so the second check failed too. Use the text itself, a name with a dot, or simply `if role == ADMIN:`. For one fixed value, `if` is the simplest solution.
+    tests:
+      - { name: gives an admin full access, stdin: admin, stdout: Full access }
+      - { name: gives a guest limited access, stdin: guest, stdout: Read only }
+
+  - id: payment-events
+    title: Payment messages
+    type: real-world
+    difficulty: medium
+    prompt: |
+      The list `events` has three kinds of messages. Complete the loop with `match`, and print one line for each event:
+
+      - paid: `Order 11: received 500`
+      - failed: `Order 12: failed (card expired)`
+      - any other status: `Order 13: no action`
+
+      Use the values from each event.
+    starter: |
+      events = [
+          {"order": 11, "status": "paid", "amount": 500},
+          {"order": 12, "status": "failed", "reason": "card expired"},
+          {"order": 13, "status": "pending"},
+      ]
+
+      for event in events:
+          pass
+    solution: |
+      events = [
+          {"order": 11, "status": "paid", "amount": 500},
+          {"order": 12, "status": "failed", "reason": "card expired"},
+          {"order": 13, "status": "pending"},
+      ]
+
+      for event in events:
+          match event:
+              case {"order": number, "status": "paid", "amount": amount}:
+                  print(f"Order {number}: received {amount}")
+              case {"order": number, "status": "failed", "reason": reason}:
+                  print(f"Order {number}: failed ({reason})")
+              case {"order": number}:
+                  print(f"Order {number}: no action")
+    hints:
+      - 'A dictionary pattern looks like this: `{"status": "paid", "amount": amount}`.'
+      - A pattern can ignore keys that you do not need.
+    explanation: |
+      Each pattern checks the status and takes out exactly the values that the message needs. The last pattern asks only for the order number, so it accepts every other status.
+    tests:
+      - name: prints the three messages
+        stdout: |
+          Order 11: received 500
+          Order 12: failed (card expired)
+          Order 13: no action
+
+  - id: guard-order
+    title: Transfer rules
+    type: implement
+    difficulty: hard
+    prompt: |
+      Read a command such as `transfer 500 ravi`. The balance is 2000. Use `match` with guards, and print:
+
+      - `Invalid amount` if the amount is not a whole number greater than 0
+      - `Not enough money` if it is more than the balance
+      - `Sent 500 to ravi` if everything is fine
+      - `Unknown command` for any other input
+    starter: |
+      balance = 2000
+      command = input()
+    solution: |
+      balance = 2000
+      command = input()
+
+      match command.split():
+          case ["transfer", amount, _] if not amount.isdigit() or int(amount) == 0:
+              print("Invalid amount")
+          case ["transfer", amount, _] if int(amount) > balance:
+              print("Not enough money")
+          case ["transfer", amount, name]:
+              print(f"Sent {amount} to {name}")
+          case _:
+              print("Unknown command")
+    hints:
+      - Check the invalid amounts first. After that, `int(amount)` is safe.
+      - '`"-5".isdigit()` is `False`.'
+    explanation: |
+      The order of the guards protects the program. When Python reaches the second case, the amount has only digits, so `int` cannot fail. In the first guard, `or` stops early for text, and `int` is not called.
+    tests:
+      - { name: sends money, stdin: transfer 500 ravi, stdout: Sent 500 to ravi }
+      - { name: finds text as the amount, stdin: transfer abc ravi, stdout: Invalid amount }
+      - { name: finds a negative amount, stdin: transfer -5 ravi, stdout: Invalid amount }
+      - { name: finds zero, stdin: transfer 0 ravi, stdout: Invalid amount }
+      - { name: checks the balance, stdin: transfer 2001 ravi, stdout: Not enough money }
+      - { name: needs a name, stdin: transfer 500, stdout: Unknown command }
+
+  - id: if-or-match
+    title: if, dictionary or match?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Choose `if`/`elif`, a dictionary or `match` for each task, and give a reason.
+
+      1. Show a message for a temperature below 10, from 10 to 30, and above 30.
+      2. Change a month number from 1 to 12 into its name.
+      3. Handle chat commands such as `/join room`, `/leave` and `/msg user text...`.
+      4. Check whether a user is logged in.
+    explanation: |
+      1. **`if`/`elif`.** The decision uses `<` and `>`. With `match`, every case would need a guard.
+      2. **A dictionary.** One value is changed into another, and there is no different action for each case.
+      3. **`match`.** The commands have different lengths, and the parts are needed afterwards: `case ["/msg", user, *words]:`.
+      4. **`if`.** There is only one question with two answers.

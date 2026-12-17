@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,7 @@ sys.path.insert(0, str(RUNNER_DIR))
 import runner  # noqa: E402
 
 TIMEOUT = 30
+STARTER_TIMEOUT = 3
 
 
 def echo_input():
@@ -39,8 +41,20 @@ def child():
         outcome = asyncio.run(runner.run_program(job["code"]))
         sys.exit(0 if outcome == "ok" else 1)
     solution = asyncio.run(runner.run_tests(job["code"], job["tests"]))
+
+    def report(starter):
+        print(json.dumps({"solution": solution, "starter": starter}), file=sys.__stdout__, flush=True)
+
+    def endless(*_):
+        """A starter may contain an endless loop on purpose. That counts as failing."""
+        report([{"passed": False}])
+        os._exit(0)
+
+    signal.signal(signal.SIGALRM, endless)
+    signal.alarm(STARTER_TIMEOUT)
     starter = asyncio.run(runner.run_tests(job["starter"], job["tests"]))
-    print(json.dumps({"solution": solution, "starter": starter}))
+    signal.alarm(0)
+    report(starter)
 
 
 def check(job):

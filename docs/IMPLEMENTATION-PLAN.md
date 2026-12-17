@@ -77,7 +77,7 @@ Write the chapters in curriculum order.
 - [x] First three chapters, then a review of tone and depth before continuing
 - [x] 1. Getting Started (4)
 - [x] 2. Variables, Data Types and Operators (5)
-- [ ] 3. Control Flow (3)
+- [x] 3. Control Flow (3)
 - [ ] 4. Built-in Data Structures (8)
 - [ ] 5. Functions and Scope (5, with 5.2 already written)
 - [ ] 6. Exception Handling (3)

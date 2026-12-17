@@ -1,0 +1,253 @@
+items:
+  - id: loop-bug-average
+    title: 'Loop bug 1: average'
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program should print the average of the three marks, `70.0`. It prints something else. Correct it.
+    starter: |
+      marks = [60, 70, 80]
+
+      for mark in marks:
+          total = 0
+          total += mark
+
+      print(total / len(marks))
+    solution: |
+      marks = [60, 70, 80]
+      total = 0
+
+      for mark in marks:
+          total += mark
+
+      print(total / len(marks))
+    hints:
+      - How many times does `total = 0` run?
+    explanation: |
+      `total` was set to zero in every round, so only the last mark remained. A value that collects something must be created before the loop.
+    tests:
+      - { name: prints the average, stdout: '70.0' }
+
+  - id: loop-bug-search
+    title: 'Loop bug 2: search'
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program searches for a name in a list. For `Meera`, it should print only `Found`. For `Kiran`, it should print only `Not found`. Now it prints several lines. Correct it.
+    starter: |
+      names = ["Asha", "Ravi", "Meera", "John"]
+      wanted = input()
+
+      for name in names:
+          if name == wanted:
+              print("Found")
+          else:
+              print("Not found")
+    solution: |
+      names = ["Asha", "Ravi", "Meera", "John"]
+      wanted = input()
+
+      for name in names:
+          if name == wanted:
+              print("Found")
+              break
+      else:
+          print("Not found")
+    hints:
+      - When can the program be sure that the name is **not** in the list?
+      - The `else` of a loop runs when there was no `break`.
+    explanation: |
+      The old program answered after every name. It can say `Not found` only after it has checked all of them. `if wanted in names:` is the shortest correct solution, and the best one in real code.
+    tests:
+      - { name: finds Meera, stdin: Meera, stdout: Found }
+      - { name: finds the first name, stdin: Asha, stdout: Found }
+      - { name: does not find Kiran, stdin: Kiran, stdout: Not found }
+
+  - id: loop-bug-remove
+    title: 'Loop bug 3: removing items'
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program should remove all empty strings. One of them remains. Correct it, so that it prints `['a', 'b', 'c']`.
+    starter: |
+      lines = ["a", "", "", "b", "", "c"]
+
+      for line in lines:
+          if line == "":
+              lines.remove(line)
+
+      print(lines)
+    solution: |
+      lines = ["a", "", "", "b", "", "c"]
+      cleaned = []
+
+      for line in lines:
+          if line != "":
+              cleaned.append(line)
+
+      print(cleaned)
+    hints:
+      - What happens to the positions of the later items when one is removed?
+      - Build a new list.
+    explanation: |
+      After a removal, the next item moves to the current position, and the loop goes to the one after it. So an item is skipped. With a new list, the original does not change during the loop.
+    tests:
+      - { name: 'removes all empty strings', stdout: "['a', 'b', 'c']" }
+
+  - id: fizzbuzz
+    title: FizzBuzz
+    type: interview
+    difficulty: medium
+    prompt: |
+      Read a number `n`. Print the numbers from 1 to `n`, each on its own line, with these changes:
+
+      - `Fizz` for a number that can be divided by 3
+      - `Buzz` for a number that can be divided by 5
+      - `FizzBuzz` for a number that can be divided by both
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+
+      for number in range(1, n + 1):
+          if number % 15 == 0:
+              print("FizzBuzz")
+          elif number % 3 == 0:
+              print("Fizz")
+          elif number % 5 == 0:
+              print("Buzz")
+          else:
+              print(number)
+    hints:
+      - Which condition must come first?
+    explanation: |
+      15 can be divided by 3, so `Fizz` would be printed if that condition came first. A number that can be divided by both 3 and 5 can be divided by 15.
+    tests:
+      - name: prints 15 lines
+        stdin: '15'
+        stdout: "1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz"
+      - { name: works for 1, stdin: '1', stdout: '1' }
+
+  - id: fizzbuzz-rules
+    title: FizzBuzz with changing rules
+    type: interview
+    difficulty: hard
+    prompt: |
+      The interviewer adds a rule: `Jazz` for 7. Numbers such as 21 give `FizzJazz`, and 105 gives `FizzBuzzJazz`. More rules may follow.
+
+      Read one number, and print its text. Write the program so that a new rule needs only one new item in `rules`.
+    starter: |
+      rules = [(3, "Fizz"), (5, "Buzz"), (7, "Jazz")]
+      number = int(input())
+    solution: |
+      rules = [(3, "Fizz"), (5, "Buzz"), (7, "Jazz")]
+      number = int(input())
+
+      text = ""
+      for divisor, word in rules:
+          if number % divisor == 0:
+              text += word
+
+      print(text or number)
+    hints:
+      - Start with an empty text, and add each word that applies.
+      - What does `text or number` give when the text is empty?
+    explanation: |
+      With `elif`, three rules need a case for each combination, and the number of cases doubles with every new rule. Here, each rule is independent. At the end, an empty text is falsy, so `or` gives the number.
+    tests:
+      - { name: works for 21, stdin: '21', stdout: FizzJazz }
+      - { name: works for 105, stdin: '105', stdout: FizzBuzzJazz }
+      - { name: works for 10, stdin: '10', stdout: Buzz }
+      - { name: works for 8, stdin: '8', stdout: '8' }
+
+  - id: guessing-game
+    title: Number guessing game
+    type: real-world
+    difficulty: hard
+    prompt: |
+      The secret number is 37, and the player has 5 attempts. Read one guess on each line:
+
+      - Print `Too low` or `Too high` for a wrong guess.
+      - For the right guess, print for example `Correct in 3 attempts`, and stop.
+      - If all 5 attempts are used, print `Game over. The number was 37`.
+
+      Afterwards, you can replace the fixed number in the playground: write `import random` at the top, and `secret = random.randint(1, 100)`.
+    starter: |
+      secret = 37
+      max_attempts = 5
+    solution: |
+      secret = 37
+      max_attempts = 5
+
+      for attempt in range(1, max_attempts + 1):
+          guess = int(input())
+          if guess == secret:
+              print(f"Correct in {attempt} attempts")
+              break
+          print("Too low" if guess < secret else "Too high")
+      else:
+          print(f"Game over. The number was {secret}")
+    hints:
+      - The number of attempts is known, so a `for` loop fits.
+      - What runs only when a loop ends without `break`?
+    explanation: |
+      `break` ends the game after the right guess. The `else` of the loop runs only if that never happened. During the development of a game, a fixed number makes the program easy to check.
+    tests:
+      - name: the player wins at the third attempt
+        stdin: "50\n20\n37"
+        stdout: "Too high\nToo low\nCorrect in 3 attempts"
+      - name: the player loses
+        stdin: "1\n2\n3\n4\n5"
+        stdout: "Too low\nToo low\nToo low\nToo low\nToo low\nGame over. The number was 37"
+      - name: the last attempt counts
+        stdin: "1\n2\n3\n4\n37"
+        stdout: "Too low\nToo low\nToo low\nToo low\nCorrect in 5 attempts"
+
+  - id: robot-commands
+    title: A robot that follows commands
+    type: real-world
+    difficulty: hard
+    prompt: |
+      A robot starts at position 0. Read commands until `stop`, and use `match`:
+
+      - `forward 5` adds 5 to the position, and `back 2` subtracts 2.
+      - `say hello to all` prints the words after `say`.
+      - `where` prints the position, such as `Position: 3`.
+      - `stop` prints `Stopped at 3`, and ends the program.
+      - Anything else prints `Unknown: ` and the whole command.
+
+      The numbers are always whole numbers.
+    starter: |
+      position = 0
+
+      while True:
+          command = input()
+    solution: |
+      position = 0
+
+      while True:
+          command = input()
+          match command.split():
+              case ["forward", steps]:
+                  position += int(steps)
+              case ["back", steps]:
+                  position -= int(steps)
+              case ["say", *words]:
+                  print(" ".join(words))
+              case ["where"]:
+                  print("Position:", position)
+              case ["stop"]:
+                  print("Stopped at", position)
+                  break
+              case _:
+                  print("Unknown:", command)
+    hints:
+      - '`["say", *words]` takes any number of words.'
+      - '`break` inside a `case` leaves the `while` loop.'
+    explanation: |
+      Each command has its own shape, so `match` fits well here. `match` itself has no `break`. The `break` belongs to the loop around it.
+    tests:
+      - name: follows the commands
+        stdin: "forward 5\nback 2\nwhere\nsay hello to all\njump\nstop"
+        stdout: "Position: 3\nhello to all\nUnknown: jump\nStopped at 3"
+      - { name: can stop at once, stdin: stop, stdout: Stopped at 0 }

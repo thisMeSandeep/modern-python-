@@ -1,0 +1,280 @@
+---
+title: Conditionals
+summary: Make decisions with if, elif and else, keep the conditions simple, and avoid code that is nested too deeply.
+runtime: browser
+outcomes:
+  - Choose between several cases with if, elif and else.
+  - Put the conditions in the correct order.
+  - Use a conditional expression for a simple choice between two values.
+  - Replace nested conditions with flat code that is easier to read.
+prerequisites:
+  - data-types/none-truthiness-conversion
+concepts:
+  - { id: making-a-decision, title: if and else }
+  - { id: several-cases, title: elif }
+  - { id: separate-questions, title: Several if statements }
+  - { id: choosing-a-value, title: Conditional expression }
+  - { id: nested-conditions, title: Nested conditions and guard clauses }
+  - { id: simpler-conditions, title: Combining and simplifying conditions }
+---
+
+Until now, most of your programs ran every line, from top to bottom. Useful programs make decisions: give a discount only to members, show an error only when something is wrong. Python does this with `if`.
+
+## Making a decision
+
+`if` runs a block only when its condition is true. `else` runs its block in all other cases.
+
+<Example title="Two possibilities">
+
+```python
+balance = 800
+price = 950
+
+if balance >= price:
+    print("Payment successful")
+else:
+    print("Not enough money")
+    print("You need", price - balance, "more")
+```
+
+```text
+Not enough money
+You need 150 more
+```
+
+</Example>
+
+Exactly one of the two blocks runs. `else` is optional. Without it, Python simply continues after the block when the condition is false.
+
+The condition can be any expression. Python checks whether its value is [truthy or falsy](/learn/data-types/none-truthiness-conversion/#truthy-and-falsy-values).
+
+A block cannot be empty. If you want to write its content later, put `pass` there. `pass` does nothing.
+
+## Several cases
+
+For more than two cases, add `elif`, which is short for "else if".
+
+<Example title="Grades">
+
+```python
+marks = 78
+
+if marks >= 90:
+    grade = "A"
+elif marks >= 75:
+    grade = "B"
+elif marks >= 50:
+    grade = "C"
+else:
+    grade = "D"
+
+print(grade)
+```
+
+```text
+B
+```
+
+</Example>
+
+Python checks the conditions from top to bottom, runs the block of the **first** true condition, and skips the rest. `78 >= 50` is also true, but Python never gets there.
+
+This is why the second condition can be `marks >= 75` and not `75 <= marks < 90`. When Python reaches it, we already know that the marks are below 90.
+
+<Callout type="mistake" title="the wrong order">
+If `marks >= 50` came first, every student with 50 or more would get a C, and the conditions for A and B would never be used. When conditions overlap, put the strictest one first.
+</Callout>
+
+## Separate questions
+
+An `if` with `elif` asks **one** question with several answers. If the questions do not depend on each other, use separate `if` statements.
+
+<Example title="Both can be true">
+
+```python
+temperature = 38
+humidity = 85
+
+if temperature > 35:
+    print("Heat warning")
+if humidity > 80:
+    print("Humidity warning")
+```
+
+```text
+Heat warning
+Humidity warning
+```
+
+</Example>
+
+With `elif` in place of the second `if`, the humidity warning would be lost on every hot day.
+
+## Choosing a value
+
+Sometimes the only decision is which of two values to use. A **conditional expression** does this in one line.
+
+<Example title="One of two values">
+
+```python
+age = 15
+ticket = 50 if age < 18 else 120
+print(ticket)
+
+count = 1
+print(f"{count} item{'' if count == 1 else 's'}")
+```
+
+```text
+50
+1 item
+```
+
+</Example>
+
+The form is `value_if_true if condition else value_if_false`. It is an expression, so you can use it wherever Python expects a value. The `else` part is always needed.
+
+Use it only for a short and simple choice. Do not put one conditional expression inside another. A normal `if` with `elif` is easier to read.
+
+## Nested conditions
+
+An `if` can be inside another `if`. This is sometimes necessary, but every level makes the code harder to follow.
+
+<Example title="Three levels deep">
+
+```python
+is_logged_in = True
+has_stock = True
+balance = 200
+
+if is_logged_in:
+    if has_stock:
+        if balance >= 500:
+            print("Order placed")
+        else:
+            print("Not enough money")
+    else:
+        print("Out of stock")
+else:
+    print("Please log in")
+```
+
+```text
+Not enough money
+```
+
+</Example>
+
+To find out when `Please log in` is printed, you must search for the `if` that belongs to the last `else`. The same logic can be flat. Deal with each problem first, and put the normal case at the end.
+
+<Example title="The same logic, flat">
+
+```python
+is_logged_in = True
+has_stock = True
+balance = 200
+
+if not is_logged_in:
+    print("Please log in")
+elif not has_stock:
+    print("Out of stock")
+elif balance < 500:
+    print("Not enough money")
+else:
+    print("Order placed")
+```
+
+```text
+Not enough money
+```
+
+</Example>
+
+Now each message is next to its reason.
+
+### Guard clauses
+
+Inside a function, you can go one step further. `return` ends the function at once. So you can check for each problem at the top, and leave immediately. Such a check is called a **guard clause**. [Defining Functions](/learn/functions/defining-functions/) explains `def` and `return`.
+
+<Example title="Leaving early">
+
+```python
+def delivery_charge(distance_km):
+    if distance_km <= 0:
+        return "Invalid distance"
+    if distance_km > 50:
+        return "We do not deliver there"
+
+    return 30 + distance_km * 5
+
+
+print(delivery_charge(80))
+print(delivery_charge(10))
+```
+
+```text
+We do not deliver there
+80
+```
+
+</Example>
+
+After the guard clauses, the rest of the function can trust its values. The main work is not indented, and it needs no `else`.
+
+## Simpler conditions
+
+Long conditions hide mistakes. These small changes help.
+
+**Do not compare with `True` or `False`.** Write `if is_active:` and `if not is_active:`.
+
+**Use `in` for several allowed values**, and a chained comparison for a range.
+
+**Do not use `if` to make a boolean.** The comparison is already `True` or `False`.
+
+<Example title="The comparison is the answer">
+
+```python
+age = 20
+
+if age >= 18:
+    is_adult = True
+else:
+    is_adult = False
+print(is_adult)
+
+is_adult = age >= 18
+print(is_adult)
+```
+
+```text
+True
+True
+```
+
+</Example>
+
+**Give a long condition a name.** The name says what the condition means.
+
+<Example title="Named conditions">
+
+```python
+age = 67
+day = "Tuesday"
+is_member = False
+
+is_senior = age >= 60
+is_discount_day = day in ("Tuesday", "Wednesday")
+
+if is_member or (is_senior and is_discount_day):
+    print("Discount: 20%")
+```
+
+```text
+Discount: 20%
+```
+
+</Example>
+
+**Be careful when you reverse a condition.** The opposite of `a and b` is `not a or not b`. The opposite of `a or b` is `not a and not b`. So "not (a member and a senior)" means "not a member, **or** not a senior".
+
+If you have many cases that only change one value into another, such as a day number into a name, a dictionary is shorter than a long `elif` chain. [Dictionaries](/learn/data-structures/dictionaries/) shows this. For cases that depend on the **shape** of the data, see [Pattern Matching](/learn/control-flow/pattern-matching/).

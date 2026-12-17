@@ -41,7 +41,7 @@ const test = z.union([
   // Expects an exception.
   z.strictObject({ name: z.string(), call: z.string(), raises: z.string() }),
   // Runs statements that use assert.
-  z.strictObject({ name: z.string(), code: z.string() }),
+  z.strictObject({ name: z.string(), stdin: z.string().optional(), code: z.string() }),
   // Runs the whole program and compares what it prints.
   z.strictObject({ name: z.string(), stdin: z.string().default(''), stdout: z.string() }),
 ]);

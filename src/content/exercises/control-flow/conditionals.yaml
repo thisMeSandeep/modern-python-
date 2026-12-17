@@ -1,0 +1,247 @@
+items:
+  - id: first-true-wins
+    title: The first true condition
+    type: predict-the-output
+    difficulty: easy
+    prompt: Which blocks run?
+    code: |
+      speed = 95
+
+      if speed > 60:
+          print("Fast")
+      elif speed > 90:
+          print("Very fast")
+
+      if speed > 80:
+          print("Fine: 1000")
+      print("End")
+    output: |
+      Fast
+      Fine: 1000
+      End
+    explanation: |
+      The first condition is true, so Python skips the `elif`, although `95 > 90` is also true. The second `if` is a separate question, so it is checked too. `Very fast` can never be printed, because the order of the conditions is wrong.
+
+  - id: ticket-by-age
+    title: Ticket price by age
+    type: implement
+    difficulty: easy
+    prompt: |
+      Read an age and print the ticket price:
+
+      - below 5: `0`
+      - from 5 to 17: `50`
+      - from 18 to 59: `120`
+      - 60 and above: `80`
+    starter: |
+      age = int(input())
+    solution: |
+      age = int(input())
+
+      if age < 5:
+          print(0)
+      elif age < 18:
+          print(50)
+      elif age < 60:
+          print(120)
+      else:
+          print(80)
+    hints:
+      - Start with the youngest group. Then each condition needs only one comparison.
+      - Check the ages at the edges, such as 5, 18 and 60.
+    explanation: |
+      After the first condition, every age is at least 5, so `age < 18` is enough for the second group. Most mistakes in such programs are at the edges, so the tests check them.
+    tests:
+      - { name: is free at 4, stdin: '4', stdout: '0' }
+      - { name: costs 50 at 5, stdin: '5', stdout: '50' }
+      - { name: costs 50 at 17, stdin: '17', stdout: '50' }
+      - { name: costs 120 at 18, stdin: '18', stdout: '120' }
+      - { name: costs 120 at 59, stdin: '59', stdout: '120' }
+      - { name: costs 80 at 60, stdin: '60', stdout: '80' }
+
+  - id: wrong-discount
+    title: The discount that is too small
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      Orders of 5000 or more should get 20%, and orders of 1000 or more should get 10%. A customer with an order of 6000 gets only 10%. Correct the program.
+
+      For the input `6000`, the output is `Discount: 20%`.
+    starter: |
+      amount = int(input())
+
+      if amount >= 1000:
+          discount = 10
+      elif amount >= 5000:
+          discount = 20
+      else:
+          discount = 0
+
+      print(f"Discount: {discount}%")
+    solution: |
+      amount = int(input())
+
+      if amount >= 5000:
+          discount = 20
+      elif amount >= 1000:
+          discount = 10
+      else:
+          discount = 0
+
+      print(f"Discount: {discount}%")
+    hints:
+      - Which condition does Python check first for 6000?
+    explanation: |
+      `6000 >= 1000` is true, so Python never reached the second condition. Put the strictest condition first.
+    tests:
+      - { name: gives 20% for 6000, stdin: '6000', stdout: 'Discount: 20%' }
+      - { name: gives 20% for exactly 5000, stdin: '5000', stdout: 'Discount: 20%' }
+      - { name: gives 10% for 1500, stdin: '1500', stdout: 'Discount: 10%' }
+      - { name: gives nothing for 999, stdin: '999', stdout: 'Discount: 0%' }
+
+  - id: one-or-many
+    title: One day or many days
+    type: implement
+    difficulty: easy
+    prompt: |
+      Read the number of days that are left. Print `1 day left` for one day, and for example `5 days left` for any other number. Use a conditional expression.
+    starter: |
+      days = int(input())
+    solution: |
+      days = int(input())
+      word = "day" if days == 1 else "days"
+      print(f"{days} {word} left")
+    hints:
+      - 'The form is `A if condition else B`.'
+    explanation: |
+      Only the word changes, so only the word is inside the conditional expression. In English, zero also takes the plural: `0 days left`.
+    tests:
+      - { name: works for 1, stdin: '1', stdout: 1 day left }
+      - { name: works for 5, stdin: '5', stdout: 5 days left }
+      - { name: works for 0, stdin: '0', stdout: 0 days left }
+
+  - id: flatten
+    title: Make it flat
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Rewrite this program without an `if` inside another `if`. The result must stay the same.
+
+      The program reads `yes` or `no` for a valid ticket, `yes` or `no` for an identity card, and the weight of the bag.
+    starter: |
+      has_ticket = input() == "yes"
+      has_id = input() == "yes"
+      bag_kg = float(input())
+
+      if has_ticket:
+          if has_id:
+              if bag_kg <= 15:
+                  print("Please board")
+              else:
+                  print("The bag is too heavy")
+          else:
+              print("Show your identity card")
+      else:
+          print("Buy a ticket first")
+    solution: |
+      has_ticket = input() == "yes"
+      has_id = input() == "yes"
+      bag_kg = float(input())
+
+      if not has_ticket:
+          print("Buy a ticket first")
+      elif not has_id:
+          print("Show your identity card")
+      elif bag_kg > 15:
+          print("The bag is too heavy")
+      else:
+          print("Please board")
+    hints:
+      - Deal with the problems first, in the same order as before.
+      - The opposite of `bag_kg <= 15` is `bag_kg > 15`.
+    explanation: |
+      Each message is now directly below its reason, and the normal case is at the end. To add another rule, you add one `elif`, and you do not need another level.
+    tests:
+      - name: everything is fine
+        stdin: "yes\nyes\n15"
+        stdout: Please board
+      - name: the bag is too heavy
+        stdin: "yes\nyes\n15.5"
+        stdout: The bag is too heavy
+      - name: the identity card is missing
+        stdin: "yes\nno\n20"
+        stdout: Show your identity card
+      - name: the ticket is missing
+        stdin: "no\nno\n20"
+        stdout: Buy a ticket first
+      - name: is written without nesting
+        stdin: "yes\nyes\n10"
+        code: |
+          import ast, linecache
+          tree = ast.parse("".join(linecache.getlines("main.py")))
+          for node in ast.walk(tree):
+              if isinstance(node, ast.If):
+                  assert not any(isinstance(child, ast.If) for child in node.body), "There is still an if inside another if"
+
+  - id: login-rules
+    title: Account check
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Read three lines: the user name, the password, and the number of wrong attempts so far. Print one message, and check the rules in this order:
+
+      1. An empty user name, or one with only spaces: `Enter a user name`
+      2. Three or more wrong attempts: `Account locked`
+      3. A password shorter than 8 characters: `Password is too short`
+      4. Otherwise: `Checking the password`
+    starter: |
+      name = input()
+      password = input()
+      attempts = int(input())
+    solution: |
+      name = input()
+      password = input()
+      attempts = int(input())
+
+      if not name.strip():
+          print("Enter a user name")
+      elif attempts >= 3:
+          print("Account locked")
+      elif len(password) < 8:
+          print("Password is too short")
+      else:
+          print("Checking the password")
+    hints:
+      - '`name.strip()` is an empty string when the name has only spaces.'
+      - An empty string is falsy.
+    explanation: |
+      The order matters. A locked account should not give any information about the password, so that check comes first.
+    tests:
+      - { name: finds an empty name, stdin: "   \nsecret123\n0", stdout: Enter a user name }
+      - { name: finds a locked account, stdin: "asha\nabc\n3", stdout: Account locked }
+      - { name: finds a short password, stdin: "asha\nabc\n1", stdout: Password is too short }
+      - { name: accepts 8 characters, stdin: "asha\nabcd1234\n2", stdout: Checking the password }
+
+  - id: opposite-condition
+    title: The exact opposite
+    type: concept
+    difficulty: hard
+    prompt: |
+      A shop gives free delivery when this is true:
+
+      ```python
+      total >= 500 and city == "Pune"
+      ```
+
+      Write the condition for the customers who must **pay** for delivery, without using `not (...)` around the whole condition. Then check it for a customer in Pune with a total of 300, and one in Delhi with a total of 900.
+    explanation: |
+      ```python
+      total < 500 or city != "Pune"
+      ```
+
+      To reverse an `and`, reverse each part and change `and` to `or`. The opposite of `>=` is `<`.
+
+      - Pune, 300: `300 < 500` is true, so the customer pays.
+      - Delhi, 900: `city != "Pune"` is true, so the customer pays.
+
+      A common mistake is `total < 500 and city != "Pune"`. With it, both customers would get free delivery. If you are not sure, `not (total >= 500 and city == "Pune")` is always correct, and an `else` is often the clearest solution.

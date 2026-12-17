@@ -1,0 +1,53 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={206}
+  label="A for loop with continue and break. The word continue goes back to the top of the loop for the next item. The word break leaves the loop and goes to the first line after it."
+  caption="continue goes to the next item. break leaves the loop, and also skips its else block."
+>
+  <defs>
+    <marker
+      id="loop-control-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-code" x="110" y="26">
+    for item in items:
+  </text>
+  <rect class="d-box" x="124" y="42" width="196" height="106" rx="6"></rect>
+  <text class="d-code" x="138" y="66">
+    if ...:
+  </text>
+  <text class="d-code" x="166" y="86">
+    continue
+  </text>
+  <text class="d-code" x="138" y="112">
+    if ...:
+  </text>
+  <text class="d-code" x="166" y="132">
+    break
+  </text>
+  <text class="d-code" x="110" y="182">
+    next line of the program
+  </text>
+
+  <path class="d-line" d="M158 81H84V21h20" marker-end="url(#loop-control-arrow)"></path>
+  <text class="d-note" x="76" y="55" text-anchor="end">
+    next item
+  </text>
+  <path class="d-line" d="M214 127h142v50h-36" marker-end="url(#loop-control-arrow)"></path>
+  <text class="d-note" x="366" y="156">
+    leaves the loop
+  </text>
+</Diagram>

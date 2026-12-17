@@ -1,0 +1,253 @@
+items:
+  - id: range-ends
+    title: Where does it end?
+    type: predict-the-output
+    difficulty: easy
+    prompt: The last number of a `range` is never included.
+    code: |
+      for n in range(2, 8, 2):
+          print(n, end=" ")
+      print()
+      for n in range(3, 0, -1):
+          print(n, end=" ")
+      print("go")
+    output: |
+      2 4 6 
+      3 2 1 go
+    explanation: |
+      `8` and `0` are the stop values, so they are not printed. `end=" "` keeps the numbers on one line, and the empty `print()` starts a new one.
+
+  - id: sum-of-even
+    title: Sum of the even numbers
+    type: implement
+    difficulty: easy
+    prompt: |
+      Read a whole number `n`, and print the sum of all even numbers from 1 to `n`, including `n`.
+
+      For the input `10`, the output is `30`, because 2 + 4 + 6 + 8 + 10 is 30.
+    starter: |
+      n = int(input())
+      total = 0
+    solution: |
+      n = int(input())
+      total = 0
+
+      for number in range(2, n + 1, 2):
+          total += number
+
+      print(total)
+    hints:
+      - A `range` with the step 2 gives only every second number.
+      - Is `n` itself included in your range?
+    explanation: |
+      `n + 1` is needed, because `range` does not include its end. `sum(range(2, n + 1, 2))` gives the same result in one line. You can also loop over all numbers and test `number % 2 == 0`.
+    tests:
+      - { name: works for 10, stdin: '10', stdout: '30' }
+      - { name: works for an odd number, stdin: '7', stdout: '12' }
+      - { name: works for 1, stdin: '1', stdout: '0' }
+
+  - id: never-ends
+    title: The countdown that never ends
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program should print `5 4 3 2 1` on separate lines, and then `Start`. If you run it, it prints `5` for ever, and you must press **Stop**. Correct it.
+    starter: |
+      count = 5
+
+      while count > 0:
+          print(count)
+      count -= 1
+
+      print("Start")
+    solution: |
+      count = 5
+
+      while count > 0:
+          print(count)
+          count -= 1
+
+      print("Start")
+    hints:
+      - Which line changes `count`? Is it inside the loop?
+    explanation: |
+      `count -= 1` was not indented, so it was after the loop and never ran. `for count in range(5, 0, -1):` gives the same result, and cannot become endless.
+    tests:
+      - name: counts down
+        stdout: |
+          5
+          4
+          3
+          2
+          1
+          Start
+
+  - id: no-index
+    title: Without an index
+    type: refactor
+    difficulty: medium
+    prompt: |
+      Rewrite the loop with `zip` and `enumerate`, without `range` and without square brackets in the loop. The output must stay the same.
+
+      Both functions together look like this: `for position, (a, b) in enumerate(zip(x, y), start=1):`
+    starter: |
+      players = ["Smriti", "Virat", "Harman"]
+      runs = [74, 51, 103]
+
+      for i in range(len(players)):
+          print(str(i + 1) + ". " + players[i] + ": " + str(runs[i]))
+    solution: |
+      players = ["Smriti", "Virat", "Harman"]
+      runs = [74, 51, 103]
+
+      for position, (player, score) in enumerate(zip(players, runs), start=1):
+          print(f"{position}. {player}: {score}")
+    hints:
+      - '`zip(players, runs)` gives one pair for each player.'
+      - An f-string replaces the many `+` signs and `str` calls.
+    explanation: |
+      Every value now has a name, and no index can be wrong. Add `strict=True` to `zip` if the two lists must have the same length.
+    tests:
+      - name: prints the same lines
+        stdout: |
+          1. Smriti: 74
+          2. Virat: 51
+          3. Harman: 103
+      - name: does not use range
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "range(" not in source, "Use enumerate and zip in place of range"
+
+  - id: shopping-total
+    title: Shopping total
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Read prices, one on each line, until the line is `done`. Skip every line that is not a whole number, and print `Skipped: ` with the text. At the end, print the total.
+
+      For the input `120`, `abc`, `80`, `done`, the output is:
+
+      ```text
+      Skipped: abc
+      Total: 200
+      ```
+    starter: |
+      total = 0
+
+      while True:
+          line = input()
+    solution: |
+      total = 0
+
+      while True:
+          line = input()
+          if line == "done":
+              break
+          if not line.isdigit():
+              print("Skipped:", line)
+              continue
+          total += int(line)
+
+      print("Total:", total)
+    hints:
+      - Use `break` for `done`, and `continue` for a line that is not a number.
+      - '`isdigit()` tells you whether the text has only digits.'
+    explanation: |
+      The two special cases come first, so the last line of the loop is the normal work. `while (line := input()) != "done":` is a good alternative to `while True` here.
+    tests:
+      - name: skips wrong lines
+        stdin: "120\nabc\n80\ndone"
+        stdout: |
+          Skipped: abc
+          Total: 200
+      - { name: works without any price, stdin: done, stdout: 'Total: 0' }
+
+  - id: prime-number
+    title: Prime number
+    type: interview
+    difficulty: medium
+    prompt: |
+      A prime number is greater than 1, and can be divided only by 1 and by itself. Read a number, and print `Prime` or `Not prime`.
+
+      Think about this: if no number up to the square root divides `n`, then no larger number does. So you can stop at `divisor * divisor > n`.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      is_prime = n > 1
+      divisor = 2
+
+      while divisor * divisor <= n:
+          if n % divisor == 0:
+              is_prime = False
+              break
+          divisor += 1
+
+      print("Prime" if is_prime else "Not prime")
+    hints:
+      - Start with the divisor 2. If `n % divisor == 0`, the number is not prime.
+      - '`1` is not prime, and `2` is.'
+    explanation: |
+      Divisors come in pairs, such as 4 × 25 for 100. One number of each pair is never larger than the square root, so it is enough to search up to there. For a number near one million, this needs at most 1000 rounds. `break` stops at the first divisor, because more are not needed.
+    tests:
+      - { name: 2 is prime, stdin: '2', stdout: Prime }
+      - { name: 1 is not prime, stdin: '1', stdout: Not prime }
+      - { name: 49 is not prime, stdin: '49', stdout: Not prime }
+      - { name: 97 is prime, stdin: '97', stdout: Prime }
+      - { name: is fast for a large number, stdin: '1000000007', stdout: Prime }
+
+  - id: loop-else
+    title: When does else run?
+    type: predict-the-output
+    difficulty: hard
+    prompt: Read the `else` of a loop as "no break".
+    code: |
+      for limit in [3, 10]:
+          for number in [4, 6, 8]:
+              if number > limit:
+                  print("Found", number)
+                  break
+          else:
+              print("Nothing above", limit)
+      else:
+          print("End")
+    output: |
+      Found 4
+      Nothing above 10
+      End
+    explanation: |
+      For the limit 3, the first number is already larger, so `break` ends the inner loop and its `else` is skipped. For 10, no number is larger, so the inner `else` runs. The `break` belongs only to the inner loop. The outer loop never had a `break`, so its own `else` runs too.
+
+  - id: star-triangle
+    title: A triangle of stars
+    type: implement
+    difficulty: hard
+    prompt: |
+      Read the number of rows, and print a centred triangle. For the input `4`:
+
+      ```text
+         *
+        ***
+       *****
+      *******
+      ```
+
+      Do not print spaces at the end of a line.
+    starter: |
+      rows = int(input())
+    solution: |
+      rows = int(input())
+
+      for row in range(1, rows + 1):
+          print(" " * (rows - row) + "*" * (2 * row - 1))
+    hints:
+      - Write down the number of spaces and stars for each row.
+      - The spaces go down by one, and the stars go up by two.
+    explanation: |
+      For row 1 of 4 there are 3 spaces and 1 star, for row 2 there are 2 spaces and 3 stars. So the numbers are `rows - row` and `2 * row - 1`. Finding such a rule on paper first is faster than trying numbers in the code.
+    tests:
+      - name: prints 4 rows
+        stdin: '4'
+        stdout: "   *\n  ***\n *****\n*******"
+      - { name: prints 1 row, stdin: '1', stdout: '*' }
