@@ -1,0 +1,463 @@
+---
+title: asyncio in Practice
+summary: Build an asynchronous service client that limits requests, handles failures and cancellation, and releases resources on time.
+runtime: partial
+outcomes:
+  - Run related tasks together and handle their failures.
+  - Put a time limit on a request and clean up after cancellation.
+  - Limit active requests and waiting jobs separately.
+  - Read an asynchronous stream and manage the lifetime of an HTTP client.
+prerequisites:
+  - concurrency/asyncio-fundamentals
+  - exceptions/exception-practices
+concepts:
+  - { id: a-group-of-related-tasks, title: TaskGroup }
+  - { id: when-one-task-fails, title: TaskGroup errors }
+  - { id: cancelling-a-task, title: Cancellation }
+  - { id: a-time-limit, title: asyncio.timeout }
+  - { id: limiting-active-requests, title: Semaphore }
+  - { id: a-queue-for-waiting-work, title: asyncio.Queue }
+  - { id: a-blocking-library, title: asyncio.to_thread }
+  - { id: asynchronous-iterators, title: async for }
+  - { id: asynchronous-context-managers, title: async with }
+  - { id: an-http-client, title: HTTPX }
+  - { id: finding-the-cause-of-a-delay, title: Common mistakes }
+---
+
+A bookshop shows stock from several branches. Some branches reply slowly, one can be offline and the customer may close the page halfway through. We need to decide what happens to every request in each of these cases.
+
+The browser examples use `asyncio.sleep` in place of a network call. The two examples marked for your computer use a real worker thread and an HTTP client respectively.
+
+## A group of related tasks
+
+Suppose a transfer needs the stock figures from both the sending branch and the receiving branch. One answer alone is of little use. A `TaskGroup`, available since Python 3.11, lets us manage the two tasks as one operation.
+
+<Example title="Wait for both branches">
+
+```python
+import asyncio
+
+
+async def stock(branch):
+    await asyncio.sleep(0.02)
+    return {"Pune": 8, "Goa": 3}[branch]
+
+
+async def main():
+    async with asyncio.TaskGroup() as group:
+        source = group.create_task(stock("Pune"))
+        destination = group.create_task(stock("Goa"))
+
+    print(source.result(), destination.result())
+
+
+await main()
+```
+
+```text
+8 3
+```
+
+</Example>
+
+The group starts both tasks. Leaving `async with` waits for the tasks to finish. After a successful exit, we can read both results. Calling `source.result()` while the task is still pending raises `InvalidStateError`. An `asyncio` task's `result` cannot wait for you as a [worker future](/learn/concurrency/concurrent-futures/) can.
+
+## When one task fails
+
+If one task fails with an ordinary exception, the group cancels the remaining tasks, waits for them to finish and raises an [exception group](/learn/exceptions/exception-practices/#several-errors-at-once). We can handle the errors by type with `except*`.
+
+<Example title="One branch fails while the other is waiting">
+
+```python
+import asyncio
+
+
+async def waiting(started):
+    try:
+        started.set()
+        await asyncio.Event().wait()
+    finally:
+        print("Released the connection")
+
+
+async def offline(started):
+    await started.wait()
+    raise ConnectionError("Branch offline")
+
+
+async def main():
+    started = asyncio.Event()
+    try:
+        async with asyncio.TaskGroup() as group:
+            group.create_task(waiting(started))
+            group.create_task(offline(started))
+    except* ConnectionError as errors:
+        for error in errors.exceptions:
+            print(error)
+
+
+await main()
+```
+
+```text
+Released the connection
+Branch offline
+```
+
+</Example>
+
+An `asyncio.Event` works like the [event for threads](/learn/concurrency/threading/#waiting-for-a-signal), but a task awaits it. Here `started` makes sure the first task is waiting when the second one fails. Nobody sets the other event. Only cancellation ends that wait. The `finally` block runs before the caller handles the group of errors.
+
+If a customer only wants to see which branches have stock, partial results are useful. Catch an expected connection error **inside** each lookup and return a value such as `None` for that branch. Leave unexpected errors for the group to report.
+
+## Cancelling a task
+
+When the customer leaves, the caller can request cancellation with `task.cancel()`. Python raises `asyncio.CancelledError` inside the task at the next opportunity, usually while it is waiting. The call to `cancel` itself does not wait for the clean-up.
+
+<Example title="The customer closes the page">
+
+```python
+import asyncio
+
+
+async def refresh(started):
+    try:
+        started.set()
+        await asyncio.Event().wait()
+    finally:
+        print("Refresh stopped")
+
+
+async def main():
+    started = asyncio.Event()
+    task = asyncio.create_task(refresh(started))
+    await started.wait()
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        print("Page closed")
+
+
+await main()
+```
+
+```text
+Refresh stopped
+Page closed
+```
+
+</Example>
+
+The caller asked for the cancellation and checks that the task has finished. Inside the worker, use `finally` to release resources. If you catch `CancelledError` there to do extra work, normally raise it again with a plain `raise`. A task that hides cancellation can upset a task group or a timeout. `CancelledError` inherits directly from `BaseException`, so `except Exception` lets it through.
+
+## A time limit
+
+`asyncio.timeout`, available since Python 3.11, sets a limit in seconds on a whole block of work. If the time runs out, it cancels the current task and turns that cancellation into `TimeoutError` as you leave the block.
+
+<Example title="A branch that never replies">
+
+```python
+import asyncio
+
+
+async def read_stock():
+    reply = asyncio.Event()
+    try:
+        async with asyncio.timeout(0.05):
+            await reply.wait()
+            return 8
+    except TimeoutError:
+        return None
+
+
+print(await read_stock())
+```
+
+```text
+None
+```
+
+</Example>
+
+Catch `TimeoutError` **outside** `async with`. Inside the block the task first receives a cancellation. A timeout depends on the loop getting a chance to run. It cannot interrupt a long calculation that never pauses. Clean-up can also take time after the deadline.
+
+If you want a time limit for each branch, put the timeout inside the lookup. If the whole page has one deadline, wrap the task group in one timeout.
+
+## Limiting active requests
+
+A service may allow only two calls at a time. Create one `asyncio.Semaphore` and let all the tasks share it.
+
+<Example title="One limit for every branch">
+
+```python
+import asyncio
+
+
+async def lookup(branch, limit):
+    async with limit:
+        await asyncio.sleep(0.02)
+        return branch.upper()
+
+
+async def main():
+    limit = asyncio.Semaphore(2)
+    branches = ["Pune", "Goa", "Delhi", "Kochi"]
+    calls = [lookup(name, limit) for name in branches]
+    print(await asyncio.gather(*calls))
+
+
+await main()
+```
+
+```text
+['PUNE', 'GOA', 'DELHI', 'KOCHI']
+```
+
+</Example>
+
+Tasks waiting for a permit leave the loop free to run other tasks. The permit goes back when the task leaves the block, even after an error. Creating `Semaphore(2)` inside each lookup would give every task its own two permits.
+
+Where you place the timeout matters. If it surrounds `async with limit`, the time spent waiting for a permit also counts. If you put it inside, the clock starts after you have a permit.
+
+## A queue for waiting work
+
+For four branches, creating four tasks is fine. For a file of a million product codes, a semaphore would still leave you with up to a million tasks. Use a small number of workers and an `asyncio.Queue` with a maximum size.
+
+<Example title="Two workers and room for three waiting codes">
+
+```python
+import asyncio
+
+
+async def worker(jobs, results):
+    while True:
+        code = await jobs.get()
+        try:
+            if code is None:
+                return
+            await asyncio.sleep(0.01)
+            results.append(code.lower())
+        finally:
+            jobs.task_done()
+
+
+async def main():
+    jobs = asyncio.Queue(maxsize=3)
+    results = []
+    async with asyncio.TaskGroup() as group:
+        for _ in range(2):
+            group.create_task(worker(jobs, results))
+
+        for code in ["P1", "P2", "P3", "P4", "P5"]:
+            await jobs.put(code)
+        for _ in range(2):
+            await jobs.put(None)
+        await jobs.join()
+
+    print(sorted(results))
+
+
+await main()
+```
+
+```text
+['p1', 'p2', 'p3', 'p4', 'p5']
+```
+
+</Example>
+
+A full queue makes the producer pause at `await jobs.put(code)`. An empty queue makes a worker pause at `await jobs.get()`. Neither wait blocks the thread. The two workers start before the producer fills the queue.
+
+Each `get` needs one `task_done()`, including the two stop signals. `await jobs.join()` waits for this accounting. The task group waits for the workers themselves. The output list still grows with the number of results. For a very large job, write each result out as it becomes ready.
+
+<Callout type="mistake" title="mixing up the queues">
+A blocking `queue.Queue.get()` can stop the event loop while the task that must fill the queue is waiting to run. Use `asyncio.Queue` between tasks in the same loop. It is not safe to share directly between different threads.
+</Callout>
+
+## A blocking library
+
+An existing library may have only a normal blocking function. `asyncio.to_thread` lets a worker thread make that call while the event loop continues. Here we use a file operation on your computer.
+
+<Example title="Read a file without holding up the loop" runtime="local">
+
+```python
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+
+async def main(path):
+    text = await asyncio.to_thread(path.read_text, encoding="utf-8")
+    print(text.splitlines())
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "branches.txt"
+        path.write_text("Pune\nGoa\n", encoding="utf-8")
+        asyncio.run(main(path))
+```
+
+```text
+['Pune', 'Goa']
+```
+
+</Example>
+
+Pass `path.read_text` itself. With `path.read_text()`, the file would be read before `to_thread` even received the argument. The function must be safe to run in a worker thread. Cancelling the waiting task cannot stop an already running thread, so use the library's own timeouts too.
+
+For a long calculation in pure Python, remember the [GIL](/learn/concurrency/concurrency-overview/#the-global-interpreter-lock). A process pool is often a better choice.
+
+## Asynchronous iterators
+
+A large service may return just one page of data at a time. An **asynchronous iterator** can wait for the next item without holding up the thread. `async for` does that waiting for you.
+
+<Example title="Read a page at a time">
+
+```python
+import asyncio
+
+
+async def pages():
+    for page in [["P1", "P2"], ["P3"]]:
+        await asyncio.sleep(0.01)
+        yield page
+
+
+async for page in pages():
+    print("Received", page)
+```
+
+```text
+Received ['P1', 'P2']
+Received ['P3']
+```
+
+</Example>
+
+An `async def` containing `yield` is an **asynchronous generator**. Calling `pages()` returns an asynchronous iterator directly. Use `async for page in pages()`. There is no `await` before `pages()`.
+
+An asynchronous iterator has an `__aiter__` method that returns the iterator and an `__anext__` method that returns an awaitable for the next item. `StopAsyncIteration` ends the loop. Pages arrive one after another. The loop can run other tasks between pages.
+
+## Asynchronous context managers
+
+Opening a connection and closing it can both involve a wait. An **asynchronous context manager** uses `async with`. Python awaits its `__aenter__` and `__aexit__` methods. The [context manager](/learn/decorators-context-managers/context-managers/) rules about leaving after an exception still apply.
+
+<Example title="Close the connection after an error">
+
+```python
+import asyncio
+from contextlib import asynccontextmanager
+
+
+@asynccontextmanager
+async def connection():
+    await asyncio.sleep(0)
+    print("Connected")
+    try:
+        yield "Pune"
+    finally:
+        await asyncio.sleep(0)
+        print("Closed")
+
+
+try:
+    async with connection() as branch:
+        print(branch)
+        raise ValueError("Bad reply")
+except ValueError as error:
+    print(error)
+```
+
+```text
+Connected
+Pune
+Closed
+Bad reply
+```
+
+</Example>
+
+The code before `yield` opens the connection. The code in `finally` can wait while closing it. Use an ordinary `with` for a resource whose entry and exit are both synchronous.
+
+## An HTTP client
+
+**HTTP** is the protocol a browser uses to request a page from a server. A client sends a request and receives a response with a status code and often some data. For example, 200 means success and 404 means the resource was not found.
+
+[HTTPX](https://www.python-httpx.org/async/) provides an asynchronous client. Save the example as `stock.py` and run it with `uv run --with httpx stock.py` on your computer. It uses `MockTransport`, which sends the requests to a function in the same program. You can try error cases without a network connection once HTTPX is installed.
+
+<Example title="Read the stock from three branches" runtime="local">
+
+```python
+import asyncio
+import httpx
+
+
+def reply(request):
+    stock = {"/Pune": 8, "/Goa": 0}
+    path = request.url.path
+    if path not in stock:
+        return httpx.Response(404)
+    return httpx.Response(200, json={"stock": stock[path]})
+
+
+async def lookup(client, branch, limit):
+    async with limit:
+        try:
+            response = await client.get(f"/{branch}")
+            response.raise_for_status()
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code == 404:
+                return None
+            raise
+        return response.json()["stock"]
+
+
+async def main():
+    limit = asyncio.Semaphore(2)
+    transport = httpx.MockTransport(reply)
+    async with httpx.AsyncClient(
+        base_url="https://shop.example", transport=transport, timeout=5
+    ) as client:
+        async with asyncio.TaskGroup() as group:
+            jobs = {
+                name: group.create_task(lookup(client, name, limit))
+                for name in ["Pune", "Goa", "Delhi"]
+            }
+        for name, job in jobs.items():
+            print(name, job.result())
+
+
+asyncio.run(main())
+```
+
+```text
+Pune 8
+Goa 0
+Delhi None
+```
+
+</Example>
+
+Goa has no copies. Delhi has no record. Using `None` for the missing record keeps those two answers separate.
+
+- Create one `AsyncClient` outside the loop so it can reuse connections. The inner task group finishes before the outer block closes the client.
+- `await client.get(...)` waits for a response. `raise_for_status()` reports an unsuccessful status. `response.json()` reads the already downloaded data, so it needs no `await`.
+- Here we handle only a missing branch. A server error or a network failure reaches the task group. HTTPX has its own timeout exceptions, such as `httpx.ReadTimeout`. Its timeout settings apply to network operations. For one deadline across the whole batch, use `asyncio.timeout` as well.
+
+For a real service, remove the mock transport and supply the service's base URL, paths and expected fields. Keep the limit and the error handling appropriate to that service.
+
+## Finding the cause of a delay
+
+<Compare label="Where to look first">
+
+| What you see | What to check |
+| ------------ | ------------- |
+| Every task pauses together | Look for `time.sleep`, a blocking library or a long calculation in the event loop. |
+| The service receives too many requests | Check that all calls share one semaphore and that it covers the actual request. |
+| Memory grows even with a semaphore | Look for a task per input or a list of every reply. |
+| The queue never finishes | Match each successful `get` with one `task_done`. Check the stop signals too. |
+| A timeout takes much longer than expected | Check for a blocked loop, a task that catches cancellation or slow clean-up. |
+
+</Compare>

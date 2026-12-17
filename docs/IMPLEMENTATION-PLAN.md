@@ -93,7 +93,7 @@ Write the chapters in curriculum order.
 - [x] 14. Memory Management and the Object Model (2)
 
 **Batch C: Sections 15 to 21 (32 chapters)**
-- [ ] 15. Concurrency and Asynchronous Programming (6)
+- [x] 15. Concurrency and Asynchronous Programming (6)
 - [ ] 16. Performance and Optimisation (4)
 - [ ] 17. Design Patterns and Pythonic Practices (4)
 - [ ] 18. Important Standard Library Modules (6)

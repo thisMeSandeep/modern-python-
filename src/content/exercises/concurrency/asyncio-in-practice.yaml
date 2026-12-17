@@ -1,0 +1,302 @@
+items:
+  - id: leaving-the-group
+    title: Outside the group
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      At which point is it safe to read the result?
+    code: |
+      import asyncio
+
+      async def run():
+          async with asyncio.TaskGroup() as group:
+              job = group.create_task(asyncio.sleep(0, result=25))
+          print(job.done())
+          print(job.result())
+
+      await run()
+    output: |
+      True
+      25
+    explanation: |
+      Leaving the group waits for its members. The task has finished by the time the first `print` runs. The optional `result` argument is the value that `asyncio.sleep` gives back after the wait.
+
+  - id: choose-the-limit
+    title: A limit that does nothing
+    type: concept
+    difficulty: easy
+    prompt: |
+      Each of a hundred tasks runs this function. Why can all hundred calls be active at the same time? Show how to share the limit.
+
+      ```python
+      async def read(code):
+          async with asyncio.Semaphore(4):
+              return await fetch(code)
+      ```
+    explanation: |
+      Each task creates its own semaphore with four fresh permits. Make one semaphore for the batch and pass it to every call.
+
+      ```python
+      async def read(code, limit):
+          async with limit:
+              return await fetch(code)
+
+
+      async def batch(codes):
+          limit = asyncio.Semaphore(4)
+          return await asyncio.gather(*(read(code, limit) for code in codes))
+      ```
+
+      The limit now covers the actual wait for `fetch`. For a long stream of codes, use a queue and a fixed number of workers.
+
+  - id: limited-wait
+    title: A time limit for one call
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `read(fetch, seconds)`. Await `fetch()` inside `asyncio.timeout`. Return its answer on success and `"late"` on `TimeoutError`. Let other errors escape. A zero limit should time out at the first pause.
+    starter: |
+      import asyncio
+
+
+      async def read(fetch, seconds):
+          return await fetch()
+    solution: |
+      import asyncio
+
+
+      async def read(fetch, seconds):
+          try:
+              async with asyncio.timeout(seconds):
+                  return await fetch()
+          except TimeoutError:
+              return "late"
+    hints:
+      - The timeout turns cancellation into `TimeoutError` as the block exits.
+    explanation: |
+      The `try` surrounds the whole context manager. A result of zero is still a valid answer. The caller's own cancellation must be allowed through too.
+    tests:
+      - { name: on time, call: 'read(lambda: asyncio.sleep(0, result=0), 2)', expected: '0' }
+      - { name: out of time, call: 'read(lambda: asyncio.sleep(0.05, result=10), 0)', expected: '"late"' }
+      - { name: bad data, call: 'read(lambda: int("bad"), 2)', raises: ValueError }
+
+  - id: collect-pages
+    title: A stream of orders
+    type: implement
+    difficulty: medium
+    prompt: |
+      Each page from an asynchronous iterator contains a list of amounts. Write `total(pages)` to add all the amounts, one page at a time. A page may be empty. Use `stream` to try it.
+    starter: |
+      import asyncio
+
+
+      async def stream(pages):
+          for page in pages:
+              await asyncio.sleep(0)
+              yield page
+
+
+      async def total(pages):
+          return 0
+    solution: |
+      import asyncio
+
+
+      async def stream(pages):
+          for page in pages:
+              await asyncio.sleep(0)
+              yield page
+
+
+      async def total(pages):
+          amount = 0
+          async for page in pages:
+              amount += sum(page)
+          return amount
+    hints:
+      - Each page arrives asynchronously. Once it arrives, it is an ordinary list.
+    explanation: |
+      `async for` waits for the next page. The running total is all you need to carry from one page to the next.
+    tests:
+      - { name: several pages, call: 'total(stream([[20, 30], [], [4]]))', expected: '54' }
+      - { name: includes refunds, call: 'total(stream([[100], [-30]]))', expected: '70' }
+      - { name: no pages, call: 'total(stream([]))', expected: '0' }
+
+  - id: cleanup
+    title: A connection left open
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The asynchronous context manager records when it opens and closes a connection. Change `session` so that it closes the connection exactly once even when the body fails or the task is cancelled. Let the original error reach the caller.
+    starter: |
+      import asyncio
+      from contextlib import asynccontextmanager
+
+
+      @asynccontextmanager
+      async def session(events):
+          events.append("open")
+          yield
+          events.append("close")
+
+
+      async def use(error):
+          events = []
+          try:
+              async with session(events):
+                  events.append("read")
+                  if error:
+                      raise error
+          except (ValueError, asyncio.CancelledError):
+              events.append("caught")
+          return events
+    solution: |
+      import asyncio
+      from contextlib import asynccontextmanager
+
+
+      @asynccontextmanager
+      async def session(events):
+          events.append("open")
+          try:
+              yield
+          finally:
+              events.append("close")
+
+
+      async def use(error):
+          events = []
+          try:
+              async with session(events):
+                  events.append("read")
+                  if error:
+                      raise error
+          except (ValueError, asyncio.CancelledError):
+              events.append("caught")
+          return events
+    hints:
+      - An exception in the body appears at the `yield` inside the manager.
+    explanation: |
+      A `finally` block covers all exits. The helper raises the same exception that a cancelled task receives, so the order of the messages also checks that the error gets through.
+    tests:
+      - { name: normal exit, call: 'use(None)', expected: '["open", "read", "close"]' }
+      - { name: a bad record, call: 'use(ValueError())', expected: '["open", "read", "close", "caught"]' }
+      - { name: cancellation, call: 'use(asyncio.CancelledError())', expected: '["open", "read", "close", "caught"]' }
+
+  - id: stock-report
+    title: Stock by branch
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write `report(branches, fetch)` with a `TaskGroup`. Start a lookup for each branch. Return a dictionary of branch names and stock counts. Names are unique. For a `ConnectionError` keep the name and use `None`. A zero count is valid. Other errors should make the group fail.
+
+      The given service simulates three cases. The checks may pass a different service.
+    starter: |
+      import asyncio
+
+
+      async def stock(name):
+          await asyncio.sleep(0)
+          if name == "Delhi":
+              raise ConnectionError(name)
+          return {"Pune": 8, "Goa": 0}[name]
+
+
+      async def report(branches, fetch):
+          return {}
+    solution: |
+      import asyncio
+
+
+      async def stock(name):
+          await asyncio.sleep(0)
+          if name == "Delhi":
+              raise ConnectionError(name)
+          return {"Pune": 8, "Goa": 0}[name]
+
+
+      async def report(branches, fetch):
+          async def one(name):
+              try:
+                  return await fetch(name)
+              except ConnectionError:
+                  return None
+
+          async with asyncio.TaskGroup() as group:
+              jobs = {name: group.create_task(one(name)) for name in branches}
+          return {name: job.result() for name, job in jobs.items()}
+    hints:
+      - Handle an offline branch inside its task so that the other tasks can finish.
+      - Read the results after the group exits.
+    explanation: |
+      Each expected failure becomes a normal result. An unexpected error still reaches the group and cancels outstanding work. The dictionary keeps each task with its own branch.
+    tests:
+      - { name: a branch is offline, call: 'report(["Pune", "Delhi", "Goa"], stock)', expected: '{"Pune": 8, "Delhi": None, "Goa": 0}' }
+      - { name: another service, call: 'report(iter(["A", "BB"]), lambda name: asyncio.sleep(0, result=len(name)))', expected: '{"A": 1, "BB": 2}' }
+      - { name: unknown branch, call: 'report(["Unknown"], stock)', raises: ExceptionGroup }
+      - { name: empty report, call: 'report([], stock)', expected: '{}' }
+
+  - id: two-at-a-time
+    title: Check the busiest moment
+    type: interview
+    difficulty: hard
+    prompt: |
+      Rewrite `batch(codes, fetch, size)`. Keep up to `size` calls active together, for a positive size. Return results in input order. The input is a small list and all calls succeed.
+
+      `measure` records the highest number of calls that were active together. For four codes and a limit of two, it should report two. Change only `batch`.
+    starter: |
+      import asyncio
+
+
+      async def batch(codes, fetch, size):
+          return [await fetch(code) for code in codes]
+
+
+      async def measure(codes, size):
+          active = peak = 0
+
+          async def fetch(code):
+              nonlocal active, peak
+              active += 1
+              peak = max(peak, active)
+              await asyncio.sleep(0)
+              active -= 1
+              return code.upper()
+
+          return await batch(codes, fetch, size), peak
+    solution: |
+      import asyncio
+
+
+      async def batch(codes, fetch, size):
+          limit = asyncio.Semaphore(size)
+
+          async def one(code):
+              async with limit:
+                  return await fetch(code)
+
+          return await asyncio.gather(*(one(code) for code in codes))
+
+
+      async def measure(codes, size):
+          active = peak = 0
+
+          async def fetch(code):
+              nonlocal active, peak
+              active += 1
+              peak = max(peak, active)
+              await asyncio.sleep(0)
+              active -= 1
+              return code.upper()
+
+          return await batch(codes, fetch, size), peak
+    hints:
+      - Create one semaphore per batch.
+      - Start all the small coroutines with `gather`. Hold a permit only while fetching.
+    explanation: |
+      The pause in `fetch` gives the other tasks a chance to enter. Counting active calls tells you whether they overlap and whether the limit works, without depending on the speed of the computer.
+    tests:
+      - { name: two at a time, call: 'measure(["d", "c", "a", "c"], 2)', expected: '(["D", "C", "A", "C"], 2)' }
+      - { name: one at a time, call: 'measure(["x", "y"], 1)', expected: '(["X", "Y"], 1)' }
+      - { name: spare capacity, call: 'measure(["a", "b"], 5)', expected: '(["A", "B"], 2)' }
+      - { name: nothing to do, call: 'measure([], 3)', expected: '([], 0)' }

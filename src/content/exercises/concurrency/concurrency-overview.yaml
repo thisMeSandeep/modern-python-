@@ -1,0 +1,112 @@
+items:
+  - id: a-busy-minute
+    title: A busy minute
+    type: concept
+    difficulty: easy
+    prompt: |
+      A program takes a minute to finish. For 55 seconds it waits for a database. For the last five seconds it adds up the rows in Python. Which part would you look at first? Will four processes help with that part?
+    explanation: |
+      The database wait accounts for most of the minute. Find out why the query takes so long and whether you can request fewer rows. Four Python processes cannot make this one query finish earlier. Even if the addition took no time at all, the program would still take 55 seconds.
+
+  - id: waiting-time
+    title: Three independent requests
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `waiting_time(times)`. Given a list of waiting times in milliseconds, return two numbers as a tuple. The first is the total time if you send requests one by one. The second is the time if all start together. Ignore the cost of sending them. An empty list takes no time.
+    starter: |
+      def waiting_time(times):
+          return 0, 0
+    solution: |
+      def waiting_time(times):
+          return sum(times), max(times, default=0)
+    hints:
+      - When all requests start together, which reply decides when you can leave?
+    explanation: |
+      One by one, every wait adds to the total. Together, the longest wait decides the finishing time. The default of zero covers an empty list.
+    tests:
+      - { name: three waits, call: 'waiting_time([100, 600, 200])', expected: '(900, 600)' }
+      - { name: a single request, call: 'waiting_time([50])', expected: '(50, 50)' }
+      - { name: no work, call: 'waiting_time([])', expected: '(0, 0)' }
+
+  - id: one-core
+    title: A computer with one core
+    type: concept
+    difficulty: easy
+    prompt: |
+      One thread sends ten requests and then deals with their replies as they arrive. Are the requests concurrent? Is the thread running ten pieces of Python code in parallel?
+    explanation: |
+      The requests are concurrent if their lifetimes overlap. A single thread executes one piece of Python code at a time. The remote computers can be doing their own work in parallel.
+
+  - id: pick-the-worker
+    title: A library you cannot change
+    type: concept
+    difficulty: medium
+    prompt: |
+      A courier provides a normal function `track(number)`. It waits for a network reply before returning. You must check 30 parcels. The courier allows at most four active requests. How would you arrange the work?
+    hints:
+      - What happens to the current thread while `track` waits?
+    explanation: |
+      A pool of four threads can call the existing function for independent parcels, provided the library is safe to use from several threads. Each worker takes one parcel at a time. A direct call to the blocking function from the thread running an event loop would hold up the other tasks.
+
+  - id: batches
+    title: Two counters at a time
+    type: real-world
+    difficulty: medium
+    prompt: |
+      A branch sends requests in fixed batches. It waits for **all** replies in a batch before starting the next one.
+
+      Write `batch_time(times, size)` for a list of waiting times and a positive batch size. Keep the given order. For `[4, 8, 3, 5, 2]` and size 2, the answer is `8 + 5 + 2`.
+    starter: |
+      def batch_time(times, size):
+          return sum(times)
+    solution: |
+      def batch_time(times, size):
+          total = 0
+          for start in range(0, len(times), size):
+              total += max(times[start:start + size])
+          return total
+    hints:
+      - Use `range` with the batch size as the step.
+      - Only the slowest request in each batch decides its duration.
+    explanation: |
+      Requests within a batch overlap. The batches themselves run one by one. A worker pool can do better by giving an idle worker another job as soon as it finishes.
+    tests:
+      - { name: a shorter last batch, call: 'batch_time([4, 8, 3, 5, 2], 2)', expected: '15' }
+      - { name: one at a time, call: 'batch_time([5, 8, 2], 1)', expected: '15' }
+      - { name: one large batch, call: 'batch_time([3, 7, 1], 8)', expected: '7' }
+      - { name: no requests, call: 'batch_time([], 3)', expected: '0' }
+
+  - id: counting-on-the-gil
+    title: Two threads on two cores
+    type: concept
+    difficulty: medium
+    prompt: |
+      A colleague has split a long Python loop into two independent halves. Each runs in a separate thread on a different core. Why might the program still take as long on CPython 3.14? What would you check before changing it?
+    explanation: |
+      The ordinary build still uses the GIL. Only one thread in the interpreter can execute the loop's Python code at a time. Check whether the GIL is enabled and whether the expensive work is actually in Python. Some compiled libraries release the GIL.
+
+      For substantial Python calculations, try processes with small inputs and outputs. On a free-threaded build with the GIL disabled, try the threads as well. Compare the total time, including start-up.
+
+  - id: trip-time
+    title: When can we show the ticket?
+    type: interview
+    difficulty: hard
+    prompt: |
+      A booking needs a seat check and an identity check. They can start together. Payment must wait for both. Once paid, the site can send a receipt and prepare a ticket at the same time. The job ends when both are done.
+
+      Write `booking_time(seat, identity, payment, receipt, ticket)`. Return the earliest finishing time, given the duration of each step.
+    starter: |
+      def booking_time(seat, identity, payment, receipt, ticket):
+          return seat + identity + payment + receipt + ticket
+    solution: |
+      def booking_time(seat, identity, payment, receipt, ticket):
+          return max(seat, identity) + payment + max(receipt, ticket)
+    hints:
+      - Draw a line at the start of payment and another at the end of payment.
+    explanation: |
+      The first pair can overlap and so can the last pair. Taking the maximum of all five numbers would wrongly allow payment to start before the checks finish.
+    tests:
+      - { name: identity and ticket take longer, call: 'booking_time(2, 7, 3, 1, 4)', expected: '14' }
+      - { name: seat and receipt take longer, call: 'booking_time(8, 1, 2, 6, 3)', expected: '16' }
+      - { name: payment alone, call: 'booking_time(0, 0, 4, 0, 0)', expected: '4' }

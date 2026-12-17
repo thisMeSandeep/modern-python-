@@ -1,0 +1,201 @@
+---
+title: Concurrency Overview
+summary: Find out where a program spends its time, how the GIL affects it and when to choose threads, processes or asyncio.
+runtime: partial
+outcomes:
+  - Tell I/O-bound work from CPU-bound work.
+  - Explain the difference between concurrency and parallelism.
+  - Say which work the GIL affects in CPython.
+  - Choose between a loop, threads, processes and asyncio.
+prerequisites:
+  - iterators-generators/generators
+concepts:
+  - { id: where-the-time-goes, title: I/O-bound and CPU-bound work }
+  - { id: concurrency-and-parallelism, title: Concurrency and parallelism }
+  - { id: threads-and-processes, title: Threads and processes }
+  - { id: the-global-interpreter-lock, title: The GIL }
+  - { id: free-threaded-python, title: Free-threaded builds }
+  - { id: one-thread-and-many-tasks, title: asyncio }
+  - { id: choosing-a-model, title: Choosing a model }
+---
+
+import WaitTimes from '~/components/diagrams/WaitTimes.astro';
+
+A travel site asks three bus operators for the fare from Pune to Mumbai. Each operator takes about a second to reply. Must the passenger wait three seconds?
+
+## Where the time goes
+
+For most of that second, your computer has very little to do. The request has gone out and the reply is yet to come. **I/O** means input and output. A program that spends most of its time waiting for a file, a network or another device is **I/O-bound**.
+
+Now suppose the site has all the fares and needs to compare lakhs of possible routes. If the processor spends most of its time doing the calculations, this part is **CPU-bound**. The CPU is the part of the computer that executes instructions.
+
+<Example title="The calculation after the replies arrive">
+
+```python
+fares = [650, 580, 720]
+discounts = [50, 0, 100]
+
+best = min(fare - discount for fare, discount in zip(fares, discounts))
+print(best)
+```
+
+```text
+580
+```
+
+</Example>
+
+Finding the minimum is work for the CPU. With just three fares, it is so little work that a simple expression is enough. The slow part here is getting the fares.
+
+When you are unsure, time the parts separately. [Measuring Performance](/learn/performance/measuring-performance/) shows how.
+
+## Concurrency and parallelism
+
+**Concurrency** means that two or more jobs are in progress during the same period. We can send the second request while the first operator is preparing a reply. Even one person with one computer can do this.
+
+**Parallelism** means that two or more pieces of work are actually running at the same instant. For example, two processor cores can each calculate the cost of a different route. A **core** is a part of the CPU that can execute instructions independently.
+
+<WaitTimes />
+
+In the second case in the picture, all three requests are in progress together. A single thread can send them one by one and deal with the replies as they arrive.
+
+<Example title="How long does the passenger wait?">
+
+```python
+waits = [800, 1200, 500]  # milliseconds
+print("One by one", sum(waits))
+print("Together", max(waits))
+```
+
+```text
+One by one 2500
+Together 1200
+```
+
+</Example>
+
+This is an estimate. It assumes we can send all the requests immediately and that the operators take the same time to reply under either arrangement. Real requests also take time to send and process.
+
+<Callout type="mistake" title="starting work too early">
+If the second request needs a booking number from the first reply, the requests depend on each other. The second one has to wait. Look for independent work first.
+</Callout>
+
+## Threads and processes
+
+A **process** is a running instance of a program. Each process normally has its own memory. A **thread** is one sequence of instructions within a process. A Python program starts with a main thread.
+
+- Two threads in one process can see the same list. While one thread waits for a reply, another can send the next request. You must take care when both change the list.
+- Two processes can run Python calculations on different cores. Each process can have its own list. To combine the results, you must arrange to pass them back.
+
+Here is a first example with threads. `sleep` stands for the time each operator takes to reply. Run this on your computer, where Python can start real threads.
+
+<Example title="Three workers for three fares" runtime="local">
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from time import sleep
+
+
+def ask(operator):
+    sleep(0.1)
+    return {"A": 650, "B": 580, "C": 720}[operator]
+
+
+with ThreadPoolExecutor(max_workers=3) as pool:
+    fares = list(pool.map(ask, ["A", "B", "C"]))
+
+print(fares)
+```
+
+```text
+[650, 580, 720]
+```
+
+</Example>
+
+A **worker** is a thread or process that takes up a job. This pool has room for three workers. It can use the time one worker spends waiting to make progress on another request. [concurrent.futures](/learn/concurrency/concurrent-futures/) explains how the pool gives the results back.
+
+## The global interpreter lock
+
+Why do we need processes for calculations if a computer can run several threads?
+
+In an ordinary build of CPython, a **lock** called the **Global Interpreter Lock**, or **GIL**, allows only one thread at a time to execute Python code in the same interpreter. It helps CPython protect its own data, including the [reference counts](/learn/memory/object-model/) of objects.
+
+During many blocking I/O operations, CPython releases the GIL. Another thread can then run Python code. A thread waiting for a network reply is a good example. Some libraries written in C also release the GIL while doing calculations.
+
+For a long loop written in Python, two threads usually take turns. Giving each thread half the loop can even make it slower. Two separate processes each have their own interpreter and can do both halves in parallel.
+
+<Callout type="mistake" title="depending on the GIL">
+A thread can check that a seat is free and another thread can book it before the first one finishes. The GIL gives you no guarantee that the whole booking happens in one step. [Threading](/learn/concurrency/threading/) shows how to protect such a change.
+</Callout>
+
+## Free-threaded Python
+
+There is also a **free-threaded build** of CPython. It was experimental in Python 3.13 and became supported in Python 3.14. It is still a separate choice when you install Python. The usual build still has the GIL.
+
+On CPython 3.13 or later, you can ask two different questions.
+
+<Example title="Checking the build and the running interpreter" runtime="local">
+
+```python
+import sys
+import sysconfig
+
+print("Free-threaded build", sysconfig.get_config_var("Py_GIL_DISABLED") == 1)
+print("GIL enabled", sys._is_gil_enabled())
+```
+
+```text
+Free-threaded build False
+GIL enabled True
+```
+
+</Example>
+
+This is the result for an ordinary installation. In a free-threaded build, the GIL can still be enabled, for example when you import an extension that needs it. With the GIL disabled, threads can run Python code in parallel. You still need to protect shared data. Measure your own program before you change the way you run it.
+
+## One thread and many tasks
+
+The third choice is `asyncio`. A task can hand control back to Python while it waits. Python can then run another task in the same thread.
+
+Try the fare example here. The playground already has the machinery to run asynchronous code. You will write each part yourself in [asyncio Fundamentals](/learn/concurrency/asyncio-fundamentals/).
+
+<Example title="The same three fares in the browser">
+
+```python
+import asyncio
+
+
+async def ask(operator):
+    await asyncio.sleep(0.1)
+    return {"A": 650, "B": 580, "C": 720}[operator]
+
+
+fares = await asyncio.gather(ask("A"), ask("B"), ask("C"))
+print(fares)
+```
+
+```text
+[650, 580, 720]
+```
+
+</Example>
+
+`await asyncio.sleep(0.1)` lets the other tasks run during the wait. A normal function that waits for a reply and holds up its thread would hold up all three tasks here. You need a library that supports asynchronous calls.
+
+## Choosing a model
+
+<Compare label="Where to start">
+
+| Work | First choice | Reason |
+| ---- | ------------ | ------ |
+| Three short calculations | A loop | Starting workers costs more than the work |
+| A few downloads with an ordinary blocking library | [Threads](/learn/concurrency/threading/) | The existing functions can run as they are |
+| Long, independent Python calculations on the usual CPython build | [Processes](/learn/concurrency/multiprocessing/) | Several cores can work at once |
+| Many connections with an asynchronous library | [asyncio](/learn/concurrency/asyncio-fundamentals/) | Many waits can share one thread |
+
+</Compare>
+
+Start with the simplest version that works. Then ask what spends time waiting, what can run independently and how much data must move between workers.
+
+For the travel site, ask the operators concurrently, put a limit on the number of requests and use the ordinary `min` expression on the replies. Different parts of the same program often need different choices.

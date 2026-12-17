@@ -1,0 +1,255 @@
+items:
+  - id: first-line
+    title: When does the message appear?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      At which line does the body of `send` start?
+    code: |
+      async def send():
+          print("Sending")
+          return "Sent"
+
+      message = send()
+      print("Ready")
+      print(await message)
+    output: |
+      Ready
+      Sending
+      Sent
+    explanation: |
+      The first call creates a coroutine. The body starts when the last line awaits it. The inner `print` runs before the outer one can print the returned string.
+
+  - id: missing-await
+    title: A missing price
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      `bill` should add a delivery charge to the price returned by `lookup`. Correct the call. The exercise runner awaits your answer for you.
+    starter: |
+      import asyncio
+
+
+      async def lookup(code):
+          await asyncio.sleep(0)
+          return {"pen": 10, "book": 90}[code]
+
+
+      async def bill(code, delivery):
+          return lookup(code) + delivery
+    solution: |
+      import asyncio
+
+
+      async def lookup(code):
+          await asyncio.sleep(0)
+          return {"pen": 10, "book": 90}[code]
+
+
+      async def bill(code, delivery):
+          price = await lookup(code)
+          return price + delivery
+    hints:
+      - What does calling `lookup` give you before you await it?
+    explanation: |
+      The addition needs a number. Awaiting the coroutine first gives you the returned price. The exercise runner uses the same top-level await as the playground.
+    tests:
+      - { name: with delivery, call: 'bill("book", 30)', expected: '120' }
+      - { name: free delivery, call: 'bill("pen", 0)', expected: '10' }
+      - { name: unknown code, call: 'bill("bag", 20)', raises: KeyError }
+
+  - id: two-starts
+    title: One lookup or two?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      How many times will `read` run? The same task appears twice.
+    code: |
+      import asyncio
+
+      async def read():
+          print("Reading")
+          return 8
+
+      job = asyncio.create_task(read())
+      print(await asyncio.gather(job, job))
+      print(await read())
+    output: |
+      Reading
+      [8, 8]
+      Reading
+      8
+    explanation: |
+      Both positions in `gather` use the same task. The last line creates a fresh coroutine and runs the function once more.
+
+  - id: loop-already-running
+    title: A file works but the playground complains
+    type: concept
+    difficulty: medium
+    prompt: |
+      A file ends with `asyncio.run(main())`. In the playground this raises an error about a running event loop. What should you change? Can you paste the changed line back into the file as it is?
+    explanation: |
+      Use `await main()` in the playground. It already has an event loop and accepts top-level `await`. A normal Python file cannot use `await` at the top level. Keep `asyncio.run(main())` there, usually under the main guard.
+
+  - id: two-services
+    title: Start both requests
+    type: refactor
+    difficulty: medium
+    prompt: |
+      `ask` records when a service starts and finishes. Change only `total` so that both requests start before either ends. Keep the calls in the order shown. Return the sum. The example uses the default task settings.
+    starter: |
+      import asyncio
+
+
+      async def ask(name, amount):
+          print("Start", name)
+          await asyncio.sleep(0)
+          print("End", name)
+          return amount
+
+
+      async def total():
+          price = await ask("price", 300)
+          tax = await ask("tax", 15)
+          return price + tax
+
+
+      print(await total())
+    solution: |
+      import asyncio
+
+
+      async def ask(name, amount):
+          print("Start", name)
+          await asyncio.sleep(0)
+          print("End", name)
+          return amount
+
+
+      async def total():
+          price, tax = await asyncio.gather(ask("price", 300), ask("tax", 15))
+          return price + tax
+
+
+      print(await total())
+    hints:
+      - Pass the two coroutine objects to `gather` before awaiting either of them.
+    explanation: |
+      Both calls have a chance to start when the first one pauses. Here the messages show the overlap without a stopwatch. In a real service either reply can arrive first.
+    tests:
+      - name: starts both calls before the first reply
+        stdout: |
+          Start price
+          Start tax
+          End price
+          End tax
+          315
+
+  - id: read-marks
+    title: Marks that could be read
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Use `asyncio.gather` to read the given strings concurrently with `read`. Return a list of integers in the original order. Replace a `ValueError` with `None` and let any other error escape. For `["80", "absent", "0"]` return `[80, None, 0]`.
+    starter: |
+      import asyncio
+
+
+      async def read(text):
+          await asyncio.sleep(0)
+          return int(text)
+
+
+      async def marks(texts):
+          return []
+    solution: |
+      import asyncio
+
+
+      async def read(text):
+          await asyncio.sleep(0)
+          return int(text)
+
+
+      async def one_mark(text):
+          try:
+              return await read(text)
+          except ValueError:
+              return None
+
+
+      async def marks(texts):
+          return await asyncio.gather(*(one_mark(text) for text in texts))
+    hints:
+      - A small coroutine can handle a bad mark for one student.
+      - Unpack the calls into `gather` with `*`.
+    explanation: |
+      Each call turns the one expected error into a result. The other calls keep their own positions. For such a small conversion alone, use an ordinary loop. Here the sleep stands for waiting for a record.
+    tests:
+      - { name: a missing mark, call: 'marks(["80", "absent", "0"])', expected: '[80, None, 0]' }
+      - { name: repeated marks, call: 'marks(iter(["9", "5", "9"]))', expected: '[9, 5, 9]' }
+      - { name: no marks, call: 'marks([])', expected: '[]' }
+      - { name: unexpected type, call: 'marks([None])', raises: TypeError }
+
+  - id: shared-lookup
+    title: One request per product
+    type: interview
+    difficulty: hard
+    prompt: |
+      Write `async def prices(codes, lookup)`. A product can appear several times. Start one task per distinct code and return the prices in the original order, including repetitions. The input can be an iterator. The asynchronous lookups in this exercise all succeed.
+
+      With `["A", "B", "A"]` there should be two calls and three answers. Try the function with the given `lookup`, which records the calls.
+    starter: |
+      import asyncio
+
+      calls = []
+
+
+      async def lookup(code):
+          calls.append(code)
+          await asyncio.sleep(0)
+          return {"A": 20, "B": 30}[code]
+
+
+      async def prices(codes, lookup):
+          return []
+
+
+      print(await prices(["A", "B", "A"], lookup))
+      print(calls)
+    solution: |
+      import asyncio
+
+      calls = []
+
+
+      async def lookup(code):
+          calls.append(code)
+          await asyncio.sleep(0)
+          return {"A": 20, "B": 30}[code]
+
+
+      async def prices(codes, lookup):
+          tasks = {}
+          ordered = []
+          for code in codes:
+              if code not in tasks:
+                  tasks[code] = asyncio.create_task(lookup(code))
+              ordered.append(tasks[code])
+          return await asyncio.gather(*ordered)
+
+
+      print(await prices(["A", "B", "A"], lookup))
+      print(calls)
+    hints:
+      - Keep a dictionary from code to task and a list of the tasks in input order.
+      - The same task can appear more than once in `gather`.
+    explanation: |
+      The dictionary prevents a second call for the same product. The list preserves every position, even if the input can be read only once. `gather` gives a result for each position.
+    tests:
+      - name: only two calls
+        stdout: |
+          [20, 30, 20]
+          ['A', 'B']
+      - { name: a different lookup, call: 'prices(iter([2, 4, 2]), lambda n: asyncio.sleep(0, result=n * 2))', expected: '[4, 8, 4]' }
+      - { name: empty input, call: 'prices([], lookup)', expected: '[]' }

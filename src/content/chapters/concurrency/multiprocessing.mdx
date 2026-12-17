@@ -1,0 +1,320 @@
+---
+title: Multiprocessing
+summary: Divide a calculation among Python processes, pass data between them and decide when the extra work of starting processes is worth it.
+runtime: local
+outcomes:
+  - Start a child process safely on Windows, macOS and Linux.
+  - Divide a calculation among workers in a pool.
+  - Explain which functions and arguments can cross a process boundary.
+  - Choose between a queue, a pipe and shared memory.
+prerequisites:
+  - concurrency/concurrency-overview
+concepts:
+  - { id: a-separate-process, title: Process and join }
+  - { id: how-a-child-starts, title: 'spawn, fork and forkserver' }
+  - { id: the-main-guard, title: The main guard }
+  - { id: what-can-travel-to-a-worker, title: Pickling }
+  - { id: a-pool-of-processes, title: Pool and map }
+  - { id: sending-results-back, title: Multiprocessing queues }
+  - { id: a-pipe-between-two-processes, title: Pipe }
+  - { id: sharing-a-block-of-memory, title: Shared memory }
+  - { id: the-cost-of-a-process, title: Start-up and data transfer }
+---
+
+Suppose you have a month of sales records. You can calculate each day's total independently and add the totals at the end. If each calculation takes several seconds of Python code, different CPU cores can help.
+
+Run each example in this chapter from a file on your computer. Save it as `main.py` and run `python main.py`. A child process needs to be able to import your functions. A browser, an interactive prompt or a notebook may be unable to do this.
+
+## A separate process
+
+The original process is called the **parent**. A process it starts is a **child**. Each has its own Python interpreter and its own ordinary Python objects.
+
+<Example title="Whose list changed?" runtime="local">
+
+```python
+import multiprocessing as mp
+
+
+def add_sale(sales):
+    sales.append(300)
+    print("Child", sales)
+
+
+if __name__ == "__main__":
+    ctx = mp.get_context("spawn")
+    sales = [100, 200]
+    child = ctx.Process(target=add_sale, args=(sales,))
+    child.start()
+    child.join()
+    print("Parent", sales)
+    print("Exit code", child.exitcode)
+```
+
+```text
+Child [100, 200, 300]
+Parent [100, 200]
+Exit code 0
+```
+
+</Example>
+
+As with a [thread](/learn/concurrency/threading/), `start` begins the work and `join` waits for it to finish. Here the child has its own list. The parent sees no change. Even if `add_sale` returned the new list, `join()` would still return `None`.
+
+An exit code of zero means the process finished normally. An unhandled exception in the child gives a non-zero exit code. The parent must check it or use a pool that reports errors when you ask for results.
+
+## How a child starts
+
+`get_context("spawn")` gives you a set of tools that use one **start method**. Make the processes, queues and locks that work together from the same context.
+
+<Compare label="Ways to start a process">
+
+| Method | How the child starts | What to remember |
+| ------ | -------------------- | ---------------- |
+| `spawn` | Starts a fresh interpreter and imports the main file | Available on Windows, macOS and Linux. Imports take time. |
+| `fork` | Starts with a copy of the parent's state | Available on Unix systems. A lock held by another thread in the parent can remain locked in the child. |
+| `forkserver` | A separate server process forks the children | Avoids copying the running application with all its threads. Available on systems such as Linux. |
+
+</Compare>
+
+Windows and macOS use `spawn` by default. From Python 3.14, `fork` is no longer the default on any platform. On Linux the usual default is now `forkserver`. Older Linux examples often assume `fork` and use global data created by the parent. They can fail when you move them to another system or Python version.
+
+The examples choose `spawn` explicitly so you can follow the same steps on all three systems. Avoid forking a process that already has several threads.
+
+## The main guard
+
+When you run a file directly, `__name__` is `"__main__"`. Under `spawn`, the child loads the file again under another name. This is why we put the code that starts processes inside the [main guard](/learn/modules/modules-and-imports/#program-or-module).
+
+<Example title="What runs in the child?" runtime="local">
+
+```python
+import multiprocessing as mp
+
+
+def report():
+    print("Worker ran")
+
+
+if __name__ == "__main__":
+    print("Starting", flush=True)
+    child = mp.get_context("spawn").Process(target=report)
+    child.start()
+    child.join()
+    print("Finished")
+```
+
+```text
+Starting
+Worker ran
+Finished
+```
+
+</Example>
+
+The child can find `report` because its definition is outside the guard. It skips the lines that create a process. Without the guard, it would attempt to start another child while it was still starting up itself. Python raises a `RuntimeError` in this situation.
+
+<Callout type="mistake" title="putting the worker inside the guard">
+Put the **definition** of the worker at the top level of the module. Put the **call** that starts the work under the guard. Follow this rule on every platform, including Windows and macOS.
+</Callout>
+
+## What can travel to a worker
+
+To send Python objects to another process, `multiprocessing` often turns them into a sequence of bytes. This is called **serialisation**. Python's `pickle` module does this for many kinds of objects. The receiving end rebuilds the objects from the bytes.
+
+<Example title="A small job description" runtime="local">
+
+```python
+import pickle
+
+job = {"branch": "Kochi", "days": [1, 2, 3]}
+data = pickle.dumps(job)
+copy = pickle.loads(data)
+print(copy == job)
+print(copy is job)
+```
+
+```text
+True
+False
+```
+
+</Example>
+
+A function is usually pickled by its module and name. The other process must be able to import that module and find the name. A top-level `def` works. A lambda or a function defined inside another function usually fails with the standard pickler. The same restriction applies to the work you send to a pool, even with `fork`.
+
+Send plain data such as numbers, strings and lists. To read a file in a worker, pass its path and open it there. A live file object usually cannot be pickled.
+
+<Callout type="warning" title="untrusted data">
+Loading a pickle can run code. Only unpickle data from sources you trust. Use a format such as [JSON](/learn/files/json-csv-toml/) for data that comes from a user.
+</Callout>
+
+## A pool of processes
+
+Starting one process per day would create 31 processes for a month. A `Pool` lets you start a few processes and reuse them. Its `map` gives one input to each call and returns a list in input order.
+
+<Example title="Count prime numbers in separate ranges" runtime="local">
+
+```python
+import multiprocessing as mp
+from math import isqrt
+
+
+def is_prime(n):
+    if n < 2:
+        return False
+    return all(n % d for d in range(2, isqrt(n) + 1))
+
+
+def count_primes(bounds):
+    start, stop = bounds
+    return sum(is_prime(n) for n in range(start, stop))
+
+
+if __name__ == "__main__":
+    jobs = [(0, 25_000), (25_000, 50_000),
+            (50_000, 75_000), (75_000, 100_000)]
+    ctx = mp.get_context("spawn")
+    with ctx.Pool(processes=2) as pool:
+        counts = pool.map(count_primes, jobs)
+
+    print(counts)
+    print(sum(counts))
+```
+
+```text
+[2762, 2371, 2260, 2199]
+9592
+```
+
+</Example>
+
+A prime number has no divisor from 2 up to its square root. Each worker does all the divisions for its range. Only two integers go in and one count comes back. The stop of one range is the start of the next, so no number is tested twice.
+
+`pool.map` waits for all the results. If a worker function raises an exception, `map` reports the error to the caller. Use `with` to release the pool's resources when the work is over.
+
+## Sending results back
+
+When workers produce several results over time, they can put them in a `multiprocessing.Queue`. It can carry picklable objects between processes. The `queue.Queue` used for threads lives in one process.
+
+<Example title="One result per branch" runtime="local">
+
+```python
+import multiprocessing as mp
+
+
+def total(branch, amounts, results):
+    results.put((branch, sum(amounts)))
+
+
+if __name__ == "__main__":
+    ctx = mp.get_context("spawn")
+    results = ctx.Queue()
+    sales = {"Pune": [50, 60], "Kochi": [80, 90]}
+    workers = [
+        ctx.Process(target=total, args=(name, values, results))
+        for name, values in sales.items()
+    ]
+    for worker in workers:
+        worker.start()
+
+    totals = [results.get(timeout=10) for worker in workers]
+    for worker in workers:
+        worker.join()
+    results.close()
+    print(sorted(totals))
+```
+
+```text
+[('Kochi', 170), ('Pune', 110)]
+```
+
+</Example>
+
+Either worker may finish first. Including the branch name in the message lets the parent identify the result. We sort the pairs only for display.
+
+Read the results **before** joining the workers. A worker sending a large result may have to wait for the parent to read some bytes before it can finish. If the parent is waiting in `join`, both can get stuck. A timed `get` raises `queue.Empty` if no result arrives in time. Check for a failed worker instead of waiting forever for its message.
+
+## A pipe between two processes
+
+A `Pipe` gives you two ends of a connection. With `duplex=False`, the first end receives and the second end sends. This suits one sender talking to one receiver.
+
+<Example title="Send one total through a pipe" runtime="local">
+
+```python
+import multiprocessing as mp
+
+
+def send_total(sender, amounts):
+    with sender:
+        sender.send(sum(amounts))
+
+
+if __name__ == "__main__":
+    ctx = mp.get_context("spawn")
+    receiver, sender = ctx.Pipe(duplex=False)
+    worker = ctx.Process(target=send_total, args=(sender, [40, 70]))
+    worker.start()
+    sender.close()
+    with receiver:
+        print(receiver.recv())
+    worker.join()
+```
+
+```text
+110
+```
+
+</Example>
+
+The parent closes its own copy of the sending end after the child starts. Otherwise, if the child closes without sending anything, the receiver can keep waiting because one sender is still open. Once all senders close, a read with no data left raises `EOFError`.
+
+## Sharing a block of memory
+
+If several workers need the same large array of bytes, copying it into every job can be expensive. `SharedMemory` gives a block of bytes a name. Another process can open the same block using that name.
+
+<Example title="Change one byte in a shared block" runtime="local">
+
+```python
+import multiprocessing as mp
+from multiprocessing.shared_memory import SharedMemory
+
+
+def mark(name):
+    block = SharedMemory(name=name)
+    try:
+        block.buf[1] = 9
+    finally:
+        block.close()
+
+
+if __name__ == "__main__":
+    block = SharedMemory(create=True, size=3)
+    try:
+        block.buf[:3] = bytes([1, 2, 3])
+        worker = mp.get_context("spawn").Process(target=mark, args=(block.name,))
+        worker.start()
+        worker.join()
+        print(list(block.buf[:3]))
+    finally:
+        block.close()
+        block.unlink()
+```
+
+```text
+[1, 9, 3]
+```
+
+</Example>
+
+Here the parent finishes writing before the child starts and waits for it to finish before reading. If two workers must write, give them separate parts of the block or protect changes with a process lock.
+
+Each process calls `close` on its own handle. One process, usually the creator, calls `unlink` once when the block is no longer needed. On Windows, the system removes the block when the last handle closes.
+
+## The cost of a process
+
+For each job, consider how much time goes into starting workers, importing modules, copying data, doing the calculation and sending the result back.
+
+- Sending one number at a time to a worker to square it will usually cost more than squaring it yourself.
+- Sending a range of a million numbers as two bounds can be cheap, even when the calculation is expensive.
+- Reuse the same pool across batches. If the work is mostly waiting for a service, try threads first.
+
+Compare the complete run with an ordinary loop on the same data. Even the prime example above may run faster in one process for that small input. For a new program that needs a pool, the next chapter shows a common interface for [threads and processes](/learn/concurrency/concurrent-futures/).

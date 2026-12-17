@@ -1,0 +1,275 @@
+---
+title: concurrent.futures
+summary: Use thread and process pools through one interface, collect results as they arrive and handle worker errors and timeouts.
+runtime: local
+outcomes:
+  - Choose a thread pool or process pool for independent jobs.
+  - Submit work and get the result or exception from a future.
+  - Collect results in input order or as soon as they are ready.
+  - Set a limit on workers and understand what a timeout stops.
+prerequisites:
+  - concurrency/threading
+  - concurrency/multiprocessing
+concepts:
+  - { id: an-executor-and-a-future, title: Executor and Future }
+  - { id: one-call-per-item, title: map }
+  - { id: taking-the-next-finished-job, title: submit and as_completed }
+  - { id: when-a-worker-fails, title: Results and exceptions }
+  - { id: timeouts-and-cancellation, title: Timeouts and cancellation }
+  - { id: a-process-pool, title: ProcessPoolExecutor }
+  - { id: how-many-workers, title: Choosing worker counts }
+  - { id: waiting-inside-a-worker, title: Deadlocks in a pool }
+---
+
+A shop needs a delivery date for each of 40 orders. You already have a function to look up one order. You want at most four lookups in progress and a way to tell which orders failed.
+
+For independent calls like these, start with `concurrent.futures`. It handles the queue of waiting calls, starts workers and brings back their results. Run the examples as files on your computer.
+
+## An executor and a future
+
+An **executor** accepts calls and arranges for workers to run them. A **future** represents the result of one call. You can hold the future even while the work is still waiting to start.
+
+<Example title="Submit a lookup and use the result later" runtime="local">
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from time import sleep
+
+
+def delivery(order):
+    sleep(0.05)
+    return f"Order {order} arrives on Friday"
+
+
+with ThreadPoolExecutor(max_workers=4) as pool:
+    future = pool.submit(delivery, 42)
+    print("Checking delivery")
+    print(future.result())
+    print("Finished", future.done())
+```
+
+```text
+Checking delivery
+Order 42 arrives on Friday
+Finished True
+```
+
+</Example>
+
+`submit(delivery, 42)` arranges a call to `delivery(42)`. It returns a future immediately. `result()` waits if necessary and gives you the return value. You can ask for it again without running the lookup a second time.
+
+A future starts **pending**. A worker takes it up and it becomes **running**. It then finishes with a value or an exception. A pending future can also be cancelled. `done()` is true for all three final outcomes.
+
+The `with` block shuts down the executor on exit and waits for its work to finish. Use one pool for the whole batch.
+
+## One call per item
+
+`map` is the shortest way to apply one function to many inputs. It gives you an iterator of results in **input order**.
+
+<Example title="Keep the order of the bills" runtime="local">
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from time import sleep
+
+
+def amount(order):
+    sleep(0.02)
+    return {"A": 120, "B": 80, "C": 250}[order]
+
+
+orders = ["B", "C", "A"]
+with ThreadPoolExecutor(max_workers=2) as pool:
+    for order, value in zip(orders, pool.map(amount, orders)):
+        print(order, value)
+```
+
+```text
+B 80
+C 250
+A 120
+```
+
+</Example>
+
+Even if C is ready before B, you wait for B first. This is useful for writing a report in the original order. It can be inconvenient for a screen that should show each answer as soon as it arrives.
+
+<Callout type="tip" title="a long input">
+By default, `Executor.map` takes the inputs eagerly. Giving it a [generator](/learn/iterators-generators/generators/) alone does not limit the waiting work. From Python 3.14, `pool.map(amount, orders, buffersize=20)` pauses submission when the buffer of submitted results still to be yielded is full. `max_workers` limits the number that can run at once.
+</Callout>
+
+## Taking the next finished job
+
+Use `submit` when you need a separate future for each job. `as_completed` gives you the futures as they finish. Keep a dictionary from each future to its input so you can identify the answer.
+
+<Example title="A slow counter and a quick counter" runtime="local">
+
+```python
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from threading import Event
+
+release = Event()
+
+
+def quote(counter):
+    if counter == "A":
+        release.wait()
+    return {"A": 450, "B": 390}[counter]
+
+
+with ThreadPoolExecutor(max_workers=2) as pool:
+    jobs = {pool.submit(quote, name): name for name in ["A", "B"]}
+    for future in as_completed(jobs):
+        print(jobs[future], future.result())
+        release.set()
+```
+
+```text
+B 390
+A 450
+```
+
+</Example>
+
+The event holds A until we have printed B. This example needs two workers. With just one, A would wait for B and B would have no worker to run it. We use the event here only to make the order clear. With real services, remove the event and let each reply arrive in its own time. If several futures have already finished, you should be ready for any order among them.
+
+<Callout type="mistake" title="waiting too soon">
+In a loop, `pool.submit(quote, name).result()` waits for one answer before submitting the next job. Submit all the independent jobs in a small batch first. Then ask for the answers.
+</Callout>
+
+## When a worker fails
+
+Suppose a line in a price file has a spelling mistake. The worker fails while converting it to an integer. Where can you catch that error?
+
+<Example title="A bad price between two good ones" runtime="local">
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+
+prices = ["120", "ten", "75"]
+with ThreadPoolExecutor(max_workers=2) as pool:
+    jobs = [pool.submit(int, text) for text in prices]
+    for text, future in zip(prices, jobs):
+        try:
+            print(future.result())
+        except ValueError:
+            print("Invalid price", text)
+```
+
+```text
+120
+Invalid price ten
+75
+```
+
+</Example>
+
+The future keeps the exception. `result()` raises it in the calling thread. Here we catch it for just that price and carry on. `future.exception()` also waits and returns the error object, or `None` for a successful call.
+
+With `map`, the error is raised when you ask for that position in the result iterator. The iteration then ends. If you need to collect every failure and still process the other results, use individual futures. Leaving the `with` block alone will not report a worker's exception to you.
+
+## Timeouts and cancellation
+
+There is a difference between giving up a wait and stopping the work. This pool has room for just one worker. We keep it busy so that the second job must wait in the queue.
+
+<Example title="One running job and one waiting job" runtime="local">
+
+```python
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
+started = Event()
+release = Event()
+
+
+def first():
+    started.set()
+    release.wait()
+    return "sent"
+
+
+with ThreadPoolExecutor(max_workers=1) as pool:
+    running = pool.submit(first)
+    started.wait()
+    waiting = pool.submit(str, 42)
+    try:
+        running.result(timeout=0.01)
+    except TimeoutError:
+        print("Still waiting")
+        print("Cancel running", running.cancel())
+        print("Cancel pending", waiting.cancel())
+    finally:
+        release.set()
+
+    print(running.result())
+    print(waiting.cancelled())
+```
+
+```text
+Still waiting
+Cancel running False
+Cancel pending True
+sent
+True
+```
+
+</Example>
+
+- `result(timeout=...)` limits this one wait in seconds. A later call can still get the result.
+- `cancel()` succeeds here for the waiting job. Calling `result()` on a cancelled future raises `CancelledError` from `concurrent.futures`.
+- The running thread must finish its work or check a stop signal itself. Give a network operation its own timeout. Otherwise even leaving the executor's `with` block can keep you waiting.
+
+The timeout of `as_completed(jobs, timeout=5)` covers the whole iteration from the original call. You do not get a fresh five seconds for every future. The same rule applies to `map`.
+
+## A process pool
+
+For substantial Python calculations, change the executor to `ProcessPoolExecutor`. The methods are the same. The [rules for processes](/learn/concurrency/multiprocessing/) still apply. Use an importable function, picklable data and the main guard.
+
+<Example title="Count matching numbers in two ranges" runtime="local">
+
+```python
+from concurrent.futures import ProcessPoolExecutor
+
+
+def count_sevens(bounds):
+    start, stop = bounds
+    return sum("7" in str(n) for n in range(start, stop))
+
+
+if __name__ == "__main__":
+    jobs = [(0, 100_000), (100_000, 200_000)]
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        counts = list(pool.map(count_sevens, jobs))
+    print(counts)
+    print(sum(counts))
+```
+
+```text
+[40951, 40951]
+81902
+```
+
+</Example>
+
+The workers can run the two loops on separate cores. Each worker receives only the two ends of a range. With many small inputs, `pool.map(function, inputs, chunksize=50)` can send groups of 50 calls to the process workers to reduce the cost of sending them. `chunksize` has no effect on a thread pool.
+
+## How many workers
+
+<Compare label="A starting point for max_workers">
+
+| Work | How to choose |
+| ---- | ------------- |
+| Calls to a service | Start with a few threads. Stay within the service's limit on simultaneous calls. |
+| Calls to a database | Check how many connections you can use. Leave room for other callers. |
+| Python calculations | Try up to the number of CPU cores available to the process, if memory allows. |
+| A few large jobs | Limit the workers to the number of jobs and the memory you can spare. |
+
+</Compare>
+
+You can leave `max_workers` out to use Python's default. Python cannot know that the service allows four connections or that each job needs 2 GB of memory. Measure the whole batch with different limits. More workers can make it slower.
+
+## Waiting inside a worker
+
+Suppose the only worker in a thread pool submits a second job to the same pool and calls `result()` on it. The second job needs a free worker. The first worker is waiting for that very job. This is a [deadlock](/learn/concurrency/threading/#when-nobody-can-continue).
+
+Keep the decisions about what to submit next in the parent. Let a worker finish one job and return its result. In particular, do not call executor or future methods from inside a function submitted to a process pool.

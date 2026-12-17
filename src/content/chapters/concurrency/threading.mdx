@@ -1,0 +1,394 @@
+---
+title: Threading
+summary: Start and stop threads, protect shared data with locks, limit access to a service and pass work safely through a queue.
+runtime: local
+outcomes:
+  - Start threads for independent I/O operations and wait for them to finish.
+  - Find a race condition and protect the whole change with a lock.
+  - Use an event to stop a worker and a semaphore to limit access.
+  - Send work to several consumers and shut them down cleanly.
+prerequisites:
+  - concurrency/concurrency-overview
+  - decorators-context-managers/context-managers
+concepts:
+  - { id: starting-a-thread, title: Thread and start }
+  - { id: waiting-for-a-thread, title: join and daemon threads }
+  - { id: a-race-for-the-last-seat, title: Race conditions }
+  - { id: protecting-a-change, title: Lock and built-in types }
+  - { id: taking-the-same-lock-twice, title: RLock }
+  - { id: waiting-for-a-signal, title: Event }
+  - { id: limiting-access, title: Semaphore }
+  - { id: a-queue-of-jobs, title: Producers and consumers }
+  - { id: when-nobody-can-continue, title: Deadlock }
+---
+
+Two booking counters sell tickets for the same bus. Each can wait for a passenger's details independently. When they sell the last seat, they must agree on who gets it.
+
+Run the examples in this chapter as Python files on your computer. The browser cannot start the worker threads. The exercises use small parts of the same programs that you can try separately.
+
+## Starting a thread
+
+A `Thread` needs a function to run, called its **target**. Creating the thread prepares it. Calling `start()` lets it begin.
+
+<Example title="Look up a booking in another thread" runtime="local">
+
+```python
+from threading import Thread
+from time import sleep
+
+
+def lookup(number):
+    sleep(0.05)  # wait for the booking service
+    print("Booking", number, "confirmed")
+
+
+worker = Thread(target=lookup, args=(42,))
+worker.start()
+worker.join()
+print("Ready to print")
+```
+
+```text
+Booking 42 confirmed
+Ready to print
+```
+
+</Example>
+
+`args` is a tuple of arguments. The comma in `(42,)` makes it a one-item tuple. The new thread calls `lookup(42)`. Meanwhile the main thread can do other work.
+
+<Callout type="mistake" title="calling the target yourself">
+With `target=lookup(42)`, the main thread does the lookup immediately and passes the return value, here `None`, to `Thread`. Pass the function itself. Calling `worker.run()` directly also runs the work in the calling thread.
+</Callout>
+
+## Waiting for a thread
+
+`join()` makes the calling thread wait for another thread to finish. When you have several jobs, start all the threads before you join any of them.
+
+<Example title="Two independent lookups" runtime="local">
+
+```python
+from threading import Thread
+from time import sleep
+
+
+def lookup(number, slot):
+    sleep(0.05)
+    slot.append(f"Ticket {number}")
+
+
+results = [[], []]
+workers = [
+    Thread(target=lookup, args=(number, results[i]))
+    for i, number in enumerate([42, 57])
+]
+
+for worker in workers:
+    worker.start()
+for worker in workers:
+    worker.join()
+
+print(results[0][0], results[1][0])
+```
+
+```text
+Ticket 42 Ticket 57
+```
+
+</Example>
+
+Each worker writes to its own list. The main thread reads both only after the joins. The printed order is fixed even if ticket 57 comes back first. Putting `join` immediately after each `start` in one loop would make the lookups run one by one.
+
+- `worker.join(timeout=2)` waits for at most two seconds. Check `worker.is_alive()` afterwards. A timeout leaves the worker running.
+- `join` returns `None`. It also does not raise an exception from the worker in the main thread. For return values and exceptions, [concurrent.futures](/learn/concurrency/concurrent-futures/) is often simpler.
+- A thread can be started only once. Create another thread for a new run.
+
+Python normally waits for all **non-daemon** threads to finish before it exits. A thread made with `daemon=True` can be stopped abruptly when only daemon threads remain. A file may be half written. Use a normal thread and arrange for it to finish when its work matters.
+
+## A race for the last seat
+
+Data that several threads can use is called **shared state**. A **race condition** is a bug where the result depends on the timing of their operations.
+
+Suppose there is one seat left. Both counters check availability, wait for confirmation and then record a sale. To reproduce the bug every time, we use a `Barrier`. Its `wait` method holds each thread until both have arrived.
+
+<Example title="Two sales for one seat" runtime="local">
+
+```python
+from threading import Barrier, Thread
+
+seats = 1
+checked = Barrier(2)
+sold = [False, False]
+
+
+def book(counter):
+    global seats
+    available = seats
+    checked.wait()
+    if available > 0:
+        seats = available - 1
+        sold[counter] = True
+
+
+workers = [Thread(target=book, args=(i,)) for i in range(2)]
+for worker in workers:
+    worker.start()
+for worker in workers:
+    worker.join()
+
+print("Sold", sum(sold))
+print("Left", seats)
+```
+
+```text
+Sold 2
+Left 0
+```
+
+</Example>
+
+Both threads read one. Both subtract one from their own local copy. Both write zero. The final count looks correct, yet two passengers have tickets. In a real program the same sequence can happen without the barrier, and only once in many runs.
+
+## Protecting a change
+
+A `Lock` lets one thread at a time enter a part of the program. This part is called a **critical section**. Everyone who changes the seat count must use the same lock.
+
+<Example title="Check and book together" runtime="local">
+
+```python
+from threading import Lock, Thread
+
+seats = 1
+lock = Lock()
+sold = [False, False]
+
+
+def book(counter):
+    global seats
+    with lock:
+        if seats > 0:
+            seats -= 1
+            sold[counter] = True
+
+
+workers = [Thread(target=book, args=(i,)) for i in range(2)]
+for worker in workers:
+    worker.start()
+for worker in workers:
+    worker.join()
+
+print("Sold", sum(sold))
+print("Left", seats)
+```
+
+```text
+Sold 1
+Left 0
+```
+
+</Example>
+
+`with lock` acquires the lock on entry and releases it on exit, even after an exception. The second thread checks availability only after the first one has updated it. Either counter may win.
+
+Keep the protected part short. Read the passenger's details before you take the lock. Waiting for a network reply inside the lock would hold up every other counter. This lock covers the threads of one process. Two separate booking servers need a check in the shared database.
+
+### Are lists and dictionaries safe?
+
+CPython protects the internal structure of built-in containers during many individual operations, such as appending to a list. The details depend on the operation and the Python implementation. Even if each operation is safe by itself, the following pair can fail.
+
+```python
+if pending:
+    ticket = pending.pop()
+```
+
+A second thread can take the last ticket between the test and the call. Use one lock around both steps, or use a queue that already handles this problem. The same issue applies to `counts[key] += 1`, which reads, adds and writes.
+
+## Taking the same lock twice
+
+A normal lock will wait even if the thread trying to acquire it already holds it. A **re-entrant lock**, `RLock`, allows the same thread to enter again. Each entry needs a matching exit.
+
+<Example title="Two methods that use the same lock" runtime="local">
+
+```python
+from threading import RLock
+
+
+class Counter:
+    def __init__(self):
+        self.lock = RLock()
+        self.sold = 0
+
+    def total(self):
+        with self.lock:
+            return self.sold
+
+    def sell(self):
+        with self.lock:
+            self.sold += 1
+            return self.total()
+
+
+counter = Counter()
+print(counter.sell())
+```
+
+```text
+1
+```
+
+</Example>
+
+`sell` holds the lock when it calls `total`. A plain `Lock` would wait forever here. If you can simply return `self.sold` inside `sell`, do that and use a plain lock.
+
+## Waiting for a signal
+
+An `Event` holds a flag. It starts off clear. `set()` raises the flag and wakes all the threads waiting for it. A thread that starts waiting later also sees the signal, until someone calls `clear()`.
+
+<Example title="Tell a worker to stop" runtime="local">
+
+```python
+from threading import Event, Thread
+from time import strftime
+
+stop = Event()
+ready = Event()
+display = {}
+
+
+def refresh():
+    while True:
+        display["time"] = strftime("%H:%M:%S")
+        ready.set()
+        if stop.wait(1):
+            break
+    print("Display stopped")
+
+
+worker = Thread(target=refresh)
+worker.start()
+ready.wait()
+stop.set()
+worker.join()
+print("Updated at least once", "time" in display)
+```
+
+```text
+Display stopped
+Updated at least once True
+```
+
+</Example>
+
+The worker puts the current time on the display. The main thread waits for the first update with `ready.wait()` and then asks the worker to stop.
+
+`stop.wait(1)` returns `False` if one second passes without a signal. The worker then updates the display again. If the signal arrives, the wait returns `True` immediately. A stop request cannot interrupt a refresh already in progress, so give any network call in the refresh its own timeout.
+
+## Limiting access
+
+A lock allows one thread in. A **semaphore** allows a fixed number in together, provided each entry has a matching exit. Suppose a service allows only two requests at a time, and four threads want to use it.
+
+<Example title="Four customers and two connections" runtime="local">
+
+```python
+from threading import Semaphore, Thread
+from time import sleep
+
+connections = Semaphore(2)
+
+
+def check():
+    with connections:
+        sleep(0.05)  # one call to the service
+
+
+workers = [Thread(target=check) for _ in range(4)]
+for worker in workers:
+    worker.start()
+for worker in workers:
+    worker.join()
+print("All four checks finished")
+```
+
+```text
+All four checks finished
+```
+
+</Example>
+
+Each entry takes one permit and each exit returns one. The third caller waits for a permit. This limits the number of **active** calls. A limit of two calls **per second** is a different rule. Many short calls can finish within a second.
+
+## A queue of jobs
+
+A **producer** supplies work and a **consumer** takes it. A `queue.Queue` arranges the handover safely. `get()` waits when the queue is empty. With a positive `maxsize`, `put()` waits when it is full. This stops a fast producer from filling memory with waiting jobs.
+
+<Example title="Two workers print a batch of tickets" runtime="local">
+
+```python
+from queue import Queue
+from threading import Thread
+
+jobs = Queue(maxsize=3)
+printed = Queue()
+
+
+def printer():
+    while True:
+        number = jobs.get()
+        try:
+            if number is None:
+                return
+            printed.put(f"Ticket {number}")
+        finally:
+            jobs.task_done()
+
+
+workers = [Thread(target=printer) for _ in range(2)]
+for worker in workers:
+    worker.start()
+
+for number in [42, 57, 63]:
+    jobs.put(number)
+for worker in workers:
+    jobs.put(None)
+
+jobs.join()
+for worker in workers:
+    worker.join()
+
+print(sorted(printed.get() for _ in range(3)))
+```
+
+```text
+['Ticket 42', 'Ticket 57', 'Ticket 63']
+```
+
+</Example>
+
+`None` is a **sentinel**, a special value that tells a worker to stop. Here a ticket number can never be `None`. We send one sentinel per worker, after all the tickets.
+
+<Compare label="Two meanings of join">
+
+| Call | What it waits for |
+| ---- | ----------------- |
+| `jobs.join()` | One `task_done()` for every item put in the queue, including each sentinel |
+| `worker.join()` | The end of that thread |
+
+</Compare>
+
+The `finally` block also runs on `return`. If printing can fail, catch the expected error inside the loop and report it, so that the worker can take the next job. If every worker exits early, pending jobs may never finish.
+
+<Callout type="mistake" title="checking empty before get">
+Another worker can take the last item just after you check. Use `get` to wait, or `get_nowait` and handle `queue.Empty` if you have other work to do.
+</Callout>
+
+## When nobody can continue
+
+A **deadlock** occurs when workers wait for each other in a way that nobody can make progress.
+
+1. The booking thread holds the seat lock and wants the payment lock.
+2. The refund thread holds the payment lock and wants the seat lock.
+3. Neither thread can reach the line that releases its first lock.
+
+Agree on one order, for example seats first and payments second, and follow it in **every** function. If one lock can protect both values, that may be simpler.
+
+A deadlock can also occur with one lock. If you call `worker.join()` while holding a lock that the worker needs to finish, both threads wait forever. Leave the `with` block before you join.

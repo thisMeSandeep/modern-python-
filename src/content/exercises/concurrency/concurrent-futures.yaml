@@ -1,0 +1,228 @@
+items:
+  - id: value-twice
+    title: Ask for the result twice
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      For these exercises we can create a future and fill it ourselves, without starting a worker. What happens when we ask for the same result again?
+    code: |
+      from concurrent.futures import Future
+
+      job = Future()
+      print(job.done())
+      job.set_result(45)
+      print(job.done())
+      print(job.result() + job.result())
+      print(job.cancel())
+    output: |
+      False
+      True
+      90
+      False
+    explanation: |
+      Once a future is finished, it keeps its result. Reading it twice gives 45 both times. A completed call cannot be cancelled. In a real pool the executor fills the future for you.
+
+  - id: ordered-map
+    title: One lookup per name
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `lookup_all(pool, lookup, names)`. Use the given executor's `map` and return a list of results in input order. The caller owns the pool. The tests supply an object with the same `map` method.
+    starter: |
+      def lookup_all(pool, lookup, names):
+          return []
+    solution: |
+      def lookup_all(pool, lookup, names):
+          return list(pool.map(lookup, names))
+    hints:
+      - The pool returns an iterator. Collect its values before returning.
+    explanation: |
+      The caller can reuse one pool for many batches. The function consumes the iterator, so an error from a lookup will reach the caller during this call.
+    tests:
+      - name: uses the supplied pool once
+        code: |
+          class Pool:
+              calls = 0
+              def map(self, fn, values):
+                  self.calls += 1
+                  return map(fn, values)
+          pool = Pool()
+          result = lookup_all(pool, str.upper, iter(["b", "a", "b"]))
+          assert result == ["B", "A", "B"], result
+          assert pool.calls == 1, "Use pool.map once"
+      - name: no names
+        code: |
+          class Pool:
+              map = staticmethod(map)
+          assert lookup_all(Pool(), str, []) == [], "Return an empty list"
+
+  - id: cancel-a-job
+    title: Finished without an answer
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Can a future be done and still have no result to give you?
+    code: |
+      from concurrent.futures import CancelledError, Future
+
+      job = Future()
+      print(job.cancel())
+      print(job.done(), job.cancelled())
+      try:
+          print(job.result())
+      except CancelledError:
+          print("No result")
+    output: |
+      True
+      True True
+      No result
+    explanation: |
+      Cancellation succeeds while the job is pending. The future has reached a final state, so `done` is true. Asking for its result raises `CancelledError`.
+
+  - id: send-first
+    title: A pool that works one job at a time
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `run_batch` waits too early. Use `submit` for every input before asking for any result. Return the results in the original order. The checks record each submission and wait.
+    starter: |
+      def run_batch(pool, fn, items):
+          return [pool.submit(fn, item).result() for item in items]
+    solution: |
+      def run_batch(pool, fn, items):
+          jobs = [pool.submit(fn, item) for item in items]
+          return [job.result() for job in jobs]
+    hints:
+      - Make a list of futures first. A generator would still submit one job at a time as you read it.
+    explanation: |
+      All jobs can now make progress while you wait for the first result. If you also need to use a later result immediately, iterate with `as_completed`.
+    tests:
+      - name: submits the whole batch first
+        code: |
+          events = []
+          class Job:
+              def __init__(self, value):
+                  self.value = value
+              def result(self):
+                  events.append("wait")
+                  return self.value
+          class Pool:
+              def submit(self, fn, item):
+                  events.append("send")
+                  return Job(fn(item))
+          assert run_batch(Pool(), abs, iter([-4, 1])) == [4, 1], "Keep the input order"
+          assert events == ["send", "send", "wait", "wait"], events
+      - { name: no submissions, call: 'run_batch(None, abs, [])', expected: '[]' }
+
+  - id: deadline
+    title: A two-second deadline
+    type: concept
+    difficulty: medium
+    prompt: |
+      A job waits for a network reply. `future.result(timeout=2)` raises `TimeoutError`, but the program stays inside the executor's `with` block for another minute. Why? What timeout would you add?
+    explanation: |
+      The two seconds limit the caller's wait for the result. The network operation can keep running. The executor waits for it on leaving the block, even if the block ends with an exception. Set timeouts on the network operation itself. Cancelling a future only helps if it can still be cancelled before it runs.
+
+  - id: collect-replies
+    title: The branches that replied
+    type: real-world
+    difficulty: medium
+    prompt: |
+      `jobs` maps futures to branch names. Write `collect(jobs)` using `as_completed`. Return a dictionary from branch to result. Use `None` for a branch whose worker raised `OSError`. Let other errors escape. All the test futures are already finished.
+    starter: |
+      from concurrent.futures import as_completed
+
+
+      def collect(jobs):
+          return {}
+    solution: |
+      from concurrent.futures import as_completed
+
+
+      def collect(jobs):
+          replies = {}
+          for job in as_completed(jobs):
+              branch = jobs[job]
+              try:
+                  replies[branch] = job.result()
+              except OSError:
+                  replies[branch] = None
+          return replies
+    hints:
+      - Use each finished future as a key to find the branch.
+      - Catch errors inside the loop, around `result()`.
+    explanation: |
+      A future keeps its exception until you read the result. Handling one expected error at a time lets the other replies through. A zero result is still a successful reply.
+    tests:
+      - name: keeps successful replies
+        code: |
+          from concurrent.futures import Future
+          a, b, c = Future(), Future(), Future()
+          a.set_result(0)
+          b.set_exception(OSError("offline"))
+          c.set_result(80)
+          result = collect({a: "Delhi", b: "Pune", c: "Kochi"})
+          assert result == {"Delhi": 0, "Pune": None, "Kochi": 80}, result
+      - name: reports unexpected errors
+        code: |
+          from concurrent.futures import Future
+          job = Future()
+          job.set_exception(ValueError("bad total"))
+          try:
+              collect({job: "Delhi"})
+          except ValueError:
+              pass
+          else:
+              assert False, "Let ValueError reach the caller"
+      - { name: no jobs, call: 'collect({})', expected: '{}' }
+
+  - id: first-usable
+    title: The first available quote
+    type: interview
+    difficulty: hard
+    prompt: |
+      Three couriers are preparing quotes. Write `first_quote(completed, jobs)`. The caller passes an iterator of futures in completion order and a list of all the futures. Skip `OSError` and `None` results. Return the first usable price, including zero, or `None` if there is none.
+
+      As soon as you have a price, try to cancel every unfinished job. Do not wait for another price.
+    starter: |
+      def first_quote(completed, jobs):
+          return None
+    solution: |
+      def first_quote(completed, jobs):
+          for job in completed:
+              try:
+                  price = job.result()
+              except OSError:
+                  continue
+              if price is not None:
+                  for other in jobs:
+                      if not other.done():
+                          other.cancel()
+                  return price
+          return None
+    hints:
+      - In a real pool the caller could pass `as_completed(jobs)` as the first argument.
+      - A job can still be running after you try to cancel it.
+    explanation: |
+      The iterator tells you which result is ready to read. The separate list lets you find outstanding jobs without consuming the rest of the iterator. A running call can still delay shutdown of the pool.
+    tests:
+      - name: stops at a free delivery and cancels the pending call
+        code: |
+          from concurrent.futures import Future
+          a, b, c, d = Future(), Future(), Future(), Future()
+          a.set_exception(OSError())
+          b.set_result(None)
+          c.set_result(0)
+          def ready():
+              yield from [a, b, c]
+              raise AssertionError("Do not wait for a fourth reply")
+          assert first_quote(ready(), [d, c, b, a]) == 0, "Zero is a price"
+          assert d.cancelled(), "Cancel the pending job"
+      - name: first price in completion order
+        code: |
+          from concurrent.futures import Future
+          a, b = Future(), Future()
+          a.set_result(50)
+          b.set_result(80)
+          assert first_quote(iter([b, a]), [a, b]) == 80, "Take the first available quote"
+      - { name: no offers, call: 'first_quote(iter([]), [])', expected: 'None' }

@@ -1,0 +1,179 @@
+items:
+  - id: two-copies
+    title: A job in bytes
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      A worker receives a job through a queue. This example shows the copying step. Which list changes?
+    code: |
+      import pickle
+
+      job = {"marks": [50, 60]}
+      received = pickle.loads(pickle.dumps(job))
+      received["marks"].append(70)
+      print(job["marks"])
+      print(received["marks"])
+    output: |
+      [50, 60]
+      [50, 60, 70]
+    explanation: |
+      The receiver has a new dictionary and a new list. To update the parent's total, the worker needs to send a result back.
+
+  - id: safe-import
+    title: The file runs twice
+    type: concept
+    difficulty: easy
+    prompt: |
+      A program uses `spawn`. It reads a large file and starts a process at the top level. The file is read again and the child raises `RuntimeError` while starting. Where should each part go?
+    explanation: |
+      Leave the imports and worker definitions at the top level. Put the file reading and the calls to create, start and join the process in a function called from the main guard.
+
+      ```python
+      import multiprocessing as mp
+      from pathlib import Path
+
+
+      def count(text):
+          print(len(text.split()))
+
+
+      def main():
+          text = Path("notes.txt").read_text(encoding="utf-8")
+          child = mp.get_context("spawn").Process(target=count, args=(text,))
+          child.start()
+          child.join()
+
+
+      if __name__ == "__main__":
+          main()
+      ```
+
+      Under `spawn` the child imports the file to find `count`. The guard prevents it from running `main`. If only the child uses the text, passing the path and reading it there also saves a large copy.
+
+  - id: make-jobs
+    title: Send the bounds
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `ranges(stop, size)` to split `range(stop)` into jobs of at most `size` integers. Each job is a pair of start and stop values. The stop is excluded. Assume `stop >= 0` and `size > 0`.
+
+      `ranges(10, 4)` returns `[(0, 4), (4, 8), (8, 10)]`.
+    starter: |
+      def ranges(stop, size):
+          return []
+    solution: |
+      def ranges(stop, size):
+          return [(i, min(i + size, stop)) for i in range(0, stop, size)]
+    hints:
+      - The step of `range` gives you the start of the next job.
+      - Limit the end of the last job with `min`.
+    explanation: |
+      One small pair describes a whole range. Each worker can create its own `range` from it, so there is no need to copy a large list of integers.
+    tests:
+      - { name: short last job, call: 'ranges(10, 4)', expected: '[(0, 4), (4, 8), (8, 10)]' }
+      - { name: exact division, call: 'ranges(6, 3)', expected: '[(0, 3), (3, 6)]' }
+      - { name: one job, call: 'ranges(3, 20)', expected: '[(0, 3)]' }
+      - { name: no work, call: 'ranges(0, 4)', expected: '[]' }
+
+  - id: picklable-worker
+    title: A lambda in a pool
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      A pool cannot pickle the function returned by `make_worker`. Replace it with a top-level function `price(job)` that takes one pair `(amount, fee)`. Write `prices(pool, amounts, fee)` using `pool.map` and that function. The checks use a small stand-in for a pool.
+    starter: |
+      def make_worker(fee):
+          return lambda amount: amount + fee
+
+
+      def prices(pool, amounts, fee):
+          return pool.map(make_worker(fee), amounts)
+    solution: |
+      def price(job):
+          amount, fee = job
+          return amount + fee
+
+
+      def prices(pool, amounts, fee):
+          return pool.map(price, [(amount, fee) for amount in amounts])
+    hints:
+      - Move the changing fee into each job.
+      - Pass the function `price` itself to `map`.
+    explanation: |
+      The child can import a top-level function by name. Each pair contains all the data for one call. This also works when the pool sends jobs to workers that started earlier.
+    tests:
+      - { name: one job, call: 'price((100, 5))', expected: '105' }
+      - name: maps the named worker over pairs
+        code: |
+          import pickle
+          class Pool:
+              def map(self, fn, jobs):
+                  assert fn is price, "Use the top-level function"
+                  pickle.dumps(fn)
+                  return list(map(fn, jobs))
+          assert prices(Pool(), [10, 40], 7) == [17, 47], "Add the fee to each amount"
+          assert prices(Pool(), [], 9) == [], "Handle an empty list"
+
+  - id: stuck-queue
+    title: Works for a small file
+    type: concept
+    difficulty: medium
+    prompt: |
+      A process puts one large result into a queue. Its parent calls `child.join()` and then `results.get()`. A small file works, but a large one makes the program wait forever. Explain the wait and suggest a fix.
+    hints:
+      - The system has only a limited amount of space for bytes waiting to be read.
+    explanation: |
+      The child can be waiting for its queue to finish sending the data. The parent is waiting for the child to exit. Read the result before joining the child. Use a timeout and check for a failed child if the result never arrives. If the result is a large file, consider sending just its path.
+
+  - id: choose-a-channel
+    title: Which way should the data travel?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Choose a way to pass data in each case.
+
+      1. One child sends a single answer to its parent.
+      2. Six workers send progress messages as they go.
+      3. Four workers repeatedly read parts of the same large array of bytes.
+    explanation: |
+      1. A one-way pipe gives the child a sending end and the parent a receiving end.
+      2. A queue handles several writers. Include the worker or job number in each message.
+      3. Shared memory lets all four read the same bytes. Pass the name and bounds to each worker. Each process closes its handle and the owner arranges to unlink the block.
+
+  - id: combine-averages
+    title: A monthly average
+    type: real-world
+    difficulty: hard
+    prompt: |
+      A shop divides its bills into batches of different sizes. Return the overall average without sending all the amounts back to the parent.
+
+      Write `summarise(amounts)` for a worker. Return the sum and count as a pair. Write `average(parts)` for the parent. It receives an iterator of these pairs in any order. Return `None` if there were no bills.
+    starter: |
+      def summarise(amounts):
+          return 0, 0
+
+
+      def average(parts):
+          pass
+    solution: |
+      def summarise(amounts):
+          return sum(amounts), len(amounts)
+
+
+      def average(parts):
+          total = count = 0
+          for subtotal, size in parts:
+              total += subtotal
+              count += size
+          return total / count if count else None
+    hints:
+      - A batch of one bill and a batch of a hundred bills have different weights.
+      - Add the totals and the counts separately. Divide only once.
+    explanation: |
+      Two numbers per batch are enough. Taking an average of the averages would give the smallest batch too much importance. On your computer you can pass the result of `pool.map(summarise, batches)` to `average`.
+    tests:
+      - { name: one batch, call: 'summarise([20, 40, 0])', expected: '(60, 3)' }
+      - { name: empty batch, call: 'summarise([])', expected: '(0, 0)' }
+      - { name: different sizes, call: 'average(iter([(100, 1), (60, 3)]))', expected: '40.0' }
+      - { name: no bills, call: 'average([(0, 0)])', expected: 'None' }
+      - { name: free items, call: 'average([(0, 4)])', expected: '0.0' }

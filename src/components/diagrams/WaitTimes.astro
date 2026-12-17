@@ -1,0 +1,39 @@
+---
+import Diagram from '../Diagram.astro';
+
+const operators = ['A', 'B', 'C'];
+---
+
+<Diagram
+  width={480}
+  height={244}
+  label="Three one-second waits take three seconds in sequence. When the requests start together, all three waits finish after one second."
+  caption="Each bar shows a one-second wait. The second arrangement overlaps the waits."
+>
+  {[0, 1, 2, 3].map((second) => (
+    <g transform={`translate(${80 + second * 122} 0)`}>
+      <text class="d-note" x="0" y="18" text-anchor="middle">
+        {second} s
+      </text>
+      <path class="d-rule" d="M0 26v204" />
+    </g>
+  ))}
+  <text class="d-title" x="8" y="78">
+    Serial
+  </text>
+  <text class="d-title" x="8" y="182">
+    Together
+  </text>
+  {operators.map((name, i) => (
+    <g>
+      <rect class="d-box" x={80 + 122 * i} y="53" width="122" height="40" rx="4" />
+      <text class="d-code" x={141 + 122 * i} y="78" text-anchor="middle">
+        {name}
+      </text>
+      <rect class="d-box d-good" x="80" y={125 + i * 34} width="122" height="30" rx="4" />
+      <text class="d-code" x="141" y={145 + i * 34} text-anchor="middle">
+        {name}
+      </text>
+    </g>
+  ))}
+</Diagram>

@@ -1,0 +1,227 @@
+items:
+  - id: start-the-workers
+    title: All the workers first
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The loop starts one lookup and waits for it before it starts the next. Fix `run(workers)`. The input is a list of new threads. Start all of them in order, then join them in the same order. The checks use objects that record the calls.
+    starter: |
+      def run(workers):
+          for worker in workers:
+              worker.start()
+              worker.join()
+    solution: |
+      def run(workers):
+          for worker in workers:
+              worker.start()
+          for worker in workers:
+              worker.join()
+    hints:
+      - Put the calls to `join` in a second loop.
+    explanation: |
+      The first loop gives every lookup a chance to run. Waiting for the first thread in the second loop leaves the others free to continue.
+    tests:
+      - name: starts both before waiting
+        code: |
+          calls = []
+          class Worker:
+              def __init__(self, name):
+                  self.name = name
+              def start(self):
+                  calls.append("start " + self.name)
+              def join(self):
+                  calls.append("join " + self.name)
+          run([Worker("a"), Worker("b")])
+          assert calls == ["start a", "start b", "join a", "join b"], calls
+      - { name: an empty list, call: 'run([])', expected: 'None' }
+
+  - id: waiting-for-a-flag
+    title: A signal before the wait
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      `wait(0)` checks the flag without waiting. Does it use up the signal?
+    code: |
+      from threading import Event
+
+      ready = Event()
+      print(ready.wait(0))
+      ready.set()
+      print(ready.wait(0))
+      print(ready.wait(0))
+      ready.clear()
+      print(ready.is_set())
+    output: |
+      False
+      True
+      True
+      False
+    explanation: |
+      `set` leaves the flag raised for every caller. Only `clear` lowers it again. A single event can therefore wake several workers.
+
+  - id: wait-for-export
+    title: Has the export finished?
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `finished(worker, seconds)` for a thread that has already started. Wait up to the given number of seconds and return `True` if the worker has stopped by the time you check. The tests use a stand-in for a thread.
+    starter: |
+      def finished(worker, seconds):
+          return worker.join(seconds)
+    solution: |
+      def finished(worker, seconds):
+          worker.join(timeout=seconds)
+          return not worker.is_alive()
+    hints:
+      - A timed `join` returns `None` in both cases.
+    explanation: |
+      A timeout limits how long the caller waits. The thread can still be working afterwards, so check `is_alive`.
+    tests:
+      - name: a worker that finishes while we wait
+        code: |
+          class Worker:
+              alive = True
+              def join(self, timeout=None):
+                  assert timeout == 2, "Pass the timeout"
+                  self.alive = False
+              def is_alive(self):
+                  return self.alive
+          assert finished(Worker(), 2) is True, "Check after waiting"
+      - name: still running
+        code: |
+          class Worker:
+              def join(self, timeout=None):
+                  assert timeout == 0.5, "Pass the timeout"
+              def is_alive(self):
+                  return True
+          assert finished(Worker(), 0.5) is False, "The worker is still running"
+
+  - id: daemon-export
+    title: Half a file
+    type: concept
+    difficulty: medium
+    prompt: |
+      A daemon thread is writing a report. The main thread returns as soon as the user closes the window. Some reports end halfway through a line. Would a one-second sleep fix this?
+    explanation: |
+      A slow write can take longer than a second. The interpreter may stop a daemon thread during that write. Use a normal worker, signal that no more work is coming, and let it finish writing and close the file. Join the worker before you report success. Check separately whether the write succeeded.
+
+  - id: borrow-a-connection
+    title: Return the permit
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `read(limit, fetch)` takes one permit from a semaphore before calling `fetch()`. After a few failed calls the service stops responding. Return the permit on every path, and let the caller handle the original exception.
+    starter: |
+      def read(limit, fetch):
+          limit.acquire()
+          result = fetch()
+          limit.release()
+          return result
+    solution: |
+      def read(limit, fetch):
+          with limit:
+              return fetch()
+    hints:
+      - A semaphore is a context manager.
+    explanation: |
+      If `fetch` raises, the original function skips `release`. Leaving `with` returns the permit on success and on failure.
+    tests:
+      - name: holds the permit during the call
+        code: |
+          from threading import Semaphore
+          limit = Semaphore(1)
+          def fetch():
+              assert not limit.acquire(blocking=False), "Take the permit before fetching"
+              return 42
+          assert read(limit, fetch) == 42, "Return the result"
+          assert limit.acquire(blocking=False), "Return the permit"
+      - name: returns the permit after an error
+        code: |
+          from threading import Semaphore
+          limit = Semaphore(1)
+          def fail():
+              raise OSError("offline")
+          try:
+              read(limit, fail)
+          except OSError:
+              pass
+          else:
+              assert False, "Let the error reach the caller"
+          assert limit.acquire(blocking=False), "The permit was lost"
+
+  - id: lock-order
+    title: A frozen transfer
+    type: concept
+    difficulty: medium
+    prompt: |
+      A transfer from account 12 to account 35 takes the lock for 12 and then the lock for 35. A transfer in the opposite direction uses the opposite order. Describe how they can get stuck. Would changing both locks to `RLock` help?
+    explanation: |
+      Each thread can acquire its first lock before the other one tries to acquire its second lock. Both then wait for the other to release a lock. An `RLock` only helps a thread enter a lock it already holds. Here the other thread holds it.
+
+      Always acquire the lower account number first, whichever way the money moves. Handle a transfer to the same account before taking two locks.
+
+  - id: drain-orders
+    title: Process the orders already waiting
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Write `drain(jobs, send)`. Take items with `get_nowait()` until `queue.Empty`. Call `send(item)` for each. If it raises `OSError`, record that item and continue. Return the failed items in order. Call `task_done()` exactly once for every item taken, even on errors. Let other errors escape.
+    starter: |
+      from queue import Empty
+
+
+      def drain(jobs, send):
+          return []
+    solution: |
+      from queue import Empty
+
+
+      def drain(jobs, send):
+          failed = []
+          while True:
+              try:
+                  item = jobs.get_nowait()
+              except Empty:
+                  return failed
+              try:
+                  send(item)
+              except OSError:
+                  failed.append(item)
+              finally:
+                  jobs.task_done()
+    hints:
+      - Catch `Empty` around just the call that takes the item.
+      - Put `task_done` in a separate `finally` block around the send.
+    explanation: |
+      The queue can become empty at any time. Only a successful `get_nowait` adds to this worker's responsibility. The second `try` makes sure that every such item is accounted for.
+    tests:
+      - name: continues after an error
+        code: |
+          from queue import Queue
+          jobs = Queue()
+          for n in [1, 2, 3]:
+              jobs.put(n)
+          sent = []
+          def send(n):
+              sent.append(n)
+              if n != 2:
+                  raise OSError()
+          assert drain(jobs, send) == [1, 3], "Keep failures in order"
+          assert sent == [1, 2, 3], sent
+          assert jobs.unfinished_tasks == 0, "Check task_done"
+      - name: an unexpected error
+        code: |
+          from queue import Queue
+          jobs = Queue()
+          jobs.put("bad")
+          try:
+              drain(jobs, int)
+          except ValueError:
+              pass
+          else:
+              assert False, "Do not hide ValueError"
+          assert jobs.unfinished_tasks == 0, "The item still needs task_done"
+      - name: nothing waiting
+        code: |
+          from queue import Queue
+          assert drain(Queue(), print) == [], "Return an empty list"
