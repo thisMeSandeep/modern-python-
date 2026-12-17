@@ -1,0 +1,235 @@
+---
+title: The collections Module and Choosing a Structure
+summary: Use Counter, defaultdict, deque and namedtuple to write shorter code, and choose the right data structure for each task.
+runtime: browser
+outcomes:
+  - Count with Counter, and group with defaultdict.
+  - Use a deque for queues, and for the last few items.
+  - Compare the cost of common operations.
+  - Choose a structure for a task and explain the choice.
+prerequisites:
+  - data-structures/sorting-and-searching
+  - data-structures/mutability-and-copying
+concepts:
+  - { id: counting-with-counter, title: Counter }
+  - { id: grouping-with-defaultdict, title: defaultdict }
+  - { id: queues-with-deque, title: deque }
+  - { id: records-with-namedtuple, title: namedtuple }
+  - { id: several-dictionaries-as-one, title: ChainMap }
+  - { id: the-cost-of-common-operations, title: Time complexity }
+  - { id: choosing-a-structure, title: Decision guide }
+---
+
+Lists, tuples, dictionaries and sets cover most needs. The `collections` module in the standard library adds a few special versions of them. They remove the code that you would otherwise write again and again. The end of this chapter helps you choose between all of them.
+
+## Counting with Counter
+
+`Counter` counts the items of any iterable.
+
+<Example title="Votes">
+
+```python
+from collections import Counter
+
+votes = Counter(["red", "blue", "red", "green", "red", "blue"])
+print(votes)
+print(votes["red"], votes["pink"])
+print(votes.most_common(1))
+
+votes.update(["pink", "pink"])
+print(votes.total())
+```
+
+```text
+Counter({'red': 3, 'blue': 2, 'green': 1})
+3 0
+[('red', 3)]
+8
+```
+
+</Example>
+
+A `Counter` is a dictionary with extra features:
+
+- A missing key gives `0`, not a `KeyError`.
+- `most_common(n)` gives the `n` most frequent items.
+- `update` adds to the counts. For a normal dictionary, `update` replaces the values.
+- `a + b` adds two counters, and `a - b` subtracts and keeps only the positive results.
+
+## Grouping with defaultdict
+
+A `defaultdict` creates a missing value by itself. You give it a function that makes the first value, such as `list`, `set` or `int`.
+
+<Example title="Names by city">
+
+```python
+from collections import defaultdict
+
+people = [("Asha", "Pune"), ("Ravi", "Delhi"), ("Meera", "Pune")]
+by_city = defaultdict(list)
+
+for name, city in people:
+    by_city[city].append(name)
+
+print(dict(by_city))
+```
+
+```text
+{'Pune': ['Asha', 'Meera'], 'Delhi': ['Ravi']}
+```
+
+</Example>
+
+When `by_city["Pune"]` is read for the first time, the key does not exist. The `defaultdict` calls `list()`, stores the new empty list, and gives it to you.
+
+<Callout type="mistake" title="reading creates the key">
+With a `defaultdict`, even a simple check such as `if by_city["Goa"]:` adds the key `Goa`. Use `"Goa" in by_city` or `by_city.get("Goa")`, which add nothing. When the grouping is finished, `dict(by_city)` gives a normal dictionary.
+</Callout>
+
+## Queues with deque
+
+A **deque** (say "deck") is a list that is fast at **both** ends. A normal list is slow at the beginning, as [Lists](/learn/data-structures/lists/#the-cost-of-list-operations) explains.
+
+<Example title="First come, first served">
+
+```python
+from collections import deque
+
+queue = deque(["Asha", "Ravi"])
+queue.append("Meera")
+print(queue.popleft())
+print(queue)
+
+recent = deque(maxlen=3)
+for page in ["home", "news", "sport", "weather"]:
+    recent.append(page)
+print(list(recent))
+```
+
+```text
+Asha
+deque(['Ravi', 'Meera'])
+['news', 'sport', 'weather']
+```
+
+</Example>
+
+With `maxlen`, the deque removes the oldest item when it is full. This is an easy way to keep the last few items, such as the last pages or the last lines of a file.
+
+The limitation: `queue[50_000]` in the middle of a long deque is slow. Use a list if you need items by position.
+
+## Records with namedtuple
+
+A `namedtuple` is a tuple whose positions also have names.
+
+<Example title="Names in place of positions">
+
+```python
+from collections import namedtuple
+
+Point = namedtuple("Point", ["x", "y"])
+p = Point(3, 4)
+
+print(p)
+print(p.x, p[1])
+print(p._replace(x=10))
+```
+
+```text
+Point(x=3, y=4)
+3 4
+Point(x=10, y=4)
+```
+
+</Example>
+
+It works everywhere a tuple works, including unpacking and dictionary keys. You will see it in older code and in results from the standard library. For new code of your own, a [dataclass](/learn/oop/dataclasses/) is usually better, because it supports default values, types and methods in a clearer way.
+
+## Several dictionaries as one
+
+`ChainMap` searches in several dictionaries, one after another, without copying them. The first one that has the key wins.
+
+<Example title="User settings and defaults">
+
+```python
+from collections import ChainMap
+
+defaults = {"theme": "light", "size": 14}
+user = {"theme": "dark"}
+settings = ChainMap(user, defaults)
+
+print(settings["theme"], settings["size"])
+defaults["size"] = 16
+print(settings["size"])
+```
+
+```text
+dark 14
+16
+```
+
+</Example>
+
+It shows later changes, because it does not copy. If you do not need this, `defaults | user` is simpler.
+
+## The cost of common operations
+
+How does the time grow when the data grows? Programmers describe this with **big O** notation:
+
+- **O(1)**: the time stays about the same, for ten items or for ten million.
+- **O(log n)**: the time grows very slowly. Twice the data needs only one more step.
+- **O(n)**: twice the data needs twice the time.
+- **O(n log n)**: a little more than O(n). Sorting costs this.
+
+<Compare label="Average cost of common operations">
+
+| Operation                      | list     | deque    | dict and set     |
+| ------------------------------ | -------- | -------- | ---------------- |
+| Add at the end                 | O(1)     | O(1)     | O(1)             |
+| Add or remove at the beginning | O(n)     | O(1)     | Not possible     |
+| Read by position               | O(1)     | O(n)     | Not possible     |
+| Read by key                    | Not possible | Not possible | O(1) (dict)  |
+| `x in ...`                     | O(n)     | O(n)     | O(1)             |
+| Remove a given value           | O(n)     | O(n)     | O(1)             |
+
+</Compare>
+
+A tuple has the same costs as a list for reading. These costs matter when the data is large, or when the operation is inside a loop. An O(n) check inside a loop over n items gives n × n steps: for 100,000 items, that is ten billion.
+
+For small data, choose the structure that makes the code clearest.
+
+## Choosing a structure
+
+Ask these questions in order:
+
+1. **Do you look up values by a name, code or other key?** Use a `dict`. For counting, use a `Counter`. For grouping, use a `defaultdict`.
+2. **Do you only ask whether something is present, or compare groups?** Use a `set`.
+3. **Do a few values with different meanings belong together?** Use a `tuple`, or a dataclass if there are more than two or three.
+4. **Do you add at one end and take from the other?** Use a `deque`.
+5. **Otherwise**, use a `list`.
+
+You can combine them. Many real programs use a dictionary of lists, or a list of dictionaries. It is also normal to have the same data in two structures: a list for the order, and a set of the same items for fast checks.
+
+<Example title="Order and fast checks together">
+
+```python
+def unique_in_order(items):
+    seen = set()
+    result = []
+    for item in items:
+        if item not in seen:
+            seen.add(item)
+            result.append(item)
+    return result
+
+
+print(unique_in_order(["b", "a", "b", "c", "a"]))
+```
+
+```text
+['b', 'a', 'c']
+```
+
+</Example>
+
+If you notice that your code searches through a list again and again, or that you must remember what position 3 means, the structure does not fit the task. Changing the structure often makes the code shorter **and** faster.

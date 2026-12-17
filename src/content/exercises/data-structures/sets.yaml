@@ -1,0 +1,188 @@
+items:
+  - id: set-results
+    title: Set operations
+    type: predict-the-output
+    difficulty: easy
+    prompt: '`sorted` gives a list, so the order is clear.'
+    code: |
+      a = {1, 2, 3, 4}
+      b = {3, 4, 5}
+      print(sorted(a & b))
+      print(sorted(a - b))
+      print(sorted(a ^ b))
+      print({3, 4} <= b)
+      print(len({1, 1.0, "1"}))
+    output: |
+      [3, 4]
+      [1, 2]
+      [1, 2, 5]
+      True
+      2
+    explanation: |
+      `^` keeps the items that are in exactly one of the two sets. In the last line, `1` and `1.0` are equal, so the set keeps only one of them. The text `"1"` is different.
+
+  - id: different-words
+    title: Number of different words
+    type: implement
+    difficulty: easy
+    prompt: |
+      Complete `different_words(text)`. It returns how many different words the text has. `The` and `the` are the same word. The text has no punctuation.
+    starter: |
+      def different_words(text):
+          return 0
+    solution: |
+      def different_words(text):
+          return len(set(text.lower().split()))
+    hints:
+      - Make all letters small, split the text, and remove the duplicates.
+    explanation: |
+      Each step works on the result of the step before. `lower` must come before the set, because a set treats `The` and `the` as two items.
+    tests:
+      - { name: ignores the case, call: 'different_words("The cat saw the dog")', expected: '4' }
+      - { name: accepts an empty text, call: 'different_words("")', expected: '0' }
+
+  - id: empty-set-bug
+    title: The set that is not a set
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program should collect the different digits in a number. It stops with an `AttributeError`. Correct it. The output is `['0', '2', '6']`.
+    starter: |
+      digits = {}
+      for digit in "2026":
+          digits.add(digit)
+
+      print(sorted(digits))
+    solution: |
+      digits = set()
+      for digit in "2026":
+          digits.add(digit)
+
+      print(sorted(digits))
+    hints:
+      - Print `type(digits)` after the first line.
+    explanation: |
+      `{}` is an empty dictionary, and a dictionary has no `add`. An empty set is always `set()`.
+    tests:
+      - { name: prints the digits, stdout: "['0', '2', '6']" }
+
+  - id: price-list-changes
+    title: What has changed?
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Complete `compare(old, new)`. Both are lists of product names. Return a dictionary with three sorted lists:
+
+      - `"added"`: only in the new list
+      - `"removed"`: only in the old list
+      - `"kept"`: in both lists
+    starter: |
+      def compare(old, new):
+          return {"added": [], "removed": [], "kept": []}
+    solution: |
+      def compare(old, new):
+          old_names = set(old)
+          new_names = set(new)
+          return {
+              "added": sorted(new_names - old_names),
+              "removed": sorted(old_names - new_names),
+              "kept": sorted(old_names & new_names),
+          }
+    hints:
+      - First change both lists to sets.
+      - The order of a difference matters. Is "added" `new - old` or `old - new`?
+    explanation: |
+      Three questions about two groups become three short expressions. With loops and lists, the same code would be longer, and slow for large lists.
+    tests:
+      - name: finds all changes
+        call: 'compare(["pen", "bag", "cap"], ["pen", "ink", "bag", "box"])'
+        expected: '{"added": ["box", "ink"], "removed": ["cap"], "kept": ["bag", "pen"]}'
+      - name: accepts an empty old list
+        call: 'compare([], ["pen"])'
+        expected: '{"added": ["pen"], "removed": [], "kept": []}'
+
+  - id: first-repeated
+    title: The first repeated item
+    type: interview
+    difficulty: medium
+    prompt: |
+      Complete `first_repeated(items)`. It returns the first item that has already appeared before, or `None`.
+
+      `first_repeated([5, 1, 4, 1, 5])` gives `1`, because the second `1` comes before the second `5`. Go through the list only once.
+    starter: |
+      def first_repeated(items):
+          return None
+    solution: |
+      def first_repeated(items):
+          seen = set()
+          for item in items:
+              if item in seen:
+                  return item
+              seen.add(item)
+          return None
+    hints:
+      - Remember everything that you have already seen.
+      - Which structure answers "have I seen this?" quickly?
+    explanation: |
+      The set `seen` makes each check fast, so the function needs only one pass. With a list in place of the set, it would still be correct, but slow for long input.
+    tests:
+      - { name: finds the first repetition, call: 'first_repeated([5, 1, 4, 1, 5])', expected: '1' }
+      - { name: reports no repetition, call: 'first_repeated([1, 2, 3])', expected: 'None' }
+      - { name: works for text, call: 'first_repeated("abcb")', expected: "'b'" }
+      - { name: is fast, call: 'first_repeated(list(range(100000)))', expected: 'None' }
+
+  - id: slow-filter
+    title: The slow filter
+    type: refactor
+    difficulty: hard
+    prompt: |
+      The function returns all orders whose customer is not blocked. It is correct, but very slow for long lists. Make it fast, and keep the order of the result.
+    starter: |
+      def allowed_orders(orders, blocked):
+          result = []
+          for customer, amount in orders:
+              if customer not in blocked:
+                  result.append((customer, amount))
+          return result
+    solution: |
+      def allowed_orders(orders, blocked):
+          blocked_customers = set(blocked)
+          result = []
+          for customer, amount in orders:
+              if customer not in blocked_customers:
+                  result.append((customer, amount))
+          return result
+    hints:
+      - '`blocked` is a list. How does Python search in it?'
+      - Create the set only once, before the loop.
+    explanation: |
+      For 20,000 orders and 20,000 blocked customers, the old version needs up to 400 million comparisons. The new one needs about 20,000 quick checks. One line outside the loop makes the difference.
+    tests:
+      - name: keeps the allowed orders
+        call: 'allowed_orders([("a", 1), ("b", 2), ("a", 3)], ["b"])'
+        expected: '[("a", 1), ("a", 3)]'
+      - name: is fast for long lists
+        code: |
+          import time
+          orders = [(n, 1) for n in range(20000)]
+          blocked = list(range(20000, 40000))
+          start = time.perf_counter()
+          assert len(allowed_orders(orders, blocked)) == 20000
+          assert time.perf_counter() - start < 0.5, "The function is still slow"
+
+  - id: set-or-list
+    title: Set or list?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Which structure do you choose, and why?
+
+      1. All payments of one day, to calculate the total.
+      2. The codes of cancelled tickets, checked at the gate for every visitor.
+      3. The songs of a playlist.
+      4. The languages that a group of people speaks, without repetition.
+    explanation: |
+      1. **List.** Two payments of 500 are two payments. A set would keep only one.
+      2. **Set.** The only question is "is this code in it?", and it is asked many times.
+      3. **List.** The order is important, and a song may appear twice.
+      4. **Set.** Only the different languages matter, not their order.

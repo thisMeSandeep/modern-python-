@@ -1,0 +1,250 @@
+---
+title: Mutability, Identity and Copying
+summary: Understand when two names share one object, why a change can appear in an unexpected place, and how to make a real copy.
+runtime: browser
+outcomes:
+  - Say which built-in types can change and which cannot.
+  - Predict when a change through one name is visible through another.
+  - Choose between no copy, a shallow copy and a deep copy.
+  - Explain what happens when you pass a list to a function.
+prerequisites:
+  - data-structures/lists
+  - data-structures/tuples-and-unpacking
+  - data-structures/dictionaries
+  - data-structures/sets
+concepts:
+  - { id: mutable-and-immutable-types, title: Mutable and immutable types }
+  - { id: two-names-for-one-object, title: Aliasing }
+  - { id: the-same-object-or-an-equal-one, title: 'id, is and ==' }
+  - { id: shallow-copies, title: Shallow copies }
+  - { id: deep-copies, title: Deep copies }
+  - { id: passing-objects-to-functions, title: Passing arguments }
+  - { id: plus-equals-on-lists-and-tuples, title: += on lists and tuples }
+---
+
+import CopyDepth from '~/components/diagrams/CopyDepth.astro';
+
+You change one list, and another list changes too. This is one of the most confusing bugs for beginners, and it also happens to experienced developers. The reason is always the same: there was only one list, with two names.
+
+## Mutable and immutable types
+
+A **mutable** object can change after it is created. An **immutable** one cannot.
+
+<Compare label="Built-in types">
+
+| Mutable               | Immutable                                             |
+| --------------------- | ----------------------------------------------------- |
+| `list`, `dict`, `set` | `int`, `float`, `bool`, `str`, `bytes`, `tuple`, `frozenset`, `None` |
+
+</Compare>
+
+Objects of your own [classes](/learn/oop/classes-and-objects/) are mutable, unless you prevent it.
+
+With an immutable object, an operation such as `text.upper()` always gives a new object. So sharing it is safe: nobody can change it. All the problems in this chapter need a **mutable** object.
+
+## Two names for one object
+
+[Variables and Names](/learn/data-types/variables-and-names/) gave the rule: `b = a` never makes a copy. It gives the same object a second name. This is called **aliasing**.
+
+<Example title="One list, two names">
+
+```python
+team = ["Asha", "Ravi"]
+backup = team
+
+team.append("Meera")
+print(backup)
+
+team = ["John"]
+print(backup)
+```
+
+```text
+['Asha', 'Ravi', 'Meera']
+['Asha', 'Ravi', 'Meera']
+```
+
+</Example>
+
+These two lines do very different things:
+
+- `team.append("Meera")` **changes the object**. Every name that refers to it shows the change.
+- `team = ["John"]` **moves the name** `team` to a new object. The old list, and `backup`, stay as they were.
+
+When you are not sure what a line does, ask: does it change an object, or does it move a name? A plain `name = ...` always moves a name. A method such as `append`, or an assignment to a part such as `team[0] = ...`, changes the object.
+
+<Callout type="mistake" title="a = b = []">
+`open_tasks = done_tasks = []` creates **one** list with two names. Every open task also appears as done. Write two separate lines: `open_tasks = []` and `done_tasks = []`.
+</Callout>
+
+## The same object or an equal one
+
+`==` compares values. `is` asks whether both sides are the same object. `id` gives a number that identifies an object while it exists.
+
+<Example title="Equal, but not identical">
+
+```python
+a = [1, 2]
+b = [1, 2]
+c = a
+
+print(a == b, a is b)
+print(a == c, a is c)
+print(id(a) == id(c))
+```
+
+```text
+True False
+True True
+True
+```
+
+</Example>
+
+If `a is b` is `True` and the object is mutable, a change through `a` is visible through `b`. This is the practical use of `is` when you search for a bug.
+
+For numbers and strings, do not use `is`. Python sometimes keeps one object for equal values and sometimes not, so the result tells you nothing. [Operators and Expressions](/learn/data-types/operators/#equality-and-identity) gave the rule: `==` for values, and `is` for `None`.
+
+## Shallow copies
+
+To change a list without changing the original, make a copy first. All of these create a new outer object:
+
+- for a list: `items.copy()`, `list(items)` or `items[:]`
+- for a dictionary: `data.copy()` or `dict(data)`
+- for a set: `tags.copy()` or `set(tags)`
+
+<Example title="An independent list">
+
+```python
+original = ["pen", "bag"]
+copy = original.copy()
+
+copy.append("cap")
+print(original)
+print(copy)
+```
+
+```text
+['pen', 'bag']
+['pen', 'bag', 'cap']
+```
+
+</Example>
+
+This is a **shallow copy**. The new list is separate, but its items are the same objects as before. For numbers and strings, this is no problem. For nested data, it is.
+
+<Example title="The inner lists are shared">
+
+```python
+original = [[1, 2], [3, 4]]
+copy = original.copy()
+
+copy.append([5, 6])
+copy[0].append(99)
+print(original)
+```
+
+```text
+[[1, 2, 99], [3, 4]]
+```
+
+</Example>
+
+`append([5, 6])` changed only the new outer list. But `copy[0]` is the same inner list as `original[0]`, so `99` appears in both.
+
+## Deep copies
+
+`copy.deepcopy` copies the object and everything inside it, at every level.
+
+<CopyDepth />
+
+<Example title="Nothing is shared">
+
+```python
+from copy import deepcopy
+
+original = {"name": "Asha", "marks": [80, 75]}
+copied = deepcopy(original)
+
+copied["marks"].append(92)
+print(original)
+print(copied)
+```
+
+```text
+{'name': 'Asha', 'marks': [80, 75]}
+{'name': 'Asha', 'marks': [80, 75, 92]}
+```
+
+</Example>
+
+A deep copy is not always the best answer. It is slow for large data, and it copies things that you may want to share. Use this order:
+
+1. **No copy**, if nobody changes the object.
+2. **A shallow copy**, if you change only the outer level.
+3. **Only the changed part as a new object:** `original | {"marks": original["marks"] + [92]}` creates a new dictionary and a new list, and shares the rest.
+4. **A deep copy**, if you change nested data at several levels.
+
+## Passing objects to functions
+
+When you call a function with a list, the function receives the **same object**, not a copy. The name inside the function is one more name for it. [Defining Functions](/learn/functions/defining-functions/) explains functions in full.
+
+<Example title="Change or rebind">
+
+```python
+def add_guest(guests):
+    guests.append("John")
+
+
+def replace_guests(guests):
+    guests = ["Nobody"]
+
+
+invited = ["Asha"]
+add_guest(invited)
+replace_guests(invited)
+print(invited)
+```
+
+```text
+['Asha', 'John']
+```
+
+</Example>
+
+`add_guest` changed the object, so the caller sees it. `replace_guests` only moved its own local name to a new list. The name `invited` outside did not notice.
+
+This model is often called "pass by object reference". Python does not copy the value, and it does not give the function control over your variable.
+
+A function that changes its argument can surprise the caller. Either make this clear in the name of the function, or return a new object: `return guests + ["John"]`.
+
+The same sharing causes the problem with [mutable default values](/learn/functions/function-arguments/) in functions.
+
+## Plus equals on lists and tuples
+
+For a list, `+=` **changes the same object**. For a tuple, a string or a number, it creates a new object and moves the name.
+
+<Example title="The same sign, two effects">
+
+```python
+a = [1, 2]
+b = a
+a += [3]
+print(b)
+
+x = (1, 2)
+y = x
+x += (3,)
+print(y)
+```
+
+```text
+[1, 2, 3]
+(1, 2)
+```
+
+</Example>
+
+`a = a + [3]` is different from `a += [3]`. It creates a new list, so `b` would stay `[1, 2]`.
+
+If you really want to change a shared list, use `extend`, because its name is clear. If you do not want to change it, use `a + [3]`.

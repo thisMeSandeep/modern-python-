@@ -1,0 +1,202 @@
+---
+title: Sets and Frozensets
+summary: Remove duplicates, check membership quickly, and compare two groups with union, intersection and difference.
+runtime: browser
+outcomes:
+  - Remove duplicates from a collection.
+  - Compare two groups with set operations.
+  - Choose a set when a program checks membership many times.
+  - Use a frozenset where a set cannot be used.
+prerequisites:
+  - data-structures/dictionaries
+concepts:
+  - { id: unique-items, title: Uniqueness }
+  - { id: changing-a-set, title: Adding and removing }
+  - { id: sets-have-no-order, title: No order }
+  - { id: fast-membership, title: Membership speed }
+  - { id: comparing-groups, title: 'Union, intersection and difference' }
+  - { id: frozenset, title: frozenset }
+---
+
+Who attended both meetings? Which products are in the old list but not in the new one? How many different visitors came today? Questions about groups have short answers with a **set**: a collection in which every item appears only once.
+
+## Unique items
+
+<Example title="Duplicates disappear">
+
+```python
+visitors = ["asha", "ravi", "asha", "john", "ravi"]
+unique = set(visitors)
+
+print(len(visitors), len(unique))
+print("john" in unique)
+print({3, 1, 3} == {1, 3})
+```
+
+```text
+5 3
+True
+True
+```
+
+</Example>
+
+Create a set with curly brackets, or from any iterable with `set`. Like the keys of a dictionary, the items must be [hashable](/learn/data-structures/dictionaries/#what-can-be-a-key). So a set can contain strings, numbers and tuples, but no lists.
+
+<Callout type="mistake" title="an empty set">
+`{}` is an empty **dictionary**. Dictionaries had this form first. Write `set()` for an empty set.
+</Callout>
+
+## Changing a set
+
+<Example title="Adding and removing items">
+
+```python
+tags = {"python", "web"}
+
+tags.add("data")
+tags.add("web")
+tags.discard("java")
+tags.remove("web")
+
+print(len(tags))
+print(sorted(tags))
+```
+
+```text
+2
+['data', 'python']
+```
+
+</Example>
+
+Adding an item that is already there does nothing. `remove` raises a `KeyError` if the item is missing, and `discard` does not. Use `remove` when the item must be there, and `discard` when it does not matter. `update` adds many items at once.
+
+## Sets have no order
+
+A set does not remember the order of its items. There is no first item, and `tags[0]` is an error.
+
+The order in which Python shows a set of strings can even change each time you run the program. So do not depend on it. To show a set, sort it first with `sorted`, as above.
+
+To remove duplicates and **keep** the order, use the keys of a dictionary:
+
+<Example title="Unique items in the original order">
+
+```python
+visitors = ["ravi", "asha", "ravi", "john", "asha"]
+print(list(dict.fromkeys(visitors)))
+```
+
+```text
+['ravi', 'asha', 'john']
+```
+
+</Example>
+
+`dict.fromkeys` creates a dictionary with these keys. Keys are unique, and they keep their order.
+
+## Fast membership
+
+To find a value in a list, Python compares the items one by one. In a set, it calculates the hash of the value and looks in the right place directly. The size of the set hardly matters.
+
+<Example title="Counting the steps">
+
+```python
+blocked_list = [f"user{n}" for n in range(100_000)]
+blocked_set = set(blocked_list)
+
+print("user99999" in blocked_list)
+print("user99999" in blocked_set)
+```
+
+```text
+True
+True
+```
+
+</Example>
+
+Both answers are the same. But the list needs 100,000 comparisons, and the set normally needs one. (The first line uses a [comprehension](/learn/data-structures/comprehensions/) to create the names.)
+
+For a single check, this does not matter. It matters when the check is inside a loop. Create the set **once**, before the loop:
+
+```python
+blocked = set(blocked_list)
+for request in requests:
+    if request.user in blocked:
+        ...
+```
+
+If you write `if request.user in set(blocked_list)` inside the loop, Python creates the whole set again in every round, and the program is slower than with the list.
+
+## Comparing groups
+
+<Compare label="Set operations">
+
+| Code    | Name                 | Items of the result              |
+| ------- | -------------------- | -------------------------------- |
+| `a \| b` | Union                | In `a` or in `b`, or in both    |
+| `a & b` | Intersection         | In both                          |
+| `a - b` | Difference           | In `a`, but not in `b`           |
+| `a ^ b` | Symmetric difference | In exactly one of the two        |
+| `a <= b` | Subset              | `True` if all of `a` is in `b`   |
+
+</Compare>
+
+<Example title="Two meetings">
+
+```python
+monday = {"Asha", "Ravi", "Meera"}
+friday = {"Ravi", "Meera", "John"}
+
+print(sorted(monday & friday))
+print(sorted(monday - friday))
+print(sorted(friday - monday))
+print(sorted(monday | friday))
+print({"Ravi"} <= monday)
+```
+
+```text
+['Meera', 'Ravi']
+['Asha']
+['John']
+['Asha', 'John', 'Meera', 'Ravi']
+True
+```
+
+</Example>
+
+`monday - friday` and `friday - monday` are different. Say the question in words first: "who came on Monday, but not on Friday?"
+
+Each sign also has a method with a name, such as `monday.intersection(friday)`. The methods accept any iterable, and the signs need a set on both sides. So `monday.intersection(["Ravi", "John"])` works, and `monday & ["Ravi", "John"]` is a `TypeError`.
+
+`a.isdisjoint(b)` is `True` when the two sets have nothing in common.
+
+## frozenset
+
+A set can change, so it is not hashable. It cannot be an item of another set or a key of a dictionary. A **frozenset** is a set that can never change, so both are possible.
+
+<Example title="A pair of cities as a key">
+
+```python
+distances = {
+    frozenset({"Pune", "Mumbai"}): 150,
+    frozenset({"Pune", "Nashik"}): 210,
+}
+
+print(distances[frozenset({"Mumbai", "Pune"})])
+```
+
+```text
+150
+```
+
+</Example>
+
+The distance is the same in both directions. With a tuple as the key, `("Pune", "Mumbai")` and `("Mumbai", "Pune")` would be two different keys. A frozenset has no order, so one entry is enough.
+
+You will not need a frozenset often. Use a normal set unless you need a key, an item of another set, or protection from changes.
+
+## When not to use a set
+
+Do not use a set when the order matters, when duplicates have a meaning, or when you need an item by its position. In a list of payments, two equal amounts are two payments. If you convert the list to a set, one of them is lost.

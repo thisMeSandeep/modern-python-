@@ -1,0 +1,72 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={228}
+  label="After a shallow copy, the original list and the copy are two lists, but both point to the same inner list. After a deep copy, each list points to its own inner list."
+  caption="A shallow copy creates a new outer list only. A deep copy also copies what is inside."
+>
+  <defs>
+    <marker
+      id="copy-depth-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="10" y="20">
+    shallow: data.copy()
+  </text>
+  <rect class="d-box" x="10" y="38" width="90" height="38" rx="6"></rect>
+  <text class="d-code" x="55" y="62" text-anchor="middle">
+    data
+  </text>
+  <rect class="d-box" x="10" y="148" width="90" height="38" rx="6"></rect>
+  <text class="d-code" x="55" y="172" text-anchor="middle">
+    copy
+  </text>
+  <path class="d-line" d="M104 60L140 96" marker-end="url(#copy-depth-arrow)"></path>
+  <path class="d-line" d="M104 164L140 128" marker-end="url(#copy-depth-arrow)"></path>
+  <rect class="d-box d-warn" x="134" y="98" width="76" height="28" rx="6"></rect>
+  <text class="d-code" x="172" y="117" text-anchor="middle">
+    [1, 2]
+  </text>
+  <text class="d-note" x="172" y="148" text-anchor="middle">
+    shared
+  </text>
+
+  <path class="d-rule" d="M240 10v206"></path>
+
+  <text class="d-title" x="262" y="20">
+    deep: deepcopy(data)
+  </text>
+  <rect class="d-box" x="262" y="38" width="90" height="38" rx="6"></rect>
+  <text class="d-code" x="307" y="62" text-anchor="middle">
+    data
+  </text>
+  <rect class="d-box" x="262" y="148" width="90" height="38" rx="6"></rect>
+  <text class="d-code" x="307" y="172" text-anchor="middle">
+    copy
+  </text>
+  <path class="d-line" d="M356 57h34" marker-end="url(#copy-depth-arrow)"></path>
+  <path class="d-line" d="M356 167h34" marker-end="url(#copy-depth-arrow)"></path>
+  <rect class="d-box d-good" x="394" y="43" width="76" height="28" rx="6"></rect>
+  <text class="d-code" x="432" y="62" text-anchor="middle">
+    [1, 2]
+  </text>
+  <rect class="d-box d-good" x="394" y="153" width="76" height="28" rx="6"></rect>
+  <text class="d-code" x="432" y="172" text-anchor="middle">
+    [1, 2]
+  </text>
+  <text class="d-note" x="432" y="204" text-anchor="middle">
+    separate
+  </text>
+</Diagram>

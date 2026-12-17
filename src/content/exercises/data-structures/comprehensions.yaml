@@ -1,0 +1,179 @@
+items:
+  - id: read-comprehensions
+    title: Read the comprehensions
+    type: predict-the-output
+    difficulty: easy
+    prompt: Start reading each line at the `for`.
+    code: |
+      words = ["sun", "moon", "star", "sky"]
+      print([len(w) for w in words])
+      print([w for w in words if w.startswith("s")])
+      print(["short" if len(w) == 3 else "long" for w in words])
+      print({w[0]: w for w in words})
+    output: |
+      [3, 4, 4, 3]
+      ['sun', 'star', 'sky']
+      ['short', 'long', 'long', 'short']
+      {'s': 'sky', 'm': 'moon'}
+    explanation: |
+      The `if` at the end removes items, and the `if` with `else` at the start chooses a value for each item. In the last line, three words have the key `s`. Each new one replaces the old value, so `sky` remains, at the position where the key was first added.
+
+  - id: loop-to-comprehension
+    title: From loop to comprehension
+    type: refactor
+    difficulty: easy
+    prompt: |
+      Write the same list with one comprehension, without `append`.
+    starter: |
+      temperatures = [31.5, 38.2, 40.1, 29.9, 36.0]
+
+      hot = []
+      for t in temperatures:
+          if t > 35:
+              hot.append(round(t))
+
+      print(hot)
+    solution: |
+      temperatures = [31.5, 38.2, 40.1, 29.9, 36.0]
+
+      hot = [round(t) for t in temperatures if t > 35]
+
+      print(hot)
+    hints:
+      - The value in `append(...)` comes first in the comprehension.
+      - The condition goes to the end.
+    explanation: |
+      The three parts of the loop are all there, in a different order: the result, the loop and the condition.
+    tests:
+      - { name: prints the same list, stdout: '[38, 40, 36]' }
+      - name: uses a comprehension
+        code: |
+          import ast, linecache
+          tree = ast.parse("".join(linecache.getlines("main.py")))
+          nodes = list(ast.walk(tree))
+          assert any(isinstance(node, ast.ListComp) for node in nodes), "Use a list comprehension"
+          assert not any(isinstance(node, ast.For) for node in nodes), "Remove the for loop"
+
+  - id: valid-emails
+    title: Clean the addresses
+    type: implement
+    difficulty: medium
+    prompt: |
+      Complete `clean_emails(lines)`. Remove the spaces at the ends of each line, change it to small letters, and keep only the lines that contain `@`. Return a list in the same order.
+    starter: |
+      def clean_emails(lines):
+          return lines
+    solution: |
+      def clean_emails(lines):
+          return [line.strip().lower() for line in lines if "@" in line]
+    hints:
+      - One comprehension with one `if` is enough.
+    explanation: |
+      The condition uses the original line, and the expression gives the clean one. This works because `strip` and `lower` do not change whether the line has an `@`.
+    tests:
+      - name: cleans and filters
+        call: 'clean_emails([" Asha@Mail.com ", "no address", "RAVI@x.in\n"])'
+        expected: '["asha@mail.com", "ravi@x.in"]'
+      - { name: accepts an empty list, call: 'clean_emails([])', expected: '[]' }
+
+  - id: stock-value
+    title: Value of the stock
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Each product is a dictionary with `name`, `price` and `quantity`. Complete `stock_value(products)`. It returns a dictionary with the value (price times quantity) for each product name, but only for products with a quantity above 0.
+    starter: |
+      def stock_value(products):
+          return {}
+    solution: |
+      def stock_value(products):
+          return {
+              product["name"]: product["price"] * product["quantity"]
+              for product in products
+              if product["quantity"] > 0
+          }
+    hints:
+      - 'A dictionary comprehension has the form `{key: value for item in items if condition}`.'
+    explanation: |
+      Inside brackets, a comprehension can continue over several lines. With one part on each line, even a longer one is easy to read.
+    tests:
+      - name: calculates the values
+        call: 'stock_value([{"name": "pen", "price": 10, "quantity": 5}, {"name": "bag", "price": 900, "quantity": 0}])'
+        expected: '{"pen": 50}'
+
+  - id: transpose
+    title: Rows and columns
+    type: interview
+    difficulty: hard
+    prompt: |
+      Complete `transpose(matrix)`. It exchanges rows and columns, and returns a list of lists. All rows have the same length, and there is at least one row.
+
+      `transpose([[1, 2, 3], [4, 5, 6]])` gives `[[1, 4], [2, 5], [3, 6]]`.
+    starter: |
+      def transpose(matrix):
+          return matrix
+    solution: |
+      def transpose(matrix):
+          return [[row[column] for row in matrix] for column in range(len(matrix[0]))]
+    hints:
+      - The number of new rows is the number of old columns.
+      - First write the comprehension for **one** column.
+    explanation: |
+      The inner comprehension collects one column from all rows. The outer one does this for each column. `[list(column) for column in zip(*matrix)]` gives the same result, and it is what experienced developers usually write.
+    tests:
+      - { name: exchanges rows and columns, call: 'transpose([[1, 2, 3], [4, 5, 6]])', expected: '[[1, 4], [2, 5], [3, 6]]' }
+      - { name: works for one row, call: 'transpose([[7, 8]])', expected: '[[7], [8]]' }
+
+  - id: too-clever
+    title: Too much in one line
+    type: refactor
+    difficulty: hard
+    prompt: |
+      This comprehension is correct, but hard to read. Write the function with normal loops or smaller steps. The result must stay the same.
+
+      The function gives the names of all students who passed in every subject (35 or more). A student without any marks is not included.
+    starter: |
+      def passed_all(students):
+          return [s["name"] for s in students if s["marks"] and not [m for m in s["marks"].values() if not m >= 35]]
+    solution: |
+      def passed_all(students):
+          names = []
+          for student in students:
+              marks = student["marks"].values()
+              if marks and all(mark >= 35 for mark in marks):
+                  names.append(student["name"])
+          return names
+    hints:
+      - '"No subject below 35" means the same as "all subjects at 35 or more".'
+      - '`all(...)` with a generator expression says this directly.'
+    explanation: |
+      The old version has a double negative: "not a list of marks that are not at least 35". `all` expresses the same rule in a positive way. The check `marks and` is needed, because `all` of nothing is `True`.
+    tests:
+      - name: gives the correct names
+        call: 'passed_all([{"name": "Asha", "marks": {"maths": 70, "art": 35}}, {"name": "Ravi", "marks": {"maths": 90, "art": 34}}, {"name": "John", "marks": {}}])'
+        expected: '["Asha"]'
+      - name: has no list comprehension inside another
+        code: |
+          import ast, linecache
+          tree = ast.parse("".join(linecache.getlines("main.py")))
+          for node in ast.walk(tree):
+              if isinstance(node, ast.ListComp):
+                  inner = [n for n in ast.walk(node) if isinstance(n, ast.ListComp)]
+                  assert len(inner) == 1, "There is still a comprehension inside a comprehension"
+
+  - id: use-or-avoid
+    title: Comprehension or loop?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Would you use a comprehension or a loop? Give a reason.
+
+      1. Send an email to each address in a list.
+      2. Get the prices of all products as a list.
+      3. Read numbers until the first negative one.
+      4. Find out whether at least one order is late.
+    explanation: |
+      1. **Loop.** The purpose is the action. The list of results would not be used.
+      2. **Comprehension.** It creates a new list from an existing one: `[p["price"] for p in products]`.
+      3. **Loop**, with `break`. A comprehension cannot stop early.
+      4. **`any` with a generator expression:** `any(order["late"] for order in orders)`. It stops at the first late order.

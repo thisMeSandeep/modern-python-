@@ -1,0 +1,161 @@
+items:
+  - id: tuple-or-not
+    title: Tuple or not?
+    type: predict-the-output
+    difficulty: easy
+    prompt: What makes a tuple, the brackets or the comma?
+    code: |
+      a = ("x")
+      b = ("x",)
+      c = 1, 2
+      print(type(a).__name__, type(b).__name__, type(c).__name__)
+      print(len(b + c))
+    output: |
+      str tuple tuple
+      3
+    explanation: |
+      `("x")` is only text in brackets. `b` and `c` have a comma, so they are tuples. `+` joins two tuples into a new one.
+
+  - id: star-names
+    title: Where does the star go?
+    type: predict-the-output
+    difficulty: easy
+    prompt: A name with a star always gets a list.
+    code: |
+      first, *rest = (1, 2, 3)
+      *start, end = "abc"
+      x, *y, z = [7, 8]
+      print(first, rest)
+      print(start, end)
+      print(x, y, z)
+    output: |
+      1 [2, 3]
+      ['a', 'b'] c
+      7 [] 8
+    explanation: |
+      The star takes what the other names leave over. It is a list even when the source is a tuple or a string. In the third line, nothing is left for `y`.
+
+  - id: use-names
+    title: Names in place of numbers
+    type: refactor
+    difficulty: easy
+    prompt: |
+      Replace all indexes with unpacking. The output must stay the same.
+    starter: |
+      employees = [("Asha", "Sales", 52000), ("Ravi", "Support", 41000)]
+
+      for e in employees:
+          print(e[0] + " (" + e[1] + "): " + str(e[2]))
+    solution: |
+      employees = [("Asha", "Sales", 52000), ("Ravi", "Support", 41000)]
+
+      for name, department, salary in employees:
+          print(f"{name} ({department}): {salary}")
+    hints:
+      - Write three names after `for`.
+    explanation: |
+      The reader no longer needs to know that position 2 is the salary. If the records get another field, the loop fails at once with a clear error, and does not continue with wrong values.
+    tests:
+      - name: prints the same lines
+        stdout: |
+          Asha (Sales): 52000
+          Ravi (Support): 41000
+      - name: uses no indexes
+        code: |
+          import linecache
+          source = "".join(linecache.getlines("main.py"))
+          assert "e[" not in source and "[0]" not in source, "There is still an index"
+
+  - id: header-and-rows
+    title: Header and rows
+    type: real-world
+    difficulty: medium
+    prompt: |
+      The first line of a file has the names of the columns. The other lines have the data. Separate them in **one** line of code, and print the header, the number of data lines, and the last line.
+
+      ```text
+      name,price
+      3
+      bag,900
+      ```
+    starter: |
+      lines = ["name,price", "pen,10", "book,60", "bag,900"]
+    solution: |
+      lines = ["name,price", "pen,10", "book,60", "bag,900"]
+      header, *rows = lines
+      print(header)
+      print(len(rows))
+      print(rows[-1])
+    hints:
+      - Use one normal name and one name with a star.
+    explanation: |
+      `header, *rows = lines` says what the parts are. `lines[0]` and `lines[1:]` do the same, but with more to read.
+    tests:
+      - name: prints the three parts
+        stdout: |
+          name,price
+          3
+          bag,900
+
+  - id: accidental-tuple
+    title: The strange total
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program stops with a `TypeError`: it cannot add a tuple and a number. Find the reason, and correct it. The output should be `330`.
+    starter: |
+      book = 280,
+      delivery = 50
+      print(book + delivery)
+    solution: |
+      book = 280
+      delivery = 50
+      print(book + delivery)
+    hints:
+      - Print `book` to see what it is.
+    explanation: |
+      The comma after `280` made a tuple with one item. There is no error in that line, only later, when the value is used.
+    tests:
+      - { name: prints the total, stdout: '330' }
+
+  - id: min-max-average
+    title: Three results
+    type: implement
+    difficulty: medium
+    prompt: |
+      Complete the function `summary(numbers)`. It returns three values: the smallest number, the largest number and the average. The list is never empty.
+
+      `summary([10, 20, 60])` gives `(10, 60, 30.0)`.
+    starter: |
+      def summary(numbers):
+          return None
+    solution: |
+      def summary(numbers):
+          return min(numbers), max(numbers), sum(numbers) / len(numbers)
+    hints:
+      - After `return`, write the three values with commas between them.
+    explanation: |
+      The commas create one tuple. The caller can unpack it: `low, high, average = summary(marks)`.
+    tests:
+      - { name: works for three numbers, call: 'summary([10, 20, 60])', expected: '(10, 60, 30.0)' }
+      - { name: works for one number, call: 'summary([5])', expected: '(5, 5, 5.0)' }
+
+  - id: immutable-question
+    title: Can this tuple change?
+    type: concept
+    difficulty: hard
+    prompt: |
+      An interviewer shows this code and says: "Tuples are immutable. So why does this work?"
+
+      ```python
+      order = ("A17", ["pen", "book"])
+      order[1].append("bag")
+      ```
+
+      Explain it. Then say whether `order` can be a key in a dictionary.
+    explanation: |
+      The tuple stores references to two objects: a string and a list. "Immutable" means that the tuple will always refer to these same two objects. `order[1] = [...]` is therefore an error.
+
+      `append` does not change the tuple. It changes the list, and lists are mutable.
+
+      `order` cannot be a key in a dictionary. A key needs a value that never changes, and the list inside can change, so Python raises a `TypeError`. `("A17", ("pen", "book"))` can be a key.

@@ -1,0 +1,186 @@
+items:
+  - id: word-frequency
+    title: Word frequency
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Complete `word_report(text, count)`. It returns the `count` most frequent words as a list of lines, such as `"the: 3"`.
+
+      - Capital and small letters are the same.
+      - Remove the characters `.`, `,`, `!` and `?` from both ends of each word.
+      - Words with the same number are in alphabetical order.
+    starter: |
+      def word_report(text, count):
+          return []
+    solution: |
+      from collections import Counter
+
+
+      def word_report(text, count):
+          words = [word.strip(".,!?") for word in text.lower().split()]
+          numbers = Counter(word for word in words if word)
+          ordered = sorted(numbers.items(), key=lambda pair: (-pair[1], pair[0]))
+          return [f"{word}: {number}" for word, number in ordered[:count]]
+    hints:
+      - '`strip(".,!?")` removes all these characters from both ends.'
+      - '`most_common` does not sort equal counts by name. Sort the items yourself.'
+      - A word such as `!` becomes empty. It should not be counted.
+    explanation: |
+      The function has three clear steps: clean the words, count them, and sort the result. Here the fact that `strip` removes single characters, and not a whole word, is exactly what we want.
+    tests:
+      - name: counts and sorts
+        call: 'word_report("The cat saw the dog. The dog ran!", 2)'
+        expected: '["the: 3", "dog: 2"]'
+      - { name: sorts equal counts by name, call: 'word_report("b a b a c", 3)', expected: '["a: 2", "b: 2", "c: 1"]' }
+      - { name: ignores single signs, call: 'word_report("yes ! yes", 5)', expected: '["yes: 2"]' }
+
+  - id: inventory
+    title: Inventory manager
+    type: real-world
+    difficulty: hard
+    prompt: |
+      The stock is a nested dictionary: `{"pen": {"price": 10, "quantity": 5}}`. Complete three functions:
+
+      - `add_stock(stock, name, quantity, price)`: for a new product, create the entry. For an existing one, increase the quantity and set the new price.
+      - `sell(stock, name, quantity)`: reduce the quantity and return `True`. If the product does not exist, or there is not enough, change nothing and return `False`.
+      - `total_value(stock)`: return the sum of price times quantity.
+    starter: |
+      def add_stock(stock, name, quantity, price):
+          pass
+
+
+      def sell(stock, name, quantity):
+          return False
+
+
+      def total_value(stock):
+          return 0
+    solution: |
+      def add_stock(stock, name, quantity, price):
+          product = stock.setdefault(name, {"price": price, "quantity": 0})
+          product["quantity"] += quantity
+          product["price"] = price
+
+
+      def sell(stock, name, quantity):
+          product = stock.get(name)
+          if product is None or product["quantity"] < quantity:
+              return False
+          product["quantity"] -= quantity
+          return True
+
+
+      def total_value(stock):
+          return sum(item["price"] * item["quantity"] for item in stock.values())
+    hints:
+      - '`setdefault` gives the existing entry, or stores and gives a new one.'
+      - In `sell`, deal with the two problem cases first.
+      - '`stock.values()` gives the inner dictionaries.'
+    explanation: |
+      `product` is a second name for the inner dictionary, not a copy. So `product["quantity"] += quantity` changes the stock itself. This is the same sharing that causes bugs elsewhere, used here on purpose.
+    tests:
+      - name: adds a new and an existing product
+        code: |
+          stock = {}
+          add_stock(stock, "pen", 5, 10)
+          add_stock(stock, "pen", 3, 12)
+          assert stock == {"pen": {"price": 12, "quantity": 8}}, f"stock is {stock}"
+      - name: sells only what is there
+        code: |
+          stock = {"pen": {"price": 10, "quantity": 5}}
+          assert sell(stock, "pen", 5) is True
+          assert sell(stock, "pen", 1) is False
+          assert sell(stock, "bag", 1) is False
+          assert stock == {"pen": {"price": 10, "quantity": 0}}, f"stock is {stock}"
+      - name: calculates the total value
+        call: 'total_value({"pen": {"price": 10, "quantity": 5}, "bag": {"price": 900, "quantity": 2}})'
+        expected: '1850'
+
+  - id: duplicate-finder
+    title: Duplicate finder
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Complete `find_duplicates(files)`. `files` is a list of tuples `(name, size)`. Files with the same size may be copies of each other. Return a dictionary with the size as the key and a **sorted** list of names as the value, only for sizes that appear more than once.
+    starter: |
+      def find_duplicates(files):
+          return {}
+    solution: |
+      from collections import defaultdict
+
+
+      def find_duplicates(files):
+          by_size = defaultdict(list)
+          for name, size in files:
+              by_size[size].append(name)
+          return {size: sorted(names) for size, names in by_size.items() if len(names) > 1}
+    hints:
+      - First group all names by size.
+      - Then use a dictionary comprehension with a condition.
+    explanation: |
+      Grouping and then filtering is a common pattern. A real tool would next compare the content of the files in each group, because an equal size does not prove that they are equal.
+    tests:
+      - name: finds the groups
+        call: 'find_duplicates([("b.txt", 10), ("a.txt", 10), ("c.txt", 7)])'
+        expected: '{10: ["a.txt", "b.txt"]}'
+      - { name: reports no duplicates, call: 'find_duplicates([("a", 1), ("b", 2)])', expected: '{}' }
+
+  - id: shared-board
+    title: The shared reference
+    type: fix-the-bug
+    difficulty: hard
+    prompt: |
+      `play(board, row, column, sign)` should return a **new** board with one more sign. The old board must not change, because the game offers "undo". There are two separate mistakes about shared objects, one in each function. Correct both.
+    starter: |
+      def new_board():
+          return [[" "] * 3] * 3
+
+
+      def play(board, row, column, sign):
+          result = board.copy()
+          result[row][column] = sign
+          return result
+    solution: |
+      def new_board():
+          return [[" "] * 3 for _ in range(3)]
+
+
+      def play(board, row, column, sign):
+          result = [line.copy() for line in board]
+          result[row][column] = sign
+          return result
+    hints:
+      - In `new_board`, how many different rows are there?
+      - '`board.copy()` is a shallow copy. Which objects are still shared?'
+    explanation: |
+      `[...] * 3` repeats the reference to one row, so one sign appeared in three rows. `board.copy()` creates a new outer list, but the rows are shared with the old board. Copying each row solves it. `deepcopy` is also correct.
+    tests:
+      - name: places one sign
+        call: "play(new_board(), 0, 1, 'X')"
+        expected: "[[' ', 'X', ' '], [' ', ' ', ' '], [' ', ' ', ' ']]"
+      - name: keeps the old board
+        code: |
+          old = new_board()
+          play(old, 2, 2, "O")
+          assert old == [[" "] * 3 for _ in range(3)], f"The old board is now {old}"
+
+  - id: structure-scenarios
+    title: Design the data
+    type: concept
+    difficulty: hard
+    prompt: |
+      You write a program for a library. Choose the structures, and explain them:
+
+      1. Find a book by its code, at once, among 200,000 books.
+      2. Each book has a title, an author and a year.
+      3. Readers who wait for a popular book, served in the order in which they asked.
+      4. The members who have not returned a book, checked at every new loan.
+      5. The ten books that were borrowed most often this year.
+    explanation: |
+      1. **A dictionary** with the code as the key. The search is O(1).
+      2. **A dataclass or a dictionary** for each book. The fields have names. A tuple would also work, but `book[2]` says nothing.
+      3. **A dictionary of deques:** the code of the book as the key, and a `deque` with the readers. New readers are added at the end, and the next one is taken with `popleft`.
+      4. **A set** of member numbers. The only question is "is this member in it?".
+      5. **A `Counter`** of book codes, and then `most_common(10)`.
+
+      The same book code connects all these structures. Each structure answers one kind of question quickly.

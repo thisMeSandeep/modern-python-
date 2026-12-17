@@ -1,0 +1,193 @@
+items:
+  - id: dictionary-steps
+    title: Follow the dictionary
+    type: predict-the-output
+    difficulty: easy
+    prompt: Remember that each key exists only once.
+    code: |
+      stock = {"pen": 5, "bag": 2}
+      stock["pen"] = stock["pen"] + 10
+      stock["cap"] = 1
+      print(stock.get("ink", 0))
+      print(15 in stock)
+      print(stock.pop("bag"))
+      print(stock)
+    output: |
+      0
+      False
+      2
+      {'pen': 15, 'cap': 1}
+    explanation: |
+      `in` checks the keys, and `15` is a value. `get` does not add the key `ink`. The order of the keys is the order in which they were added.
+
+  - id: month-name
+    title: Short names of the months
+    type: implement
+    difficulty: easy
+    prompt: |
+      Complete the function `month_name(number)`. For 1, 2 and 3 it returns `"Jan"`, `"Feb"` and `"Mar"`. For any other number it returns `"Unknown"`. Use a dictionary, and no `if`.
+    starter: |
+      def month_name(number):
+          return ""
+    solution: |
+      def month_name(number):
+          names = {1: "Jan", 2: "Feb", 3: "Mar"}
+          return names.get(number, "Unknown")
+    hints:
+      - '`get` has a second argument for a missing key.'
+    explanation: |
+      A dictionary separates the data from the logic. To add nine more months, you add only data. With `if` and `elif`, you would add eighteen more lines.
+    tests:
+      - { name: knows February, call: month_name(2), expected: "'Feb'" }
+      - { name: handles an unknown month, call: month_name(13), expected: "'Unknown'" }
+
+  - id: total-price
+    title: Price of the cart
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Complete `cart_total(cart, prices)`. `cart` has the quantity for each product, and `prices` has the price for each product. Return the total.
+
+      If a product has no price, a `KeyError` is the right result, because the data is wrong. An empty cart costs `0`.
+    starter: |
+      def cart_total(cart, prices):
+          return 0
+    solution: |
+      def cart_total(cart, prices):
+          total = 0
+          for name, quantity in cart.items():
+              total += prices[name] * quantity
+          return total
+    hints:
+      - Loop over `cart.items()`.
+      - Should you use `prices[name]` or `prices.get(name, 0)`?
+    explanation: |
+      With `get(name, 0)`, a product without a price would be free, and nobody would notice. `prices[name]` stops the program at the exact problem.
+    tests:
+      - name: adds all products
+        call: 'cart_total({"pen": 3, "bag": 1}, {"pen": 10, "bag": 900, "cap": 200})'
+        expected: '930'
+      - { name: accepts an empty cart, call: 'cart_total({}, {"pen": 10})', expected: '0' }
+      - { name: reports a missing price, call: 'cart_total({"ink": 1}, {"pen": 10})', raises: KeyError }
+
+  - id: letters
+    title: Count the letters
+    type: implement
+    difficulty: medium
+    prompt: |
+      Complete `count_letters(text)`. It returns a dictionary with the number of times each letter appears. Ignore spaces, digits and signs, and treat capital and small letters as equal.
+
+      `count_letters("Noon!")` gives `{"n": 2, "o": 2}`.
+    starter: |
+      def count_letters(text):
+          counts = {}
+          return counts
+    solution: |
+      def count_letters(text):
+          counts = {}
+          for letter in text.lower():
+              if letter.isalpha():
+                  counts[letter] = counts.get(letter, 0) + 1
+          return counts
+    hints:
+      - '`isalpha()` is true for a letter.'
+      - '`counts.get(letter, 0)` gives 0 the first time.'
+    explanation: |
+      The line `counts[key] = counts.get(key, 0) + 1` is the standard way to count without any import. In larger programs, use `Counter`.
+    tests:
+      - { name: counts both cases together, call: 'count_letters("Noon!")', expected: '{"n": 2, "o": 2}' }
+      - { name: ignores spaces and digits, call: 'count_letters("a 1 A")', expected: '{"a": 2}' }
+      - { name: accepts an empty text, call: 'count_letters("")', expected: '{}' }
+
+  - id: remove-empty
+    title: Remove what is sold out
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The function should remove all products with the quantity 0 from the dictionary that it receives. It stops with a `RuntimeError`. Correct it. The function changes the dictionary itself, and returns nothing.
+    starter: |
+      def remove_sold_out(stock):
+          for name in stock:
+              if stock[name] == 0:
+                  del stock[name]
+    solution: |
+      def remove_sold_out(stock):
+          for name in list(stock):
+              if stock[name] == 0:
+                  del stock[name]
+    hints:
+      - The number of keys must not change while you loop over the dictionary itself.
+      - '`list(stock)` is a separate list of the keys.'
+    explanation: |
+      The loop now goes over a separate list, so the dictionary can change. If nobody else needs the same dictionary object, it is often clearer to build and return a new one.
+    tests:
+      - name: removes the empty products
+        code: |
+          stock = {"pen": 0, "bag": 4, "cap": 0, "ink": 1}
+          remove_sold_out(stock)
+          assert stock == {"bag": 4, "ink": 1}, f"stock is {stock}"
+      - name: accepts an empty dictionary
+        code: |
+          stock = {}
+          remove_sold_out(stock)
+          assert stock == {}
+
+  - id: nested-user
+    title: City of a user
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Data from a web service has this form. The address, and the city inside it, can be missing.
+
+      ```python
+      {"name": "Asha", "address": {"city": "Pune", "pin": "411001"}}
+      ```
+
+      Complete `city_of(user)`. It returns the city, or `"Unknown"`.
+    starter: |
+      def city_of(user):
+          return user["address"]["city"]
+    solution: |
+      def city_of(user):
+          return user.get("address", {}).get("city", "Unknown")
+    hints:
+      - What can the first `get` return, so that a second `get` still works?
+    explanation: |
+      If the address is missing, the first `get` gives an empty dictionary, and the second one gives the default. If the service can send `"address": None`, use `(user.get("address") or {})`.
+    tests:
+      - { name: finds the city, call: 'city_of({"address": {"city": "Pune"}})', expected: "'Pune'" }
+      - { name: handles a missing address, call: 'city_of({"name": "Ravi"})', expected: "'Unknown'" }
+      - { name: handles a missing city, call: 'city_of({"address": {"pin": "1"}})', expected: "'Unknown'" }
+
+  - id: two-sum
+    title: Two numbers with a given sum
+    type: interview
+    difficulty: hard
+    prompt: |
+      Complete `two_sum(numbers, target)`. It returns a tuple with the positions of two different items whose sum is `target`, with the smaller position first. If there is no such pair, it returns `None`.
+
+      `two_sum([5, 11, 2, 7], 9)` gives `(2, 3)`.
+
+      Two nested loops work, but they are slow for a long list. Find a way with only one loop.
+    starter: |
+      def two_sum(numbers, target):
+          return None
+    solution: |
+      def two_sum(numbers, target):
+          seen = {}
+          for position, number in enumerate(numbers):
+              if target - number in seen:
+                  return seen[target - number], position
+              seen[number] = position
+          return None
+    hints:
+      - For each number, you know exactly which other number you need.
+      - Keep a dictionary of the numbers that you have already seen, with their positions.
+    explanation: |
+      For each number, the needed partner is `target - number`. A dictionary answers "have I seen it, and where?" at once. So one loop is enough. The number is stored **after** the check, so an item is never paired with itself.
+    tests:
+      - { name: finds the pair, call: 'two_sum([5, 11, 2, 7], 9)', expected: '(2, 3)' }
+      - { name: does not use one item twice, call: 'two_sum([3, 2, 4], 6)', expected: '(1, 2)' }
+      - { name: accepts equal numbers, call: 'two_sum([3, 3], 6)', expected: '(0, 1)' }
+      - { name: reports no pair, call: 'two_sum([1, 2], 50)', expected: 'None' }
+      - { name: is fast for a long list, call: 'two_sum(list(range(200000)), 399997)', expected: '(199998, 199999)' }

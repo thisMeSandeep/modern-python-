@@ -1,0 +1,295 @@
+---
+title: Dictionaries
+summary: Look up values by key, count and group data, handle missing keys, and work with nested data in Python dictionaries.
+runtime: browser
+outcomes:
+  - Create a dictionary, and read, change and remove its values.
+  - Handle a missing key in the right way.
+  - Count and group items.
+  - Read values from nested dictionaries.
+prerequisites:
+  - data-structures/tuples-and-unpacking
+concepts:
+  - { id: keys-and-values, title: Keys and values }
+  - { id: missing-keys, title: 'KeyError, get and in' }
+  - { id: looping-over-a-dictionary, title: 'keys, values and items' }
+  - { id: counting-and-grouping, title: Counting and grouping }
+  - { id: removing-and-merging, title: 'pop, update and merging' }
+  - { id: what-can-be-a-key, title: Hashable keys }
+  - { id: nested-dictionaries, title: Nested dictionaries }
+  - { id: changing-size-during-a-loop, title: Changing a dictionary during a loop }
+---
+
+To find a phone number, you look up a name. You do not read the whole list from the beginning. A **dictionary** works in this way: you give a **key**, and Python finds the **value** at once, even among millions of entries.
+
+## Keys and values
+
+Write pairs of `key: value` in curly brackets.
+
+<Example title="A product">
+
+```python
+product = {"name": "Notebook", "price": 60, "stock": 25}
+
+print(product["price"])
+
+product["price"] = 65
+product["colour"] = "blue"
+print(product)
+print(len(product))
+```
+
+```text
+60
+{'name': 'Notebook', 'price': 65, 'stock': 25, 'colour': 'blue'}
+4
+```
+
+</Example>
+
+The same form, `product[key] = value`, changes an existing value or adds a new pair. Each key exists only once. If you assign to it again, the old value is replaced.
+
+A dictionary keeps the order in which the keys were added. This is part of the language since Python 3.7.
+
+`dict` is another way to create one: `dict(name="Pen", price=10)`, or from pairs, `dict([("a", 1), ("b", 2)])`.
+
+## Missing keys
+
+Reading a key that does not exist is an error.
+
+<Example title="No such key" raises="KeyError">
+
+```python
+product = {"name": "Notebook", "price": 60}
+print(product["discount"])
+```
+
+```text
+KeyError: 'discount'
+```
+
+</Example>
+
+`get` gives a default value instead of an error. Without a second argument, the default is `None`.
+
+<Example title="Reading with a default">
+
+```python
+product = {"name": "Notebook", "price": 60}
+
+print(product.get("discount"))
+print(product.get("discount", 0))
+print("price" in product)
+```
+
+```text
+None
+0
+True
+```
+
+</Example>
+
+`in` checks the **keys**, not the values.
+
+Which one should you use?
+
+- If the key **must** be there, use `product["price"]`. A missing price is a mistake in the data, and a `KeyError` shows it immediately.
+- If the key is **optional**, use `get` with a sensible default.
+
+<Callout type="mistake" title="using get everywhere">
+`get` can hide a spelling mistake. `product.get("pirce", 0)` gives `0`, and the customer gets the product for free. An error would have been better.
+</Callout>
+
+## Looping over a dictionary
+
+A loop over a dictionary gives the keys. With `items`, you get the key and the value together.
+
+<Example title="Keys and values in a loop">
+
+```python
+prices = {"tea": 15, "coffee": 30, "juice": 50}
+
+for name in prices:
+    print(name)
+
+for name, price in prices.items():
+    print(f"{name}: {price}")
+
+print(sum(prices.values()))
+```
+
+```text
+tea
+coffee
+juice
+tea: 15
+coffee: 30
+juice: 50
+95
+```
+
+</Example>
+
+`keys()`, `values()` and `items()` give **views**, not copies. A view always shows the present content of the dictionary. If you need a separate list, write `list(prices)`.
+
+## Counting and grouping
+
+These two tasks appear in almost every program that works with data.
+
+To **count**, keep a number for each key.
+
+<Example title="How many of each?">
+
+```python
+votes = ["red", "blue", "red", "green", "red"]
+counts = {}
+
+for colour in votes:
+    counts[colour] = counts.get(colour, 0) + 1
+
+print(counts)
+```
+
+```text
+{'red': 3, 'blue': 1, 'green': 1}
+```
+
+</Example>
+
+When a colour appears for the first time, `get` gives `0`. After that, it gives the present number.
+
+To **group**, keep a list for each key. `setdefault` gives the value of a key. If the key is missing, it first stores the default that you give.
+
+<Example title="Names by city">
+
+```python
+people = [("Asha", "Pune"), ("Ravi", "Delhi"), ("Meera", "Pune")]
+by_city = {}
+
+for name, city in people:
+    by_city.setdefault(city, []).append(name)
+
+print(by_city)
+```
+
+```text
+{'Pune': ['Asha', 'Meera'], 'Delhi': ['Ravi']}
+```
+
+</Example>
+
+`Counter` and `defaultdict` make both tasks even shorter. See [The collections Module and Choosing a Structure](/learn/data-structures/collections-and-choosing/).
+
+## Removing and merging
+
+<Example title="pop, update and the merge operator">
+
+```python
+settings = {"theme": "light", "size": 14, "beta": True}
+
+removed = settings.pop("beta")
+print(removed, settings.pop("sound", "not set"))
+
+user = {"theme": "dark"}
+print(settings | user)
+
+settings.update(size=16)
+print(settings)
+```
+
+```text
+True not set
+{'theme': 'dark', 'size': 14}
+{'theme': 'light', 'size': 16}
+```
+
+</Example>
+
+- `pop` removes a key and gives its value. With a second argument, a missing key is not an error.
+- `del settings["size"]` also removes a key, without giving the value.
+- `a | b` creates a **new** dictionary. If both have the same key, the right side wins. So write the defaults first, and the user's own values second.
+- `update` changes the dictionary itself.
+
+## What can be a key
+
+A key must be **hashable**. In practice, this means that its value can never change: numbers, strings, booleans, and tuples of such values. Python calculates a number, called a **hash**, from the key, and uses it to find the place of the value. If the key could change, Python would search in the wrong place.
+
+<Example title="A list cannot be a key" raises="TypeError">
+
+```python
+seats = {("A", 1): "Asha"}
+print(seats[("A", 1)])
+
+seats[["A", 2]] = "Ravi"
+```
+
+```text
+Asha
+TypeError: cannot use 'list' as a dict key (unhashable type: 'list')
+```
+
+</Example>
+
+Use a tuple in place of the list. Values have no such limit, and can be anything.
+
+Keys that are equal are the same key. `1`, `1.0` and `True` are equal, so a dictionary keeps only one of them. `1` and `"1"` are different keys, which often causes a `KeyError` after reading input as text.
+
+## Nested dictionaries
+
+A value can be a dictionary or a list. Data from web services usually looks like this.
+
+<Example title="Reading nested data">
+
+```python
+order = {
+    "id": 17,
+    "customer": {"name": "Asha", "city": "Pune"},
+    "items": [
+        {"name": "pen", "price": 10, "quantity": 5},
+        {"name": "bag", "price": 900, "quantity": 1},
+    ],
+}
+
+print(order["customer"]["city"])
+print(order["items"][0]["name"])
+
+total = 0
+for item in order["items"]:
+    total += item["price"] * item["quantity"]
+print(total)
+```
+
+```text
+Pune
+pen
+950
+```
+
+</Example>
+
+Read such an expression from left to right, one step at a time. If it fails, print each step to see where the shape is different from what you expected.
+
+If a whole part can be missing, give `get` an empty dictionary as the default: `order.get("address", {}).get("pin")`. The second `get` is then safe. But if the key exists with the value `None`, this still fails.
+
+## Changing size during a loop
+
+You can change the **values** while you loop over a dictionary. You cannot add or remove keys.
+
+<Example title="Removing keys in a loop" raises="RuntimeError">
+
+```python
+stock = {"pen": 0, "bag": 4, "cap": 0}
+
+for name in stock:
+    if stock[name] == 0:
+        del stock[name]
+```
+
+```text
+RuntimeError: dictionary changed size during iteration
+```
+
+</Example>
+
+Loop over a copy of the keys: `for name in list(stock):`. Or build a new dictionary with only the items you want to keep, which is usually clearer. [Comprehensions](/learn/data-structures/comprehensions/) do this in one line.

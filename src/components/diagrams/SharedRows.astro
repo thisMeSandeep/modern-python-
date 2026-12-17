@@ -1,0 +1,69 @@
+---
+import Diagram from '../Diagram.astro';
+
+const rows = [0, 1, 2];
+---
+
+<Diagram
+  width={480}
+  height={196}
+  label="On the left, a grid made with multiplication has three positions that all point to the same row. On the right, a grid made with a loop has three positions that point to three separate rows."
+  caption="Multiplication copies the reference to the row, not the row itself."
+>
+  <defs>
+    <marker
+      id="shared-rows-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <text class="d-title" x="10" y="20">
+    [[0] * 2] * 3
+  </text>
+  {rows.map((row) => (
+    <>
+      <rect class="d-box" x="10" y={40 + row * 48} width="44" height="36" rx="6" />
+      <text class="d-code" x="32" y={63 + row * 48} text-anchor="middle">
+        {row}
+      </text>
+      <path
+        class="d-line"
+        d={`M58 ${58 + row * 48}L118 ${100 + row * 6}`}
+        marker-end="url(#shared-rows-arrow)"
+      />
+    </>
+  ))}
+  <rect class="d-box d-warn" x="122" y="86" width="84" height="40" rx="6"></rect>
+  <text class="d-code" x="164" y="111" text-anchor="middle">
+    [0, 0]
+  </text>
+  <text class="d-note" x="164" y="146" text-anchor="middle">
+    one shared row
+  </text>
+
+  <path class="d-rule" d="M240 10v176"></path>
+
+  <text class="d-title" x="268" y="20">
+    one new row in each round
+  </text>
+  {rows.map((row) => (
+    <>
+      <rect class="d-box" x="268" y={40 + row * 48} width="44" height="36" rx="6" />
+      <text class="d-code" x="290" y={63 + row * 48} text-anchor="middle">
+        {row}
+      </text>
+      <path class="d-line" d={`M316 ${58 + row * 48}h60`} marker-end="url(#shared-rows-arrow)" />
+      <rect class="d-box d-good" x="380" y={40 + row * 48} width="84" height="36" rx="6" />
+      <text class="d-code" x="422" y={63 + row * 48} text-anchor="middle">
+        [0, 0]
+      </text>
+    </>
+  ))}
+</Diagram>

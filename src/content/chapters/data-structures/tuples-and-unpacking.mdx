@@ -1,0 +1,258 @@
+---
+title: Tuples and Unpacking
+summary: Group values that belong together in a tuple, take them apart with unpacking, and decide between a tuple and a list.
+runtime: browser
+outcomes:
+  - Create tuples, including a tuple with one item.
+  - Take values apart with unpacking and a starred name.
+  - Return several values from a function.
+  - Decide between a list and a tuple.
+prerequisites:
+  - data-structures/lists
+concepts:
+  - { id: a-fixed-record, title: Tuples as fixed records }
+  - { id: one-item-and-empty-tuples, title: Single-item tuples }
+  - { id: unpacking, title: Unpacking }
+  - { id: unpacking-with-a-star, title: Starred unpacking }
+  - { id: several-results-from-a-function, title: Returning several values }
+  - { id: a-tuple-with-a-list-inside, title: Shallow immutability }
+  - { id: list-or-tuple, title: List or tuple }
+---
+
+Some values belong together: the latitude and longitude of a place, or the name and price of a product. A **tuple** groups them into one value. Like a string, it cannot change after it is created.
+
+## A fixed record
+
+Write the values with commas between them, usually in round brackets.
+
+<Example title="A place on the map">
+
+```python
+location = (18.52, 73.86)
+print(location[0])
+print(len(location))
+
+product = ("Notebook", 60, True)
+print(product)
+```
+
+```text
+18.52
+2
+('Notebook', 60, True)
+```
+
+</Example>
+
+Indexes, slices, `in`, `len` and loops work as they do for a list. But there is no `append` or `remove`, and you cannot replace an item.
+
+<Example title="A tuple cannot change" raises="TypeError">
+
+```python
+location = (18.52, 73.86)
+location[0] = 19.07
+```
+
+```text
+TypeError: 'tuple' object does not support item assignment
+```
+
+</Example>
+
+This is an advantage. If you give a tuple to another part of the program, nobody can change it by accident. For the same reason, a tuple can be a key in a [dictionary](/learn/data-structures/dictionaries/), and a list cannot.
+
+## One-item and empty tuples
+
+The **comma** makes the tuple, not the brackets. This surprises everyone once.
+
+<Example title="The comma decides">
+
+```python
+print(type((5)).__name__)
+print(type((5,)).__name__)
+print(type(()).__name__)
+
+point = 3, 4
+print(point)
+```
+
+```text
+int
+tuple
+tuple
+(3, 4)
+```
+
+</Example>
+
+`(5)` is only the number 5 in brackets. A tuple with one item needs a comma: `(5,)`.
+
+<Callout type="mistake" title="a comma at the end of a line">
+`price = 100,` creates a tuple, `(100,)`. Such a comma often remains after copying a line from a list. If a number suddenly behaves like a tuple, look for it.
+</Callout>
+
+## Unpacking
+
+**Unpacking** assigns each item to its own name.
+
+<Example title="Names in place of indexes">
+
+```python
+product = ("Notebook", 60, True)
+name, price, in_stock = product
+print(name, price)
+
+orders = [("Asha", 250), ("Ravi", 400)]
+for customer, amount in orders:
+    print(customer, "paid", amount)
+```
+
+```text
+Notebook 60
+Asha paid 250
+Ravi paid 400
+```
+
+</Example>
+
+`name` and `price` explain themselves, and `product[0]` and `product[1]` do not. Unpacking works with every iterable, not only with tuples.
+
+You have already used it: `enumerate` and `zip` give tuples, and the [swap](/learn/data-types/variables-and-names/#swapping-two-values) `a, b = b, a` creates a tuple and unpacks it.
+
+The number of names must match the number of items.
+
+<Example title="Too many items" raises="ValueError">
+
+```python
+name, price = ("Notebook", 60, True)
+```
+
+```text
+ValueError: too many values to unpack (expected 2, got 3)
+```
+
+</Example>
+
+If you do not need a value, use the name `_`: `name, price, _ = product`.
+
+Unpacking can also follow a nested structure. The brackets on the left have the same shape as the data:
+
+<Example title="Nested values">
+
+```python
+trip = ("Pune", (18.52, 73.86))
+city, (latitude, longitude) = trip
+print(city, longitude)
+```
+
+```text
+Pune 73.86
+```
+
+</Example>
+
+## Unpacking with a star
+
+A name with a star takes **all the remaining** items, as a list.
+
+<Example title="First, last and the rest">
+
+```python
+scores = [91, 85, 78, 66, 52]
+
+best, *others = scores
+print(best, others)
+
+first, *middle, last = scores
+print(middle)
+
+head, *tail = ["only"]
+print(head, tail)
+```
+
+```text
+91 [85, 78, 66, 52]
+[85, 78, 66]
+only []
+```
+
+</Example>
+
+Only one name can have a star. It always gets a list, which can be empty.
+
+A star also works in the other direction. It puts the items of a collection into a new one:
+
+<Example title="Joining collections">
+
+```python
+morning = ["tea", "milk"]
+evening = ("juice", "soup")
+print([*morning, "lunch", *evening])
+```
+
+```text
+['tea', 'milk', 'lunch', 'juice', 'soup']
+```
+
+</Example>
+
+## Several results from a function
+
+A function can return a tuple, so it can give back more than one value. [Defining Functions](/learn/functions/defining-functions/) covers `def` and `return`. Here is the idea:
+
+<Example title="Two results">
+
+```python
+def smallest_and_largest(numbers):
+    return min(numbers), max(numbers)
+
+
+low, high = smallest_and_largest([67, 82, 45])
+print(low, high)
+```
+
+```text
+45 82
+```
+
+</Example>
+
+Two or three values are fine. If there are more, the order is difficult to remember. Then use a structure with names, such as a [dataclass](/learn/oop/dataclasses/).
+
+## A tuple with a list inside
+
+A tuple cannot replace its items. But if an item is itself mutable, that item can still change.
+
+<Example title="The list inside can change">
+
+```python
+student = ("Asha", [80, 75])
+student[1].append(92)
+print(student)
+```
+
+```text
+('Asha', [80, 75, 92])
+```
+
+</Example>
+
+The tuple still refers to the same two objects. One of them, the list, has new content. If you need data that really cannot change, use only immutable items, for example a tuple inside the tuple: `("Asha", (80, 75))`.
+
+## List or tuple
+
+<Compare label="List and tuple">
+
+|                        | List                           | Tuple                               |
+| ---------------------- | ------------------------------ | ----------------------------------- |
+| Can change             | Yes                            | No                                  |
+| Typical content        | Many items of the same kind    | A few values with different meanings |
+| Number of items        | Often unknown                  | Fixed                               |
+| Meaning of the position | Only the order                | Each position has its own meaning   |
+| Key of a dictionary    | Not possible                   | Possible, if all items are immutable |
+
+</Compare>
+
+Ask this question: if you add one more item, is it still the same kind of thing? A list of cities with one more city is a list of cities. A point with one more number is not the same kind of point. So use a list for the cities, and a tuple for the point.
+
+A tuple also uses a little less memory, but this is rarely a reason to choose it.

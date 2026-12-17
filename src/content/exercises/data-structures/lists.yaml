@@ -1,0 +1,204 @@
+items:
+  - id: list-steps
+    title: Follow the list
+    type: predict-the-output
+    difficulty: easy
+    prompt: Write down the list after each line.
+    code: |
+      items = [1, 2, 3]
+      items.append([4, 5])
+      items.extend([6, 7])
+      print(len(items))
+      print(items[3])
+      print(items.pop(), items.pop(0))
+      print(items)
+    output: |
+      6
+      [4, 5]
+      7 1
+      [2, 3, [4, 5], 6]
+    explanation: |
+      `append` adds the whole list `[4, 5]` as one item. `extend` adds `6` and `7` separately. So there are six items. `pop()` takes the last one, and `pop(0)` takes the first.
+
+  - id: lost-list
+    title: The list that disappears
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program should print the names in alphabetical order, and then the number of names. It prints `None` and stops with an error. Correct it.
+
+      ```text
+      ['Asha', 'Meera', 'Ravi']
+      3
+      ```
+    starter: |
+      names = ["Ravi", "Asha", "Meera"]
+      names = names.sort()
+      print(names)
+      print(len(names))
+    solution: |
+      names = ["Ravi", "Asha", "Meera"]
+      names.sort()
+      print(names)
+      print(len(names))
+    hints:
+      - What does `sort` give back?
+    explanation: |
+      `sort` changes the list and gives `None`. The assignment replaced the list with `None`. Either call `names.sort()` alone, or write `names = sorted(names)`.
+    tests:
+      - name: prints the sorted names
+        stdout: |
+          ['Asha', 'Meera', 'Ravi']
+          3
+
+  - id: remove-duplicates
+    title: Remove duplicates, keep the order
+    type: implement
+    difficulty: medium
+    prompt: |
+      Create a list `unique` with the items of `numbers`, without repeated values. Keep the order in which they first appear. Print it.
+
+      ```text
+      [3, 1, 4, 5, 9]
+      ```
+    starter: |
+      numbers = [3, 1, 4, 1, 5, 9, 3, 5]
+      unique = []
+    solution: |
+      numbers = [3, 1, 4, 1, 5, 9, 3, 5]
+      unique = []
+
+      for number in numbers:
+          if number not in unique:
+              unique.append(number)
+
+      print(unique)
+    hints:
+      - Loop over `numbers`, and add an item only if it is not in `unique` yet.
+    explanation: |
+      This is clear, and fast enough for a short list. For a very long list, `not in` becomes slow, because Python searches the whole of `unique` each time. The chapter on sets shows a faster way.
+    tests:
+      - { name: prints the unique numbers, stdout: '[3, 1, 4, 5, 9]' }
+      - { name: does not change the original, code: 'assert len(numbers) == 8, "numbers has changed"' }
+
+  - id: seat-plan
+    title: The seat plan
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      A cinema has 3 rows with 4 seats. Only the seat in row 1, place 2 is booked (counting from 0). The program books a seat in every row. Correct the line that creates the plan.
+
+      ```text
+      ['.', '.', '.', '.']
+      ['.', '.', 'X', '.']
+      ['.', '.', '.', '.']
+      ```
+    starter: |
+      seats = [["."] * 4] * 3
+      seats[1][2] = "X"
+
+      for row in seats:
+          print(row)
+    solution: |
+      seats = []
+      for _ in range(3):
+          seats.append(["."] * 4)
+      seats[1][2] = "X"
+
+      for row in seats:
+          print(row)
+    hints:
+      - How many different rows does `[...] * 3` create?
+      - Create a new row inside a loop.
+    explanation: |
+      `* 3` repeated the reference to one row. With the loop, `["."] * 4` runs three times and creates three separate rows. `["."] * 4` is safe, because a string cannot change.
+    tests:
+      - name: books one seat
+        stdout: |
+          ['.', '.', '.', '.']
+          ['.', '.', 'X', '.']
+          ['.', '.', '.', '.']
+
+  - id: rotate
+    title: Rotate a list
+    type: interview
+    difficulty: medium
+    prompt: |
+      Read whole numbers separated by spaces, and a number `k` on the second line. Move the last `k` items to the front, and print the list.
+
+      For `1 2 3 4 5` and `2`, the output is `[4, 5, 1, 2, 3]`. `k` can be larger than the length of the list: `7` gives the same result as `2`. The list always has at least one item.
+    starter: |
+      numbers = [int(part) for part in input().split()]
+      k = int(input())
+    solution: |
+      numbers = [int(part) for part in input().split()]
+      k = int(input())
+
+      k = k % len(numbers)
+      split_at = len(numbers) - k
+      print(numbers[split_at:] + numbers[:split_at])
+    hints:
+      - Two slices and a `+` are enough.
+      - Use `%` to bring a large `k` into the range of the list.
+      - Test `k = 0`. Does `numbers[-0:]` do what you expect?
+    explanation: |
+      `numbers[-k:] + numbers[:-k]` looks shorter, but it needs care. For `k = 0`, `[-0:]` is the whole list and `[:-0]` is empty, so it works only by luck. Calculating the split position makes the idea clear. The slices create a new list in O(n) time.
+    tests:
+      - { name: rotates by 2, stdin: "1 2 3 4 5\n2", stdout: '[4, 5, 1, 2, 3]' }
+      - { name: accepts a large k, stdin: "1 2 3 4 5\n7", stdout: '[4, 5, 1, 2, 3]' }
+      - { name: accepts zero, stdin: "1 2 3\n0", stdout: '[1, 2, 3]' }
+      - { name: works for one item, stdin: "9\n3", stdout: '[9]' }
+
+  - id: column-totals
+    title: Totals of the columns
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Each row has the sales of one shop for three months. Print the total of each **month** as a list.
+
+      ```text
+      [60, 75, 90]
+      ```
+
+      The program should also work when a shop is added.
+    starter: |
+      sales = [
+          [10, 20, 30],
+          [20, 25, 20],
+          [30, 30, 40],
+      ]
+    solution: |
+      sales = [
+          [10, 20, 30],
+          [20, 25, 20],
+          [30, 30, 40],
+      ]
+
+      totals = [0] * len(sales[0])
+      for row in sales:
+          for month, amount in enumerate(row):
+              totals[month] += amount
+
+      print(totals)
+    hints:
+      - Start with a list of zeros, one for each month.
+      - '`enumerate(row)` gives the month and the amount.'
+    explanation: |
+      Each amount is added at the position of its month. `[0] * 3` is safe here, because numbers cannot change. A shorter form uses `zip(*sales)`, which gives the columns one by one: `for column in zip(*sales): ... sum(column)`.
+    tests:
+      - { name: prints the totals, stdout: '[60, 75, 90]' }
+
+  - id: slow-queue
+    title: The slow queue
+    type: concept
+    difficulty: hard
+    prompt: |
+      A program keeps 200,000 waiting messages in a list. New messages arrive with `append`, and the program takes the oldest with `pop(0)`. It becomes very slow when the list is long.
+
+      Why? What would happen with `insert(0, message)` and `pop()` instead? What is a good solution?
+    explanation: |
+      A list keeps its items side by side. After `pop(0)`, all the other 199,999 items must move one place to the left. This happens for every message.
+
+      `insert(0, message)` with `pop()` only moves the problem to the other end. Now each new message pushes all others to the right.
+
+      A `deque` from the `collections` module is fast at both ends: `append` to add, and `popleft` to take the oldest. The limitation is that reading an item in the middle of a long deque is slow.

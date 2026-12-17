@@ -1,0 +1,296 @@
+---
+title: Lists
+summary: Store items in order, add, remove, sort and slice them, and avoid the common traps with shared rows and changing a list in a loop.
+runtime: browser
+outcomes:
+  - Create, read and change lists.
+  - Choose the correct method to add or remove items.
+  - Explain the difference between sort and sorted.
+  - Create a grid without shared rows.
+prerequisites:
+  - control-flow/loops
+concepts:
+  - { id: creating-and-reading, title: 'Creating, indexing and slicing' }
+  - { id: adding-items, title: 'append, extend and insert' }
+  - { id: removing-items, title: 'remove, pop and del' }
+  - { id: searching-in-a-list, title: 'in, index and count' }
+  - { id: sorting, title: sort and sorted }
+  - { id: lists-inside-lists, title: Nested lists }
+  - { id: the-cost-of-list-operations, title: Cost of operations }
+---
+
+import SharedRows from '~/components/diagrams/SharedRows.astro';
+
+A **list** keeps items in order: the orders of a day, the lines of a file, the moves of a game. It can grow and shrink, and it is the structure you will use most in Python.
+
+## Creating and reading
+
+Write the items in square brackets. Indexes and slices work as they do for [strings](/learn/data-types/strings/#indexes-and-slices).
+
+<Example title="Reading a list">
+
+```python
+cities = ["Pune", "Delhi", "Kochi", "Surat"]
+
+print(len(cities))
+print(cities[0], cities[-1])
+print(cities[1:3])
+print(list("abc"))
+```
+
+```text
+4
+Pune Surat
+['Delhi', 'Kochi']
+['a', 'b', 'c']
+```
+
+</Example>
+
+`list` makes a list from any iterable, such as a string or a `range`. An empty list is `[]`.
+
+A list can contain values of different types, but one kind of item for each list is easier to use. If you want to store the name, age and city of one person together, a [tuple](/learn/data-structures/tuples-and-unpacking/) or a [dictionary](/learn/data-structures/dictionaries/) is better.
+
+Unlike a string, a list is **mutable**. You can change it after you create it.
+
+<Example title="Changing items">
+
+```python
+cities = ["Pune", "Delhi", "Kochi", "Surat"]
+cities[1] = "Jaipur"
+cities[2:] = ["Goa"]
+print(cities)
+```
+
+```text
+['Pune', 'Jaipur', 'Goa']
+```
+
+</Example>
+
+Assigning to a slice replaces that part. The new part can have a different length.
+
+## Adding items
+
+<Compare label="Ways to add items">
+
+| Code                | Effect                                        |
+| ------------------- | --------------------------------------------- |
+| `items.append(x)`   | Adds one item at the end                      |
+| `items.extend(xs)`  | Adds each item of `xs` at the end             |
+| `items.insert(i, x)` | Adds `x` before position `i`                 |
+| `a + b`             | Creates a new list, and changes neither       |
+
+</Compare>
+
+<Example title="append and extend">
+
+```python
+cart = ["pen"]
+cart.append("book")
+cart.extend(["bag", "cap"])
+cart.insert(0, "ink")
+print(cart)
+
+cart.append(["tape", "glue"])
+print(len(cart), cart[-1])
+```
+
+```text
+['ink', 'pen', 'book', 'bag', 'cap']
+6 ['tape', 'glue']
+```
+
+</Example>
+
+The last `append` added **one** item, which is itself a list. If you wanted two separate items, `extend` was the right method.
+
+<Callout type="mistake" title="extending with a string">
+`cart.extend("tea")` adds three items: `'t'`, `'e'` and `'a'`. A string is an iterable of characters. Use `append("tea")` for one word.
+</Callout>
+
+## Removing items
+
+<Example title="Four ways to remove">
+
+```python
+queue = ["Asha", "Ravi", "Meera", "Ravi", "John"]
+
+last = queue.pop()
+first = queue.pop(0)
+print(last, first)
+
+queue.remove("Ravi")
+print(queue)
+
+del queue[0]
+print(queue)
+
+queue.clear()
+print(queue)
+```
+
+```text
+John Asha
+['Meera', 'Ravi']
+['Ravi']
+[]
+```
+
+</Example>
+
+- `pop` removes an item by its position, and **gives it to you**. Without a position, it takes the last one.
+- `remove` searches for a value, and removes only the **first** one. If the value is not there, you get a `ValueError`.
+- `del` removes by position or slice, and gives nothing back.
+
+Do not remove items from a list while you loop over it. [Loops](/learn/control-flow/loops/#changing-a-list-during-a-loop) explains why some items are skipped. Build a new list instead.
+
+## Searching in a list
+
+<Example title="Is it there, and where?">
+
+```python
+marks = [67, 82, 45, 82]
+
+print(82 in marks)
+print(marks.index(82))
+print(marks.count(82))
+print(min(marks), max(marks), sum(marks))
+```
+
+```text
+True
+1
+2
+45 82 276
+```
+
+</Example>
+
+`index` gives the first position, and raises a `ValueError` if the value is missing. So check with `in` first.
+
+## Sorting
+
+There are two ways to sort, and the difference matters.
+
+- `items.sort()` changes the list itself.
+- `sorted(items)` leaves the list as it is, and gives you a **new** sorted list.
+
+<Example title="sort and sorted">
+
+```python
+marks = [67, 82, 45]
+
+ordered = sorted(marks, reverse=True)
+print(ordered)
+print(marks)
+
+marks.sort()
+print(marks)
+```
+
+```text
+[82, 67, 45]
+[67, 82, 45]
+[45, 67, 82]
+```
+
+</Example>
+
+<Callout type="mistake" title="keeping the result of sort">
+`marks = marks.sort()` destroys your data. `sort` gives `None`, so `marks` becomes `None`. The same is true for `append`, `extend`, `remove` and `reverse`. In Python, a method that changes the object normally gives `None`, to remind you that there is no new object.
+</Callout>
+
+Use `sorted` when you still need the original order, or when the items are not in a list. [Sorting and Searching](/learn/data-structures/sorting-and-searching/) shows how to sort by any rule.
+
+## Lists inside lists
+
+A list can contain lists. This is a simple way to store a table or a game board.
+
+<Example title="Rows and columns">
+
+```python
+table = [
+    [5, 3, 8],
+    [1, 9, 2],
+]
+
+print(table[0])
+print(table[1][2])
+
+for row in table:
+    print(sum(row))
+```
+
+```text
+[5, 3, 8]
+2
+16
+12
+```
+
+</Example>
+
+The first index chooses the row, and the second one chooses the item in that row.
+
+### A grid with shared rows
+
+`[0] * 3` gives `[0, 0, 0]`, so this looks like a short way to create a grid. Look what happens when one cell changes.
+
+<Example title="One change, three rows">
+
+```python
+grid = [[0] * 2] * 3
+grid[0][0] = 1
+print(grid)
+```
+
+```text
+[[1, 0], [1, 0], [1, 0]]
+```
+
+</Example>
+
+There is only **one** row here. The multiplication repeated the reference to it three times.
+
+<SharedRows />
+
+Create a new row in each round of a loop:
+
+<Example title="Separate rows">
+
+```python
+grid = []
+for _ in range(3):
+    grid.append([0] * 2)
+
+grid[0][0] = 1
+print(grid)
+```
+
+```text
+[[1, 0], [0, 0], [0, 0]]
+```
+
+</Example>
+
+`[0] * 2` itself is safe, because a number can never change. The problem appears only when you multiply a list that contains mutable objects. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains the general rule.
+
+## The cost of list operations
+
+A list keeps its items side by side in memory, like numbered seats in a row. This makes some operations fast and others slow.
+
+<Compare label="Cost of list operations">
+
+| Operation                         | Cost for a long list                      |
+| --------------------------------- | ----------------------------------------- |
+| `items[i]`, `items[i] = x`        | Fast, at any position                     |
+| `append(x)`, `pop()`              | Fast                                      |
+| `insert(0, x)`, `pop(0)`          | Slow, because all other items must move   |
+| `x in items`, `index`, `remove`   | Slow, because Python checks item by item  |
+
+</Compare>
+
+"Slow" means that the time grows with the length of the list. Programmers write this as **O(n)**. For a hundred items you will not notice it. For a million items inside a loop, you will.
+
+If you often add and remove at the beginning, use a `deque`, described in [The collections Module and Choosing a Structure](/learn/data-structures/collections-and-choosing/). If you often ask whether a value is present, use a [set](/learn/data-structures/sets/).

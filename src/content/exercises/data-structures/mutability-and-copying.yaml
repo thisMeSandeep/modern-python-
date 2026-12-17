@@ -1,0 +1,186 @@
+items:
+  - id: change-or-move
+    title: Change or move?
+    type: predict-the-output
+    difficulty: easy
+    prompt: 'For each line, ask: does it change an object, or does it move a name?'
+    code: |
+      a = [1, 2]
+      b = a
+      b.append(3)
+      b = [9]
+      b.append(4)
+      print(a)
+      print(b)
+    output: |
+      [1, 2, 3]
+      [9, 4]
+    explanation: |
+      The first `append` changes the shared list. `b = [9]` moves the name `b` to a new list. After that, the two names have nothing in common.
+
+  - id: shared-tasks
+    title: Every task is done
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The program shows the open task in both lists. Correct it.
+
+      ```text
+      Open: ['write report']
+      Done: []
+      ```
+    starter: |
+      open_tasks = done_tasks = []
+      open_tasks.append("write report")
+
+      print("Open:", open_tasks)
+      print("Done:", done_tasks)
+    solution: |
+      open_tasks = []
+      done_tasks = []
+      open_tasks.append("write report")
+
+      print("Open:", open_tasks)
+      print("Done:", done_tasks)
+    hints:
+      - How many lists does the first line create?
+    explanation: |
+      `[]` was executed once, so there was one list with two names. `count = total = 0` is safe, because a number cannot change.
+    tests:
+      - name: keeps the lists separate
+        stdout: |
+          Open: ['write report']
+          Done: []
+
+  - id: copy-levels
+    title: How deep is the copy?
+    type: predict-the-output
+    difficulty: medium
+    prompt: A shallow copy creates a new outer list only.
+    code: |
+      menu = ["tea", ["rice", "dal"]]
+      copy = menu[:]
+      copy[0] = "coffee"
+      copy[1].append("curd")
+      print(menu)
+      print(copy[1] is menu[1])
+    output: |
+      ['tea', ['rice', 'dal', 'curd']]
+      True
+    explanation: |
+      `copy[0] = ...` changes a position of the new outer list. `copy[1]` is still the same inner list as `menu[1]`, so the `append` is visible in both.
+
+  - id: function-changes-list
+    title: The function that changes too much
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `with_discount(prices)` should return a new list with every price reduced by 10. The original list must not change.
+    starter: |
+      def with_discount(prices):
+          for i in range(len(prices)):
+              prices[i] = prices[i] - 10
+          return prices
+    solution: |
+      def with_discount(prices):
+          return [price - 10 for price in prices]
+    hints:
+      - The function receives the same list object, not a copy.
+      - Build a new list.
+    explanation: |
+      The assignment `prices[i] = ...` changed the list of the caller. The comprehension creates a new list, and it is shorter. `prices = prices.copy()` at the start of the function would also solve the problem.
+    tests:
+      - { name: returns the new prices, call: 'with_discount([100, 50])', expected: '[90, 40]' }
+      - name: does not change the original
+        code: |
+          original = [100, 50]
+          with_discount(original)
+          assert original == [100, 50], f"The original list is now {original}"
+
+  - id: order-template
+    title: Orders from a template
+    type: real-world
+    difficulty: medium
+    prompt: |
+      `new_order(customer)` creates an order from a template. When one order gets an item, the item appears in **all** orders. Correct the function.
+    starter: |
+      TEMPLATE = {"customer": None, "items": [], "status": "new"}
+
+
+      def new_order(customer):
+          order = TEMPLATE.copy()
+          order["customer"] = customer
+          return order
+    solution: |
+      from copy import deepcopy
+
+      TEMPLATE = {"customer": None, "items": [], "status": "new"}
+
+
+      def new_order(customer):
+          order = deepcopy(TEMPLATE)
+          order["customer"] = customer
+          return order
+    hints:
+      - Which object inside the template is mutable?
+      - What does `copy` do with the list?
+    explanation: |
+      `TEMPLATE.copy()` is shallow, so all orders shared one list. `deepcopy` gives each order its own list. Often it is even simpler to create the dictionary directly in the function: `return {"customer": customer, "items": [], "status": "new"}`.
+    tests:
+      - name: keeps the orders separate
+        code: |
+          first = new_order("Asha")
+          second = new_order("Ravi")
+          first["items"].append("pen")
+          assert second["items"] == [], f"The second order has {second['items']}"
+          assert TEMPLATE["items"] == [], "The template has changed"
+      - name: still fills the order
+        code: |
+          order = new_order("Asha")
+          assert order == {"customer": "Asha", "items": [], "status": "new"}
+
+  - id: plus-equals
+    title: Two kinds of plus
+    type: predict-the-output
+    difficulty: hard
+    prompt: '`+=` on a list is not the same as `x = x + ...`.'
+    code: |
+      def one(items):
+          items += ["x"]
+
+
+      def two(items):
+          items = items + ["x"]
+
+
+      data = []
+      one(data)
+      two(data)
+      print(data)
+
+      text = "a"
+      same = text
+      text += "b"
+      print(same)
+    output: |
+      ['x']
+      a
+    explanation: |
+      In `one`, `+=` changes the list of the caller. In `two`, `items + ["x"]` creates a new list, and only the local name refers to it. A string cannot change, so `text += "b"` moves the name `text`, and `same` stays.
+
+  - id: which-copy
+    title: Which copy?
+    type: concept
+    difficulty: hard
+    prompt: |
+      Choose no copy, a shallow copy or a deep copy, and give a reason.
+
+      1. You calculate the sum of a list with a million numbers.
+      2. You sort a list of names for the display, but the original order must remain.
+      3. A game saves its state before each move, to make "undo" possible. The state is a board: a list of rows, and the moves change single cells.
+      4. You add one key to a dictionary of settings, for one request only.
+    explanation: |
+      1. **No copy.** Reading does not change anything, and a copy would only need time and memory.
+      2. **A shallow copy.** `sorted(names)` already creates a new list. The names are strings, so sharing them is safe.
+      3. **A deep copy**, or a new list for each row: `[row.copy() for row in board]`. With a shallow copy, the saved state would share the rows with the board, and "undo" would not work.
+      4. **A shallow copy**, for example `settings | {"debug": True}`. Only the outer level is different.

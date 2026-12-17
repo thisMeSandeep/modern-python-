@@ -1,0 +1,180 @@
+items:
+  - id: sort-orders
+    title: In which order?
+    type: predict-the-output
+    difficulty: easy
+    prompt: The key decides the order, but the result has the original items.
+    code: |
+      numbers = [-5, 2, -1, 4]
+      print(sorted(numbers))
+      print(sorted(numbers, key=abs))
+      print(sorted(["b2", "a10", "a9"]))
+      print(max(numbers, key=abs))
+    output: |
+      [-5, -1, 2, 4]
+      [-1, 2, 4, -5]
+      ['a10', 'a9', 'b2']
+      -5
+    explanation: |
+      `abs` removes the minus sign for the comparison only. In the third line, texts are compared character by character, and `1` comes before `9`, so `a10` is before `a9`.
+
+  - id: sort-text-numbers
+    title: Numbers in the wrong order
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      The house numbers are text, and the list is sorted as `['10', '2', '33', '4']`. Correct the program, so that it sorts them by their value. The items must remain text.
+
+      ```text
+      ['2', '4', '10', '33']
+      ```
+    starter: |
+      houses = ["10", "4", "33", "2"]
+      print(sorted(houses))
+    solution: |
+      houses = ["10", "4", "33", "2"]
+      print(sorted(houses, key=int))
+    hints:
+      - Which function changes the text `"10"` into a number?
+      - Give the function without brackets.
+    explanation: |
+      `int` is called for each item, and Python compares the numbers. The result contains the original text.
+    tests:
+      - { name: sorts by the value, stdout: "['2', '4', '10', '33']" }
+
+  - id: rank-players
+    title: Ranking
+    type: implement
+    difficulty: medium
+    prompt: |
+      Complete `ranking(players)`. Each player is a tuple `(name, points)`. Return the names only, with the most points first. Players with equal points are in alphabetical order.
+    starter: |
+      def ranking(players):
+          return []
+    solution: |
+      def ranking(players):
+          ordered = sorted(players, key=lambda player: (-player[1], player[0]))
+          return [name for name, points in ordered]
+    hints:
+      - The key can be a tuple with two values.
+      - A minus sign reverses the order of a number.
+    explanation: |
+      `(-points, name)` puts the highest points first and keeps the names from A to Z. `reverse=True` would also reverse the names.
+    tests:
+      - name: sorts by points and then by name
+        call: 'ranking([("Ravi", 10), ("Asha", 30), ("Meera", 10), ("John", 20)])'
+        expected: '["Asha", "John", "Meera", "Ravi"]'
+      - { name: accepts an empty list, call: 'ranking([])', expected: '[]' }
+
+  - id: cheapest-flight
+    title: The best flight
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Each flight is a dictionary with `airline`, `price` and `stops`. Complete `best_flight(flights)`. It returns the cheapest flight. If two have the same price, it returns the one with fewer stops. For an empty list, it returns `None`.
+
+      Do not sort the list.
+    starter: |
+      def best_flight(flights):
+          return flights[0]
+    solution: |
+      def best_flight(flights):
+          return min(flights, key=lambda f: (f["price"], f["stops"]), default=None)
+    hints:
+      - '`min` accepts `key` and `default`.'
+      - A tuple as the key compares the price first.
+    explanation: |
+      `min` looks at each flight only once. `default=None` covers the empty list, which would otherwise raise a `ValueError`.
+    tests:
+      - name: finds the cheapest
+        call: 'best_flight([{"airline": "A", "price": 5000, "stops": 0}, {"airline": "B", "price": 4200, "stops": 1}])["airline"]'
+        expected: "'B'"
+      - name: uses the stops when the price is equal
+        call: 'best_flight([{"airline": "A", "price": 4200, "stops": 2}, {"airline": "B", "price": 4200, "stops": 0}])["airline"]'
+        expected: "'B'"
+      - { name: accepts an empty list, call: 'best_flight([])', expected: 'None' }
+
+  - id: top-words
+    title: The most frequent words
+    type: interview
+    difficulty: medium
+    prompt: |
+      Complete `top_words(text, count)`. It returns the `count` most frequent words as a list of tuples `(word, number)`. Words with the same number are in alphabetical order. The text has only small letters and spaces.
+    starter: |
+      def top_words(text, count):
+          return []
+    solution: |
+      def top_words(text, count):
+          numbers = {}
+          for word in text.split():
+              numbers[word] = numbers.get(word, 0) + 1
+          ordered = sorted(numbers.items(), key=lambda pair: (-pair[1], pair[0]))
+          return ordered[:count]
+    hints:
+      - First count the words in a dictionary.
+      - '`numbers.items()` gives pairs that you can sort.'
+    explanation: |
+      Counting takes one pass, and sorting works only on the different words. The slice is safe even if `count` is larger than the number of words.
+    tests:
+      - name: finds the two most frequent
+        call: 'top_words("to be or not to be", 2)'
+        expected: '[("be", 2), ("to", 2)]'
+      - { name: accepts a large count, call: 'top_words("a b a", 10)', expected: '[("a", 2), ("b", 1)]' }
+
+  - id: binary-search
+    title: Write a binary search
+    type: interview
+    difficulty: hard
+    prompt: |
+      Complete `find(items, target)` without the `bisect` module and without `in` or `index`. The list is sorted. Return the position of `target`, or `-1`.
+
+      In each step, look at the middle item, and continue only with the half that can contain the target.
+    starter: |
+      def find(items, target):
+          low = 0
+          high = len(items) - 1
+          return -1
+    solution: |
+      def find(items, target):
+          low = 0
+          high = len(items) - 1
+          while low <= high:
+              middle = (low + high) // 2
+              if items[middle] == target:
+                  return middle
+              if items[middle] < target:
+                  low = middle + 1
+              else:
+                  high = middle - 1
+          return -1
+    hints:
+      - '`low` and `high` are the first and the last position that are still possible.'
+      - The search ends without success when `low` is greater than `high`.
+      - The middle item has been checked. Do not include it again.
+    explanation: |
+      Each step halves the remaining part. For a million items, about 20 steps are enough. The usual mistakes are `low = middle` without `+ 1`, which can give an endless loop, and `low < high`, which misses the last item.
+    tests:
+      - { name: finds an item in the middle, call: 'find([2, 5, 8, 12, 16], 8)', expected: '2' }
+      - { name: finds the first item, call: 'find([2, 5, 8, 12, 16], 2)', expected: '0' }
+      - { name: finds the last item, call: 'find([2, 5, 8, 12, 16], 16)', expected: '4' }
+      - { name: reports a missing item, call: 'find([2, 5, 8], 6)', expected: '-1' }
+      - { name: accepts an empty list, call: 'find([], 1)', expected: '-1' }
+
+  - id: which-tool
+    title: Which tool?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Choose between `sorted`, `min` or `max`, `heapq`, `bisect` and a set. Give a reason.
+
+      1. The ten largest files among five million.
+      2. The oldest person in a list.
+      3. A price list for the customer, from cheap to expensive.
+      4. The tax rate for an income, from a sorted list of limits.
+      5. Whether a coupon code exists, for thousands of requests.
+    explanation: |
+      1. **`heapq.nlargest`.** Only ten items are needed, so sorting everything is wasted work.
+      2. **`max` with `key`.** One pass finds one item.
+      3. **`sorted` with `key`.** The whole list is needed in order.
+      4. **`bisect`.** The limits are sorted, and you need a position between them.
+      5. **A set.** The only question is "is it there?".

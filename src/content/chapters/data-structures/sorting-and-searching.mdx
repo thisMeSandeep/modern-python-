@@ -1,0 +1,274 @@
+---
+title: Sorting and Searching
+summary: Sort records by any rule with key functions, sort by several fields, and find the largest items without sorting everything.
+runtime: browser
+outcomes:
+  - Sort by any property with a key function.
+  - Sort by several fields, in different directions.
+  - Find the best item, or the best few items, without sorting everything.
+  - Search quickly in sorted data with bisect.
+prerequisites:
+  - data-structures/lists
+  - data-structures/dictionaries
+concepts:
+  - { id: sorting-by-a-key, title: key and reverse }
+  - { id: sorting-by-several-fields, title: Multi-level sorting }
+  - { id: stable-sorting, title: Stability }
+  - { id: values-that-cannot-be-compared, title: Mixed types and missing values }
+  - { id: the-best-item, title: min and max with key }
+  - { id: the-best-few-items, title: heapq }
+  - { id: searching-in-sorted-data, title: bisect }
+---
+
+Sorting numbers is easy. Real data is different: products by price, students by marks and then by name, files by date. In Python you do not write a sorting algorithm for this. You only say **by what** to sort.
+
+[Lists](/learn/data-structures/lists/#sorting) explained the difference between `sorted`, which gives a new list, and `sort`, which changes the list. Everything in this chapter works with both.
+
+## Sorting by a key
+
+`key` is a function. Python calls it for each item, and sorts by the results.
+
+<Example title="By length and without case">
+
+```python
+words = ["banana", "Kiwi", "fig", "Apple"]
+
+print(sorted(words))
+print(sorted(words, key=len))
+print(sorted(words, key=str.lower))
+print(sorted(words, key=len, reverse=True))
+```
+
+```text
+['Apple', 'Kiwi', 'banana', 'fig']
+['fig', 'Kiwi', 'Apple', 'banana']
+['Apple', 'banana', 'fig', 'Kiwi']
+['banana', 'Apple', 'Kiwi', 'fig']
+```
+
+</Example>
+
+The key only decides the order. The result contains the original items, not the keys. Write the name of the function without brackets: `key=len`, not `key=len()`.
+
+Often there is no ready function. Then write a small one with `lambda`. `lambda item: item["price"]` is a function that takes an item and gives its price. [First-Class Functions and Lambda](/learn/functions/first-class-functions/) explains it.
+
+<Example title="Sorting records">
+
+```python
+products = [
+    {"name": "bag", "price": 900},
+    {"name": "pen", "price": 10},
+    {"name": "cap", "price": 200},
+]
+
+for product in sorted(products, key=lambda item: item["price"]):
+    print(product["name"], product["price"])
+```
+
+```text
+pen 10
+cap 200
+bag 900
+```
+
+</Example>
+
+Python calls the key function exactly once for each item. So even a slow key function is not a big problem.
+
+To sort a dictionary by its values, sort its items: `sorted(counts.items(), key=lambda pair: pair[1])`.
+
+## Sorting by several fields
+
+Return a **tuple** from the key function. Tuples are compared from left to right: the second value matters only when the first values are equal.
+
+<Example title="By marks, then by name">
+
+```python
+students = [("Ravi", 82), ("Asha", 91), ("Meera", 82), ("John", 67)]
+
+ranking = sorted(students, key=lambda s: (-s[1], s[0]))
+for name, marks in ranking:
+    print(marks, name)
+```
+
+```text
+91 Asha
+82 Meera
+82 Ravi
+67 John
+```
+
+</Example>
+
+The minus sign reverses the order for the marks only, so the highest comes first. The names are still from A to Z. `reverse=True` would reverse both.
+
+## Stable sorting
+
+A minus sign works only for numbers. For text in reverse order, use another property: Python's sort is **stable**. Items with equal keys keep the order that they had before.
+
+So you can sort twice. Sort by the **less** important field first, and by the most important one last.
+
+<Example title="City from Z to A, names from A to Z">
+
+```python
+people = [("Ravi", "Pune"), ("Asha", "Delhi"), ("John", "Pune"), ("Bela", "Delhi")]
+
+people.sort(key=lambda p: p[0])
+people.sort(key=lambda p: p[1], reverse=True)
+print(people)
+```
+
+```text
+[('John', 'Pune'), ('Ravi', 'Pune'), ('Asha', 'Delhi'), ('Bela', 'Delhi')]
+```
+
+</Example>
+
+After the first sort, the names are in order. The second sort groups the cities, and does not disturb the names within a city.
+
+## Values that cannot be compared
+
+Python must be able to compare the items with each other. Text and numbers have no common order.
+
+<Example title="Mixed types" raises="TypeError">
+
+```python
+print(sorted([3, "10", 2]))
+```
+
+```text
+TypeError: '<' not supported between instances of 'str' and 'int'
+```
+
+</Example>
+
+Usually this means that the data was not converted when it was read. If all values are numbers in text form, use `key=int`.
+
+`None` causes the same error. Decide where the missing values should go, and say it in the key:
+
+<Example title="Missing values at the end">
+
+```python
+ages = [34, None, 21, None, 58]
+print(sorted(ages, key=lambda age: (age is None, age or 0)))
+```
+
+```text
+[21, 34, 58, None, None]
+```
+
+</Example>
+
+`age is None` is `False` for real ages and `True` for missing ones. `False` comes before `True`, so the real ages come first.
+
+## The best item
+
+To find only the smallest or the largest item, you do not need to sort. `min` and `max` also accept `key`, and look at each item once.
+
+<Example title="Cheapest and longest">
+
+```python
+prices = {"bag": 900, "pen": 10, "cap": 200}
+
+print(min(prices, key=prices.get))
+print(max(prices, key=prices.get))
+print(max(["fig", "banana", "kiwi"], key=len))
+print(max([], default="nothing"))
+```
+
+```text
+pen
+bag
+banana
+nothing
+```
+
+</Example>
+
+A loop over a dictionary gives the keys, and `prices.get` gives the price for a key. So the result is the **name** of the cheapest product. If several items are equally good, you get the first one. For an empty collection, `min` and `max` raise a `ValueError`, unless you give a `default`.
+
+## The best few items
+
+For the top three of a few hundred items, `sorted(items)[:3]` is fine. For the top three of a million items, sorting all of them is unnecessary work. `heapq` finds only what you need.
+
+<Example title="Top two">
+
+```python
+import heapq
+
+sales = [("pen", 320), ("bag", 45), ("cap", 210), ("ink", 500)]
+
+print(heapq.nlargest(2, sales, key=lambda item: item[1]))
+print(heapq.nsmallest(1, sales, key=lambda item: item[1]))
+```
+
+```text
+[('ink', 500), ('pen', 320)]
+[('bag', 45)]
+```
+
+</Example>
+
+The module also helps when new items arrive all the time, and you always need the smallest one next, for example a list of tasks with priorities. `heappush` adds an item, and `heappop` takes out the smallest.
+
+<Example title="Most urgent task first">
+
+```python
+import heapq
+
+tasks = []
+heapq.heappush(tasks, (2, "answer email"))
+heapq.heappush(tasks, (1, "fix the website"))
+heapq.heappush(tasks, (3, "tidy the desk"))
+
+while tasks:
+    priority, task = heapq.heappop(tasks)
+    print(priority, task)
+```
+
+```text
+1 fix the website
+2 answer email
+3 tidy the desk
+```
+
+</Example>
+
+Use only these functions to change such a list. If you print `tasks` directly, it does not look fully sorted, and this is normal.
+
+## Searching in sorted data
+
+`x in items` checks the items one by one. If a list is **already sorted**, there is a faster way: look in the middle, decide which half is right, and repeat. This is called **binary search**. For a million items, it needs about 20 steps. The module `bisect` does it.
+
+<Example title="Finding a grade">
+
+```python
+from bisect import bisect
+
+limits = [35, 50, 75, 90]
+grades = ["F", "D", "C", "B", "A"]
+
+for marks in [20, 50, 89, 95]:
+    print(marks, grades[bisect(limits, marks)])
+```
+
+```text
+20 F
+50 C
+89 B
+95 A
+```
+
+</Example>
+
+`bisect` gives the position where the new value would go, **after** all values that are less than or equal to it. For 50, two limits are less than or equal: 35 and 50. So the position is 2, and `grades[2]` is `C`.
+
+If a value equal to a limit should belong to the lower group, use `bisect_left`. It gives the position **before** equal values.
+
+`insort(items, x)` inserts a new item at the correct place, so that the list stays sorted.
+
+<Callout type="mistake" title="bisect on an unsorted list">
+`bisect` does not check whether the list is sorted. If it is not, you get a wrong position, without any error.
+</Callout>
+
+If you only want to know whether a value is present, a [set](/learn/data-structures/sets/) is simpler and faster. Use `bisect` for ranges and positions: the first date after today, or the grade for a number of marks.

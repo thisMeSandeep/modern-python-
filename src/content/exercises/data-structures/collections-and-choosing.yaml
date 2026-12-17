@@ -1,0 +1,210 @@
+items:
+  - id: counter-results
+    title: Counter results
+    type: predict-the-output
+    difficulty: easy
+    prompt: A `Counter` gives 0 for a missing key.
+    code: |
+      from collections import Counter
+
+      a = Counter("banana")
+      print(a["a"], a["z"])
+      print(a.most_common(2))
+      print("z" in a)
+      print(Counter(x=3) - Counter(x=1, y=2))
+    output: |
+      3 0
+      [('a', 3), ('n', 2)]
+      False
+      Counter({'x': 2})
+    explanation: |
+      Reading `a["z"]` gives `0`, but does not add the key. This is different from a `defaultdict`. Subtraction keeps only positive counts, so `y` disappears.
+
+  - id: group-by-length
+    title: Group the words
+    type: implement
+    difficulty: easy
+    prompt: |
+      Complete `group_by_length(words)` with a `defaultdict`. It returns a normal dictionary with the length as the key and a list of words as the value.
+    starter: |
+      from collections import defaultdict
+
+
+      def group_by_length(words):
+          return {}
+    solution: |
+      from collections import defaultdict
+
+
+      def group_by_length(words):
+          groups = defaultdict(list)
+          for word in words:
+              groups[len(word)].append(word)
+          return dict(groups)
+    hints:
+      - '`defaultdict(list)` creates an empty list for a new key.'
+    explanation: |
+      No check for a missing key is needed. `dict(groups)` at the end protects the caller: a wrong key in the result raises a `KeyError`, and does not add a new empty list.
+    tests:
+      - name: groups the words
+        call: 'group_by_length(["to", "be", "not", "or"])'
+        expected: '{2: ["to", "be", "or"], 3: ["not"]}'
+      - { name: returns a normal dictionary, call: 'type(group_by_length(["a"])).__name__', expected: "'dict'" }
+
+  - id: hidden-keys
+    title: Cities that nobody added
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      The program checks whether somebody lives in Goa, and then prints the number of cities. It prints `2`, but only one city was added. Correct it, and keep the `defaultdict`.
+
+      ```text
+      Nobody lives in Goa
+      Cities: 1
+      ```
+    starter: |
+      from collections import defaultdict
+
+      by_city = defaultdict(list)
+      by_city["Pune"].append("Asha")
+
+      if not by_city["Goa"]:
+          print("Nobody lives in Goa")
+      print("Cities:", len(by_city))
+    solution: |
+      from collections import defaultdict
+
+      by_city = defaultdict(list)
+      by_city["Pune"].append("Asha")
+
+      if "Goa" not in by_city:
+          print("Nobody lives in Goa")
+      print("Cities:", len(by_city))
+    hints:
+      - What does a `defaultdict` do when you read a missing key?
+    explanation: |
+      Reading with square brackets creates the key. `in` and `get` do not.
+    tests:
+      - name: counts only real cities
+        stdout: |
+          Nobody lives in Goa
+          Cities: 1
+
+  - id: last-readings
+    title: Average of the last readings
+    type: real-world
+    difficulty: medium
+    prompt: |
+      A sensor sends a temperature every minute. Complete `moving_averages(readings, size)`. For each reading, it gives the average of the last `size` readings, including the new one. At the beginning, there are fewer readings, so it uses those that exist.
+
+      `moving_averages([10, 20, 30, 40], 2)` gives `[10.0, 15.0, 25.0, 35.0]`.
+    starter: |
+      from collections import deque
+
+
+      def moving_averages(readings, size):
+          return []
+    solution: |
+      from collections import deque
+
+
+      def moving_averages(readings, size):
+          window = deque(maxlen=size)
+          averages = []
+          for reading in readings:
+              window.append(reading)
+              averages.append(sum(window) / len(window))
+          return averages
+    hints:
+      - '`deque(maxlen=size)` removes the oldest item by itself.'
+      - Divide by `len(window)`, not by `size`.
+    explanation: |
+      The deque always has the right readings, so the code has no indexes and no special case for the beginning. For a very large `size`, you can keep a running total in place of calling `sum` each time.
+    tests:
+      - { name: uses the last two, call: 'moving_averages([10, 20, 30, 40], 2)', expected: '[10.0, 15.0, 25.0, 35.0]' }
+      - { name: accepts a large size, call: 'moving_averages([1, 3], 5)', expected: '[1.0, 2.0]' }
+      - { name: accepts no readings, call: 'moving_averages([], 3)', expected: '[]' }
+
+  - id: anagrams
+    title: Anagrams
+    type: interview
+    difficulty: medium
+    prompt: |
+      Two words are anagrams if they have the same letters in a different order, such as `listen` and `silent`. Complete `group_anagrams(words)`. It returns a list of groups. The groups are in the order of their first word, and the words in a group are in the original order.
+    starter: |
+      def group_anagrams(words):
+          return []
+    solution: |
+      from collections import defaultdict
+
+
+      def group_anagrams(words):
+          groups = defaultdict(list)
+          for word in words:
+              key = "".join(sorted(word))
+              groups[key].append(word)
+          return list(groups.values())
+    hints:
+      - All anagrams of a group need the same key.
+      - What do you get when you sort the letters of `listen` and `silent`?
+    explanation: |
+      The sorted letters are the same for all anagrams, so they are a good key. A list cannot be a key, so the letters are joined to text. The order of the groups is right, because a dictionary remembers the order in which its keys were added.
+    tests:
+      - name: groups the words
+        call: 'group_anagrams(["tea", "pat", "eat", "tap", "cat"])'
+        expected: '[["tea", "eat"], ["pat", "tap"], ["cat"]]'
+      - { name: accepts an empty list, call: 'group_anagrams([])', expected: '[]' }
+
+  - id: brackets
+    title: Matching brackets
+    type: interview
+    difficulty: hard
+    prompt: |
+      Complete `is_balanced(text)`. It returns `True` if every bracket `(`, `[` and `{` is closed by the right bracket in the right order. Other characters are ignored.
+
+      `"f(a[1])"` is balanced. `"(]"` and `"(()"` are not.
+    starter: |
+      def is_balanced(text):
+          return True
+    solution: |
+      def is_balanced(text):
+          pairs = {")": "(", "]": "[", "}": "{"}
+          open_brackets = []
+          for character in text:
+              if character in pairs.values():
+                  open_brackets.append(character)
+              elif character in pairs:
+                  if not open_brackets or open_brackets.pop() != pairs[character]:
+                      return False
+          return not open_brackets
+    hints:
+      - The bracket that was opened last must be closed first.
+      - A list with `append` and `pop` works for "last in, first out".
+      - At the end, no open bracket may remain.
+    explanation: |
+      A structure where you take the newest item first is called a **stack**. A normal list is a good stack, because `append` and `pop` work at the end and are O(1). The dictionary says which opening bracket belongs to each closing one.
+    tests:
+      - { name: accepts nested brackets, call: "is_balanced('f(a[1]){}')", expected: 'True' }
+      - { name: rejects a wrong pair, call: "is_balanced('(]')", expected: 'False' }
+      - { name: rejects a missing end, call: "is_balanced('(()')", expected: 'False' }
+      - { name: rejects a missing start, call: "is_balanced(')(')", expected: 'False' }
+      - { name: accepts an empty text, call: "is_balanced('')", expected: 'True' }
+
+  - id: choose-structure
+    title: Choose the structure
+    type: concept
+    difficulty: medium
+    prompt: |
+      Which structure fits best? Give a reason.
+
+      1. Print jobs, done in the order in which they arrive.
+      2. The phone number for each employee number.
+      3. The red, green and blue values of one colour.
+      4. How often each error code appears in a log.
+      5. All measurements of a day, read by their position.
+    explanation: |
+      1. **`deque`.** New jobs at one end, the oldest from the other end. Both are O(1).
+      2. **`dict`.** You look up a value by a key.
+      3. **`tuple`.** There are always three values, and each position has its own meaning.
+      4. **`Counter`.** It counts, and `most_common` gives the most frequent codes.
+      5. **`list`.** The order matters, and reading by position is O(1).
