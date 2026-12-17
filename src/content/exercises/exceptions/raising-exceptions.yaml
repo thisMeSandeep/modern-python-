@@ -1,0 +1,189 @@
+items:
+  - id: set-age
+    title: A possible age
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `check_age(age)`. It returns the age if it is from 0 to 150. Otherwise it raises a `ValueError` with the message `age must be from 0 to 150, got 200` (with the real value).
+    starter: |
+      def check_age(age):
+          return age
+    solution: |
+      def check_age(age):
+          if not 0 <= age <= 150:
+              raise ValueError(f"age must be from 0 to 150, got {age}")
+          return age
+    hints:
+      - A chained comparison with `not` finds all wrong values.
+    explanation: |
+      The check is a guard clause at the top. The message names the rule and the value, so nobody has to open the code to understand the problem.
+    tests:
+      - { name: accepts both limits, call: '(check_age(0), check_age(150))', expected: '(0, 150)' }
+      - { name: refuses a large age, call: check_age(200), raises: ValueError }
+      - name: has a useful message
+        code: |
+          try:
+              check_age(-1)
+          except ValueError as error:
+              assert str(error) == "age must be from 0 to 150, got -1", f"The message is: {error}"
+          else:
+              raise AssertionError("There was no ValueError")
+
+  - id: what-is-printed
+    title: Which handler?
+    type: predict-the-output
+    difficulty: medium
+    prompt: An `except` block also catches all types that belong to its family.
+    code: |
+      class AppError(Exception):
+          pass
+
+
+      class LoginError(AppError):
+          pass
+
+
+      for error in [LoginError("a"), AppError("b"), ValueError("c")]:
+          try:
+              raise error
+          except LoginError:
+              print("login")
+          except AppError:
+              print("app")
+          except Exception as other:
+              print("other", other)
+    output: |
+      login
+      app
+      other c
+    explanation: |
+      `LoginError` belongs to the family of `AppError`, but not the other way round. So `AppError("b")` does not match the first block. `ValueError` has no relation to `AppError`.
+
+  - id: silent-failure
+    title: A payment that only looks fine
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `pay(balance, amount)` prints a message when there is not enough money, and returns `None`. The caller overlooks this, and sends the goods. Change the function so that it raises a `ValueError` in this case. With enough money, it returns the new balance.
+    starter: |
+      def pay(balance, amount):
+          if amount > balance:
+              print("Not enough money")
+          else:
+              return balance - amount
+    solution: |
+      def pay(balance, amount):
+          if amount > balance:
+              raise ValueError(f"balance is {balance}, but {amount} is needed")
+          return balance - amount
+    hints:
+      - A printed text does not reach the caller. An exception does.
+    explanation: |
+      The program can no longer continue by accident. The caller must catch the exception, or the program stops. Both are better than a silent mistake.
+    tests:
+      - { name: pays, call: 'pay(500, 200)', expected: '300' }
+      - { name: can pay everything, call: 'pay(500, 500)', expected: '0' }
+      - { name: refuses without enough money, call: 'pay(100, 200)', raises: ValueError }
+
+  - id: translate-error
+    title: Translate the error
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `get_port(settings)`. `settings` is a dictionary. Return `settings["port"]` as a whole number.
+
+      If the key is missing, or the value is not a whole number, raise a `ConfigError`, and keep the original error as its cause.
+    starter: |
+      class ConfigError(Exception):
+          """The settings are not usable."""
+
+
+      def get_port(settings):
+          return int(settings["port"])
+    solution: |
+      class ConfigError(Exception):
+          """The settings are not usable."""
+
+
+      def get_port(settings):
+          try:
+              return int(settings["port"])
+          except KeyError as error:
+              raise ConfigError("the setting 'port' is missing") from error
+          except ValueError as error:
+              raise ConfigError(f"port must be a number, got {settings['port']!r}") from error
+    hints:
+      - Two different errors can happen. Each can have its own message.
+      - '`raise NewError(...) from error` keeps the cause.'
+    explanation: |
+      The caller needs to know only one type, `ConfigError`. A developer who searches for the problem still sees the original error in the traceback.
+    tests:
+      - { name: reads the port, call: "get_port({'port': '8080'})", expected: '8080' }
+      - { name: reports a missing key, call: 'get_port({})', raises: ConfigError }
+      - { name: reports a wrong value, call: "get_port({'port': 'web'})", raises: ConfigError }
+      - name: keeps the cause
+        code: |
+          try:
+              get_port({"port": "web"})
+          except ConfigError as error:
+              assert isinstance(error.__cause__, ValueError), "Use raise ... from error"
+
+  - id: error-with-data
+    title: An error with details
+    type: implement
+    difficulty: medium
+    prompt: |
+      Complete the class `TooManyItemsError`. It is created with `limit` and `count`, such as `TooManyItemsError(10, 13)`.
+
+      - The message is `13 items, but the limit is 10`.
+      - The attribute `extra` has the number of items above the limit.
+    starter: |
+      class TooManyItemsError(Exception):
+          pass
+    solution: |
+      class TooManyItemsError(Exception):
+          def __init__(self, limit, count):
+              super().__init__(f"{count} items, but the limit is {limit}")
+              self.extra = count - limit
+    hints:
+      - '`super().__init__(message)` sets the message.'
+      - '`self.extra = ...` stores the value.'
+    explanation: |
+      The caller can write `error.extra`, and does not have to search for a number in the text. The message remains for people.
+    tests:
+      - { name: has the message, call: 'str(TooManyItemsError(10, 13))', expected: "'13 items, but the limit is 10'" }
+      - { name: has the number, call: 'TooManyItemsError(10, 13).extra', expected: '3' }
+
+  - id: missing-from
+    title: During handling of the above exception
+    type: concept
+    difficulty: medium
+    prompt: |
+      A traceback contains the line `During handling of the above exception, another exception occurred`. Another one contains `The above exception was the direct cause of the following exception`.
+
+      What is the difference? Which one do you want to see when you translate an error on purpose?
+    explanation: |
+      The first line means that a second exception happened **while** the first one was being handled. Often this is a bug in the `except` block itself, such as a spelling mistake.
+
+      The second line appears after `raise ... from error`. It says that the developer connected the two errors on purpose.
+
+      When you translate an error, use `from error`, so that the reader sees the second line, and knows that the handler worked as planned.
+
+  - id: raise-or-none
+    title: Exception or None?
+    type: concept
+    difficulty: hard
+    prompt: |
+      Decide for each function: return `None`, or raise an exception?
+
+      1. `find_user(email)` searches in the database. There may be no such user.
+      2. `transfer(source, target, amount)` moves money. The source has not enough.
+      3. `parse_date(text)` reads a date from a form. The text is not a date.
+      4. `first_comment(post)` gives the oldest comment. The post has no comments.
+    explanation: |
+      1. **`None`.** "Nobody has this address" is a normal answer to the question. The name `find_...` also suggests it.
+      2. **An exception.** The function could not do its work, and the caller must not overlook this.
+      3. **An exception**, usually a `ValueError`, like `int("abc")`. The caller, which knows the form, can catch it and show a message.
+      4. **`None`.** A post without comments is normal.
+
+      Be consistent within a project. If one `find_...` function returns `None`, all of them should.

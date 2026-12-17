@@ -1,0 +1,232 @@
+items:
+  - id: check-or-catch
+    title: Check or catch?
+    type: concept
+    difficulty: easy
+    prompt: |
+      Would you check first (LBYL) or try first (EAFP)? Give a reason.
+
+      1. The average of a list that may be empty.
+      2. Opening a file that another program may delete.
+      3. Converting a text from a form into a date.
+      4. A discount that applies only if the user is a member.
+    explanation: |
+      1. **Check first.** `if not marks:` is simple, and an empty list is a normal case.
+      2. **Try first.** The file can disappear between the check and the opening. You must handle the error anyway, so the check adds nothing.
+      3. **Try first.** A complete check for a valid date would repeat the work of the conversion.
+      4. **Check first.** This is not an error at all, only a decision in the program. Do not use exceptions for normal choices.
+
+  - id: assert-input
+    title: The check that disappears
+    type: fix-the-bug
+    difficulty: easy
+    prompt: |
+      This function checks its input with `assert`. In production, Python runs with `-O`, and the check is gone. Change it, so that a wrong quantity raises a `ValueError`.
+    starter: |
+      def order_total(price, quantity):
+          assert quantity > 0, "quantity must be positive"
+          return price * quantity
+    solution: |
+      def order_total(price, quantity):
+          if quantity <= 0:
+              raise ValueError(f"quantity must be positive, got {quantity}")
+          return price * quantity
+    hints:
+      - Reverse the condition. The `if` looks for the wrong case.
+    explanation: |
+      `assert` is for things that can only be false if your own code has a bug. Values from outside need a real check.
+    tests:
+      - { name: calculates the total, call: 'order_total(10, 3)', expected: '30' }
+      - { name: refuses zero, call: 'order_total(10, 0)', raises: ValueError }
+
+  - id: group-output
+    title: Parts of a group
+    type: predict-the-output
+    difficulty: medium
+    prompt: With `except*`, more than one block can run.
+    code: |
+      errors = [ValueError("a"), KeyError("b"), ValueError("c")]
+
+      try:
+          raise ExceptionGroup("load", errors)
+      except* ValueError as group:
+          print("values", len(group.exceptions))
+      except* LookupError as group:
+          print("lookups", len(group.exceptions))
+      print("done")
+    output: |
+      values 2
+      lookups 1
+      done
+    explanation: |
+      The first block gets both `ValueError` objects as a smaller group. `KeyError` belongs to the family of `LookupError`, so the second block handles it. Nothing is left over, so the program continues.
+
+  - id: note-file-name
+    title: Which file was it?
+    type: implement
+    difficulty: medium
+    prompt: |
+      `parse_all(files)` receives a dictionary with file names and their text, and returns a dictionary with the numbers. If a text is not a whole number, the `ValueError` should pass to the caller with the note `file: prices.txt` (with the real name).
+    starter: |
+      def parse_all(files):
+          numbers = {}
+          for name, text in files.items():
+              numbers[name] = int(text)
+          return numbers
+    solution: |
+      def parse_all(files):
+          numbers = {}
+          for name, text in files.items():
+              try:
+                  numbers[name] = int(text)
+              except ValueError as error:
+                  error.add_note(f"file: {name}")
+                  raise
+          return numbers
+    hints:
+      - Catch the error, add the note, and pass it on with `raise`.
+    explanation: |
+      The type and the message stay the same, so existing handlers still work. The traceback now also says which file was wrong.
+    tests:
+      - { name: reads the numbers, call: "parse_all({'a': '1', 'b': '2'})", expected: "{'a': 1, 'b': 2}" }
+      - name: adds the note
+        code: |
+          try:
+              parse_all({"a.txt": "1", "b.txt": "x"})
+          except ValueError as error:
+              notes = getattr(error, "__notes__", [])
+              assert notes == ["file: b.txt"], f"The notes are {notes}"
+          else:
+              raise AssertionError("The error did not reach the caller")
+
+  - id: swallowed
+    title: Lost orders
+    type: refactor
+    difficulty: medium
+    prompt: |
+      `save_all(orders, save)` calls `save` for each order. Errors are ignored, so nobody knows that some orders were lost. Change it:
+
+      - Continue with the next order after a `ValueError`.
+      - Return a list of tuples `(order, message)` for the orders that failed.
+      - Let every other exception pass.
+    starter: |
+      def save_all(orders, save):
+          for order in orders:
+              try:
+                  save(order)
+              except Exception:
+                  pass
+    solution: |
+      def save_all(orders, save):
+          failed = []
+          for order in orders:
+              try:
+                  save(order)
+              except ValueError as error:
+                  failed.append((order, str(error)))
+          return failed
+    hints:
+      - '`str(error)` gives the message.'
+      - Which type should the handler name?
+    explanation: |
+      The function still continues after a wrong order, but now it reports the problem. A `TypeError` or a spelling mistake inside `save` is a bug, and it is no longer hidden.
+    tests:
+      - name: reports the failed orders
+        code: |
+          def save(order):
+              if order < 0:
+                  raise ValueError("negative")
+          assert save_all([1, -2, 3, -4], save) == [(-2, "negative"), (-4, "negative")]
+      - name: returns an empty list without problems
+        call: 'save_all([1, 2], lambda order: None)'
+        expected: '[]'
+      - name: does not hide a bug
+        code: |
+          def broken(order):
+              raise TypeError("a bug")
+          try:
+              save_all([1], broken)
+          except TypeError:
+              pass
+          else:
+              raise AssertionError("The TypeError was hidden")
+
+  - id: user-message
+    title: A message for the user
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `friendly(action)`. It calls `action()` and returns its result. If something goes wrong, it returns a text:
+
+      - for an `AppError`: `Sorry: ` and the message of the error
+      - for any other `Exception`: `Something went wrong. Please try again later.`
+    starter: |
+      class AppError(Exception):
+          """A problem that the user can understand."""
+
+
+      def friendly(action):
+          return action()
+    solution: |
+      class AppError(Exception):
+          """A problem that the user can understand."""
+
+
+      def friendly(action):
+          try:
+              return action()
+          except AppError as error:
+              return f"Sorry: {error}"
+          except Exception:
+              # A real program would write the traceback to a log here.
+              return "Something went wrong. Please try again later."
+    hints:
+      - Put the specific type first.
+    explanation: |
+      `except Exception` is right here, because this is the outermost level. The message of an unknown error is not shown. In a real program, the details must go to a log, or nobody can correct the bug.
+    tests:
+      - { name: returns the result, call: 'friendly(lambda: 42)', expected: '42' }
+      - name: shows an AppError
+        code: |
+          def fail():
+              raise AppError("the file is empty")
+          assert friendly(fail) == "Sorry: the file is empty"
+      - { name: hides the details of a bug, call: 'friendly(lambda: 1 / 0)', expected: '"Something went wrong. Please try again later."' }
+
+  - id: review-handler
+    title: Review the handler
+    type: concept
+    difficulty: hard
+    prompt: |
+      What is wrong here? Name at least four problems, and write a better version.
+
+      ```python
+      def load_user(path):
+          try:
+              text = open(path).read()
+              user = json.loads(text)
+              send_welcome_email(user["email"])
+              return user
+          except Exception as e:
+              print("error")
+              return None
+      ```
+    explanation: |
+      - **The `try` is too long.** Reading, converting and sending an email can fail for very different reasons.
+      - **`Exception` is too broad.** A spelling mistake is treated like a missing file.
+      - **`print("error")` says nothing**, and `e` is never used.
+      - **`None` hides the failure.** The caller will later fail at `user["name"]`.
+      - **The function does two things.** A function named `load_user` should not send an email.
+      - The file is not closed reliably, and the encoding is missing.
+
+      ```python
+      def load_user(path):
+          """Return the user from a JSON file. Raises UserFileError."""
+          try:
+              text = Path(path).read_text(encoding="utf-8")
+              return json.loads(text)
+          except (OSError, ValueError) as error:
+              raise UserFileError(f"cannot load {path}") from error
+      ```
+
+      `json.loads` raises a `JSONDecodeError`, which belongs to the family of `ValueError`. The caller sends the email after the user has been loaded.

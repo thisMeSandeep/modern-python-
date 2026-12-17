@@ -1,0 +1,192 @@
+items:
+  - id: follow-the-flow
+    title: Follow the flow
+    type: predict-the-output
+    difficulty: easy
+    prompt: Which blocks run for each call?
+    code: |
+      def check(text):
+          try:
+              number = int(text)
+              print("converted")
+          except ValueError:
+              print("wrong")
+          else:
+              print("double:", number * 2)
+          finally:
+              print("end")
+
+
+      check("4")
+      check("four")
+    output: |
+      converted
+      double: 8
+      end
+      wrong
+      end
+    explanation: |
+      Without an error, `else` runs after the `try` block. With an error, the rest of the `try` block is skipped, so `converted` is not printed the second time. `finally` runs in both cases.
+
+  - id: safe-int
+    title: A safe conversion
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `to_int(text, default=0)`. It returns the whole number in the text. If the text is not a whole number, it returns the default.
+    starter: |
+      def to_int(text, default=0):
+          return int(text)
+    solution: |
+      def to_int(text, default=0):
+          try:
+              return int(text)
+          except ValueError:
+              return default
+    hints:
+      - Which exception does `int("abc")` raise?
+    explanation: |
+      Only `ValueError` is caught. `to_int(None)` still raises a `TypeError`, and this is good: `None` in place of a text is a mistake in the program, not a wrong input of a user.
+    tests:
+      - { name: converts a number, call: "to_int(' 42 ')", expected: '42' }
+      - { name: uses the default, call: "to_int('abc')", expected: '0' }
+      - { name: accepts another default, call: "to_int('', -1)", expected: '-1' }
+      - { name: does not hide a wrong type, call: 'to_int(None)', raises: TypeError }
+
+  - id: hidden-bug
+    title: Always zero
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `average(marks)` should return `0` for an empty list, and the average for all other lists. It returns `0` for **every** list. First make the error visible, and then correct the function.
+    starter: |
+      def average(marks):
+          try:
+              return sum(mark) / len(marks)
+          except:
+              return 0
+    solution: |
+      def average(marks):
+          try:
+              return sum(marks) / len(marks)
+          except ZeroDivisionError:
+              return 0
+    hints:
+      - Replace the bare `except:` with the one type that you expect for an empty list.
+      - Now run the function. The traceback shows the real problem.
+    explanation: |
+      `mark` did not exist, and the bare `except` hid the `NameError`. With `except ZeroDivisionError`, you would have seen the spelling mistake at the first run. `if not marks: return 0` is an equally good solution.
+    tests:
+      - { name: calculates the average, call: 'average([60, 80])', expected: '70.0' }
+      - { name: accepts an empty list, call: 'average([])', expected: '0' }
+      - { name: does not hide other errors, call: 'average(["a"])', raises: TypeError }
+
+  - id: order-of-except
+    title: The block that never runs
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `describe(data, key)` should return `"no such key"` for a missing key of a dictionary, `"no such position"` for a wrong index of a list, and the value otherwise. For both errors it returns `"not found"`. Correct it, and remove what is not needed.
+    starter: |
+      def describe(data, key):
+          try:
+              return data[key]
+          except LookupError:
+              return "not found"
+          except KeyError:
+              return "no such key"
+          except IndexError:
+              return "no such position"
+    solution: |
+      def describe(data, key):
+          try:
+              return data[key]
+          except KeyError:
+              return "no such key"
+          except IndexError:
+              return "no such position"
+    hints:
+      - '`LookupError` is the parent of both other types.'
+    explanation: |
+      Python uses the first block that matches. `LookupError` includes `KeyError` and `IndexError`, so the other two blocks could never run. If you want a general block as well, put it last.
+    tests:
+      - { name: finds a value, call: 'describe({"a": 1}, "a")', expected: '1' }
+      - { name: reports a missing key, call: 'describe({"a": 1}, "b")', expected: '"no such key"' }
+      - { name: reports a wrong index, call: 'describe([1, 2], 5)', expected: '"no such position"' }
+
+  - id: sum-of-lines
+    title: Sum with wrong lines
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `add_lines(lines)`. Each line should contain a number, which may have a decimal point. Return a tuple with the sum of all correct lines, and a list with the **line numbers** (starting from 1) of the wrong ones.
+
+      `add_lines(["10", "x", "2.5"])` gives `(12.5, [2])`.
+    starter: |
+      def add_lines(lines):
+          return 0.0, []
+    solution: |
+      def add_lines(lines):
+          total = 0.0
+          wrong = []
+          for number, line in enumerate(lines, start=1):
+              try:
+                  total += float(line)
+              except ValueError:
+                  wrong.append(number)
+          return total, wrong
+    hints:
+      - The `try` must be inside the loop. Why?
+      - '`enumerate` can start from 1.'
+    explanation: |
+      With the `try` around the whole loop, the first wrong line would end the loop. Inside the loop, each line is handled alone. The function does not hide the problems. It reports them to the caller.
+    tests:
+      - { name: skips and reports wrong lines, call: 'add_lines(["10", "x", "2.5"])', expected: '(12.5, [2])' }
+      - { name: accepts no lines, call: 'add_lines([])', expected: '(0.0, [])' }
+      - { name: reports every wrong line, call: 'add_lines(["", "1", "two"])', expected: '(1.0, [1, 3])' }
+
+  - id: finally-order
+    title: Before the result is given
+    type: predict-the-output
+    difficulty: hard
+    prompt: The `finally` block runs before the function really returns.
+    code: |
+      def work(n):
+          try:
+              print("start", n)
+              return 10 // n
+          finally:
+              print("clean", n)
+
+
+      for n in [5, 0]:
+          try:
+              print(work(n))
+          except ZeroDivisionError:
+              print("failed")
+    output: |
+      start 5
+      clean 5
+      2
+      start 0
+      clean 0
+      failed
+    explanation: |
+      For 5, Python calculates `2`, runs `finally`, and then gives the result. For 0, the function has no `except`. So `finally` runs first, and after that the exception goes to the caller, which prints `failed`.
+
+  - id: where-to-catch
+    title: Where should it be caught?
+    type: concept
+    difficulty: hard
+    prompt: |
+      A program has three functions. `main` calls `load_settings`, and this calls `read_file`. The settings file may be missing. In this case, the program should use default settings.
+
+      In which function would you catch the `FileNotFoundError`, and why not in the others?
+    explanation: |
+      In `load_settings`.
+
+      - `read_file` only reads. It does not know whether a missing file is a problem. Another caller may need the error.
+      - `load_settings` knows the meaning: no file means default settings. It can give a complete answer, and `main` does not have to know that a file was missing.
+      - In `main`, it would be too late. `load_settings` has already been left, and `main` would need to know how to create the default settings.
+
+      The rule is: catch an exception at the place that can do something useful about it.

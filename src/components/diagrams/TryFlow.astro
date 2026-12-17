@@ -1,0 +1,54 @@
+---
+import Diagram from '../Diagram.astro';
+---
+
+<Diagram
+  width={480}
+  height={216}
+  label="The try block runs first. Without an error, the else block runs. With a matching error, the except block runs. In both cases, the finally block runs at the end."
+  caption="Either else or except runs. finally runs in every case."
+>
+  <defs>
+    <marker
+      id="try-flow-arrow"
+      viewBox="0 0 10 10"
+      refX="9"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path class="d-arrowhead" d="M1 1l8 4-8 4"></path>
+    </marker>
+  </defs>
+
+  <rect class="d-box" x="180" y="6" width="120" height="40" rx="6"></rect>
+  <text class="d-code" x="240" y="31" text-anchor="middle">
+    try
+  </text>
+
+  <rect class="d-box d-good" x="60" y="88" width="120" height="40" rx="6"></rect>
+  <text class="d-code" x="120" y="113" text-anchor="middle">
+    else
+  </text>
+  <rect class="d-box d-warn" x="300" y="88" width="120" height="40" rx="6"></rect>
+  <text class="d-code" x="360" y="113" text-anchor="middle">
+    except
+  </text>
+
+  <rect class="d-box" x="180" y="170" width="120" height="40" rx="6"></rect>
+  <text class="d-code" x="240" y="195" text-anchor="middle">
+    finally
+  </text>
+
+  <path class="d-line" d="M200 50L140 84" marker-end="url(#try-flow-arrow)"></path>
+  <path class="d-line" d="M280 50L340 84" marker-end="url(#try-flow-arrow)"></path>
+  <path class="d-line" d="M140 132L200 166" marker-end="url(#try-flow-arrow)"></path>
+  <path class="d-line" d="M340 132L280 166" marker-end="url(#try-flow-arrow)"></path>
+  <text class="d-note" x="154" y="62" text-anchor="end">
+    no error
+  </text>
+  <text class="d-note" x="326" y="62">
+    an error
+  </text>
+</Diagram>

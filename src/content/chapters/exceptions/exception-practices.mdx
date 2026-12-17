@@ -1,0 +1,316 @@
+---
+title: Exception Practices and Modern Features
+summary: Decide between checking and catching, use assert correctly, add notes, read exception groups, and handle errors at the edge of a program.
+runtime: browser
+outcomes:
+  - Choose between checking first and catching afterwards.
+  - Explain why assert is not for checking user input.
+  - Add context to an exception with a note.
+  - Read and handle an exception group.
+  - Show a clear message to the user, and keep the details for developers.
+prerequisites:
+  - exceptions/raising-exceptions
+concepts:
+  - { id: ask-first-or-try-first, title: EAFP and LBYL }
+  - { id: validating-at-the-border, title: When to validate }
+  - { id: what-assert-is-for, title: assert }
+  - { id: adding-notes, title: add_note }
+  - { id: several-errors-at-once, title: 'ExceptionGroup and except*' }
+  - { id: swallowed-errors, title: Not swallowing errors }
+  - { id: the-edge-of-the-program, title: Errors at program boundaries }
+---
+
+You know how to catch and raise exceptions. This chapter is about judgement: when to check first, what to catch, what to tell the user, and how newer Python versions help.
+
+## Ask first or try first
+
+There are two styles for an operation that can fail. Both have a name.
+
+- **LBYL**, "look before you leap": check first, and then act.
+- **EAFP**, "it is easier to ask for forgiveness than permission": act, and catch the exception.
+
+<Example title="Two styles">
+
+```python
+prices = {"pen": 10}
+
+if "bag" in prices:
+    print(prices["bag"])
+else:
+    print("No price")
+
+try:
+    print(prices["bag"])
+except KeyError:
+    print("No price")
+```
+
+```text
+No price
+No price
+```
+
+</Example>
+
+Python developers often prefer EAFP, for a good reason. A check can be out of date before you act. Between "does the file exist?" and "open the file", another program can delete it. If you simply open it and catch the error, there is no such gap.
+
+But this is not a rule for everything:
+
+- Use **EAFP** when the check would repeat the work, such as "is this text a number?", or when the state can change, such as files and networks.
+- Use **LBYL** when the check is simple and the problem is common, such as an empty list. An `if` is easier to read than a `try`.
+
+## Validating at the border
+
+Data from outside can be wrong: user input, files, answers from other services. Check it once, at the place where it enters your program, and convert it into the right types. After that, the inner functions can trust their values, and do not need checks everywhere.
+
+<Example title="One place for all checks">
+
+```python
+def parse_order(data):
+    name = str(data.get("name", "")).strip()
+    if not name:
+        raise ValueError("name is missing")
+    try:
+        quantity = int(data.get("quantity", ""))
+    except ValueError:
+        raise ValueError("quantity must be a whole number") from None
+    if quantity < 1:
+        raise ValueError(f"quantity must be at least 1, got {quantity}")
+    return name, quantity
+
+
+for data in [{"name": "pen", "quantity": "3"}, {"name": "pen"}, {"name": " "}]:
+    try:
+        print(parse_order(data))
+    except ValueError as error:
+        print("Rejected:", error)
+```
+
+```text
+('pen', 3)
+Rejected: quantity must be a whole number
+Rejected: name is missing
+```
+
+</Example>
+
+## What assert is for
+
+`assert condition, message` raises an `AssertionError` if the condition is false. It states something that **must** be true if your program is correct.
+
+<Example title="Checking your own logic">
+
+```python
+def split_bill(total, people):
+    share, left_over = divmod(total, people)
+    shares = [share + 1] * left_over + [share] * (people - left_over)
+    assert sum(shares) == total, f"{shares} does not add up to {total}"
+    return shares
+
+
+print(split_bill(100, 3))
+```
+
+```text
+[34, 33, 33]
+```
+
+</Example>
+
+If this assertion ever fails, the function itself has a bug. Asserts are also the normal way to write checks in test code.
+
+<Callout type="mistake" title="assert for user input">
+Never write `assert amount > 0` to check data from outside. When Python runs with the option `-O`, it removes all asserts, and your check is gone. Use `if` with `raise ValueError`.
+</Callout>
+
+## Adding notes
+
+From Python 3.11, you can add information to an exception while it passes through. `add_note` does not change its type or its message.
+
+<Example title="Which line was it?">
+
+```python
+def read_prices(lines):
+    prices = []
+    for number, line in enumerate(lines, start=1):
+        try:
+            prices.append(int(line))
+        except ValueError as error:
+            error.add_note(f"in line {number} of the price list")
+            raise
+    return prices
+
+
+try:
+    read_prices(["10", "abc"])
+except ValueError as error:
+    print(error)
+    print(error.__notes__)
+```
+
+```text
+invalid literal for int() with base 10: 'abc'
+['in line 2 of the price list']
+```
+
+</Example>
+
+If nobody catches the exception, the note appears below the message at the end of the traceback:
+
+```text
+ValueError: invalid literal for int() with base 10: 'abc'
+in line 2 of the price list
+```
+
+This is simpler than creating a new exception if you only want to add context.
+
+## Several errors at once
+
+Sometimes several independent things fail together, for example five downloads that run at the same time. Since Python 3.11, an `ExceptionGroup` can carry all of these errors. The most common source is a [TaskGroup](/learn/concurrency/asyncio-in-practice/) in `asyncio`.
+
+The traceback of a group looks like a tree:
+
+```text
+  + Exception Group Traceback (most recent call last):
+  |   File "main.py", line 1, in <module>
+  |     raise ExceptionGroup("several", [ValueError("a"), TypeError("b")])
+  | ExceptionGroup: several (2 sub-exceptions)
+  +-+---------------- 1 ----------------
+    | ValueError: a
+    +---------------- 2 ----------------
+    | TypeError: b
+    +------------------------------------
+```
+
+Read each numbered part like a normal error.
+
+A normal `except ValueError` does **not** catch a group that contains a `ValueError`. Use `except*`, which takes out the matching errors:
+
+<Example title="Handling a group">
+
+```python
+def check_form(form):
+    errors = []
+    if not form["name"]:
+        errors.append(ValueError("name is empty"))
+    if "@" not in form["email"]:
+        errors.append(ValueError("email has no @"))
+    if not isinstance(form["age"], int):
+        errors.append(TypeError("age is not a number"))
+    if errors:
+        raise ExceptionGroup("the form has errors", errors)
+
+
+try:
+    check_form({"name": "", "email": "asha", "age": "30"})
+except* ValueError as group:
+    for error in group.exceptions:
+        print("Value:", error)
+except* TypeError as group:
+    print("Types:", len(group.exceptions))
+```
+
+```text
+Value: name is empty
+Value: email has no @
+Types: 1
+```
+
+</Example>
+
+With `except*`, **more than one** block can run, because each handles its own part of the group. Errors that match no block are raised again. You cannot mix `except` and `except*` in the same `try`.
+
+For a simple form, a plain list of messages would be enough. Use a group when the errors are real exceptions that happened independently.
+
+## Swallowed errors
+
+An error that is caught and not reported is **swallowed**. Nobody knows that something went wrong, until the missing data is noticed weeks later.
+
+```python
+try:
+    save(order)
+except Exception:
+    pass
+```
+
+Before you write a handler, decide which of these you are doing:
+
+1. **Solving it:** you use a default, or try again.
+2. **Translating it:** you raise a clearer exception, with `from error`.
+3. **Reporting it:** you show or record it, and then continue or stop.
+
+If it is none of these, do not catch the exception.
+
+When ignoring one specific error really is correct, `contextlib.suppress` says so clearly:
+
+<Example title="Ignoring on purpose">
+
+```python
+from contextlib import suppress
+from pathlib import Path
+
+with suppress(FileNotFoundError):
+    Path("old-report.txt").unlink()
+
+print("The old report is gone")
+```
+
+```text
+The old report is gone
+```
+
+</Example>
+
+`unlink` deletes a file. If it does not exist, the goal is already reached.
+
+## The edge of the program
+
+At the outermost level, a broad `except Exception` is sensible. This is the last place where you can turn an unexpected error into a message for the user. Two different readers need two different texts:
+
+- **The user** needs to know what happened and what to do next, without technical words.
+- **The developer** needs the full traceback, in a file or on the error output.
+
+<Example title="Two messages for two readers">
+
+```python
+import traceback
+
+
+class ShopError(Exception):
+    """A problem that the user can understand."""
+
+
+def run(action):
+    try:
+        action()
+    except ShopError as error:
+        print("Sorry:", error)
+    except Exception as error:
+        details = traceback.format_exception_only(error)[0].strip()
+        print("Something went wrong. Please try again later.")
+        print("[for the log]", details)
+
+
+def sold_out():
+    raise ShopError("this item is sold out")
+
+
+def bug():
+    return {}["price"]
+
+
+run(sold_out)
+run(bug)
+```
+
+```text
+Sorry: this item is sold out
+Something went wrong. Please try again later.
+[for the log] KeyError: 'price'
+```
+
+</Example>
+
+A `ShopError` was written for users, so its text can be shown. An unexpected error may contain file names, database details or private data. Do not show it to a user, especially on a website. An attacker can learn from it.
+
+In this example, only the last line of the error is kept. In a real program, use `traceback.format_exc()`, which gives the full traceback, and write it to a log file.

@@ -1,0 +1,269 @@
+items:
+  - id: flow-one
+    title: 'Exception flow 1'
+    type: predict-the-output
+    difficulty: medium
+    prompt: Follow the exception from the inside to the outside.
+    code: |
+      def inner():
+          try:
+              return [1, 2][5]
+          except KeyError:
+              print("inner")
+          finally:
+              print("inner end")
+
+
+      def outer():
+          try:
+              inner()
+              print("after inner")
+          except IndexError:
+              print("outer")
+          else:
+              print("no error")
+
+
+      outer()
+    output: |
+      inner end
+      outer
+    explanation: |
+      An `IndexError` is not a `KeyError`, so `inner` does not catch it. Its `finally` block runs, and then the exception reaches `outer`. `after inner` is skipped, and `else` does not run.
+
+  - id: flow-two
+    title: 'Exception flow 2'
+    type: predict-the-output
+    difficulty: hard
+    prompt: What is the cause, and what is caught?
+    code: |
+      class LoadError(Exception):
+          pass
+
+
+      def load(text):
+          try:
+              return int(text)
+          except ValueError as error:
+              raise LoadError("cannot load") from error
+
+
+      for text in ["7", "x"]:
+          try:
+              print(load(text))
+          except ValueError:
+              print("value")
+          except LoadError as error:
+              print(error, "/", type(error.__cause__).__name__)
+    output: |
+      7
+      cannot load / ValueError
+    explanation: |
+      The `ValueError` was caught inside `load` and translated. Only the `LoadError` reaches the loop, so `except ValueError` does not match. The original is still available in `__cause__`.
+
+  - id: input-parser
+    title: A robust input parser
+    type: real-world
+    difficulty: medium
+    prompt: |
+      Write `parse_item(line)`. A correct line looks like `pen, 10.50, 3`: a name, a price and a quantity. Return a tuple `(name, price, quantity)` with a text, a `float` and an `int`.
+
+      Raise a `ValueError` with exactly these messages:
+
+      - `expected 3 parts, found 2` (with the real number)
+      - `name is empty`
+      - `price is not a number: 'abc'`
+      - `quantity is not a whole number: '2.5'`
+
+      Check in this order, and remove spaces at the ends of each part.
+    starter: |
+      def parse_item(line):
+          name, price, quantity = line.split(",")
+          return name, float(price), int(quantity)
+    solution: |
+      def parse_item(line):
+          parts = [part.strip() for part in line.split(",")]
+          if len(parts) != 3:
+              raise ValueError(f"expected 3 parts, found {len(parts)}")
+
+          name, price, quantity = parts
+          if not name:
+              raise ValueError("name is empty")
+          try:
+              price_number = float(price)
+          except ValueError:
+              raise ValueError(f"price is not a number: {price!r}") from None
+          try:
+              quantity_number = int(quantity)
+          except ValueError:
+              raise ValueError(f"quantity is not a whole number: {quantity!r}") from None
+          return name, price_number, quantity_number
+    hints:
+      - Use one short `try` block for each conversion, so that you know which one failed.
+      - '`{price!r}` shows the text with quotes.'
+    explanation: |
+      Each problem has its own clear message. `from None` is reasonable here, because our message already contains everything that the original error would say.
+    tests:
+      - { name: reads a correct line, call: "parse_item('pen, 10.50, 3')", expected: "('pen', 10.5, 3)" }
+      - name: gives the exact messages
+        code: |
+          cases = {
+              "pen, 10": "expected 3 parts, found 2",
+              " , 10, 1": "name is empty",
+              "pen, abc, 1": "price is not a number: 'abc'",
+              "pen, 1, 2.5": "quantity is not a whole number: '2.5'",
+          }
+          for line, message in cases.items():
+              try:
+                  parse_item(line)
+              except ValueError as error:
+                  assert str(error) == message, f"For {line!r}: {error}"
+              else:
+                  raise AssertionError(f"No error for {line!r}")
+
+  - id: retry
+    title: Try again
+    type: interview
+    difficulty: hard
+    prompt: |
+      A network request sometimes fails, and works at the next attempt. Write `retry(action, attempts=3, catch=ConnectionError)`:
+
+      - Call `action()` and return its result.
+      - If it raises an exception of the type `catch`, try again, up to `attempts` calls in total.
+      - If the last attempt fails too, let its exception pass to the caller.
+      - Let exceptions of other types pass immediately.
+      - If `attempts` is less than 1, raise a `ValueError`.
+
+      A real version would also wait between the attempts. Leave this out here.
+    starter: |
+      def retry(action, attempts=3, catch=ConnectionError):
+          return action()
+    solution: |
+      def retry(action, attempts=3, catch=ConnectionError):
+          if attempts < 1:
+              raise ValueError(f"attempts must be at least 1, got {attempts}")
+          for attempt in range(1, attempts + 1):
+              try:
+                  return action()
+              except catch:
+                  if attempt == attempts:
+                      raise
+    hints:
+      - '`return` inside the `try` block ends the function after a success.'
+      - At the last attempt, use `raise` without anything after it.
+      - '`except catch:` works with a type that is stored in a variable.'
+    explanation: |
+      The type to catch is a parameter, so the helper does not hide bugs. The most common mistake is to return `None` after the last failure. Then the caller does not notice that nothing worked. Only retry an action that is safe to repeat. A payment sent twice is a problem.
+    tests:
+      - name: succeeds at the third attempt
+        code: |
+          calls = []
+          def action():
+              calls.append(1)
+              if len(calls) < 3:
+                  raise ConnectionError("no answer")
+              return "ok"
+          assert retry(action) == "ok"
+          assert len(calls) == 3
+      - name: gives up after the last attempt
+        code: |
+          calls = []
+          def action():
+              calls.append(1)
+              raise ConnectionError("no answer")
+          try:
+              retry(action, attempts=2)
+          except ConnectionError:
+              assert len(calls) == 2, f"There were {len(calls)} calls"
+          else:
+              raise AssertionError("The last error was hidden")
+      - name: does not repeat after another error
+        code: |
+          calls = []
+          def action():
+              calls.append(1)
+              raise TypeError("a bug")
+          try:
+              retry(action)
+          except TypeError:
+              assert len(calls) == 1
+      - { name: checks the number of attempts, call: 'retry(lambda: 1, attempts=0)', raises: ValueError }
+
+  - id: bank
+    title: Errors of a bank
+    type: real-world
+    difficulty: hard
+    prompt: |
+      Create a small family of exceptions, and the function `transfer`:
+
+      - `BankError` is the parent of all others.
+      - `UnknownAccountError` and `NotEnoughMoneyError` belong to `BankError`.
+      - `NotEnoughMoneyError` has an attribute `missing` with the missing amount.
+
+      `transfer(accounts, source, target, amount)` changes the dictionary `accounts`. It raises an `UnknownAccountError` if one of the names does not exist, a `ValueError` if the amount is not positive, and a `NotEnoughMoneyError` if the balance is too low. After an error, `accounts` must be unchanged.
+    starter: |
+      class BankError(Exception):
+          """Base class for all errors of the bank."""
+
+
+      def transfer(accounts, source, target, amount):
+          accounts[source] -= amount
+          accounts[target] += amount
+    solution: |
+      class BankError(Exception):
+          """Base class for all errors of the bank."""
+
+
+      class UnknownAccountError(BankError):
+          """There is no account with this name."""
+
+
+      class NotEnoughMoneyError(BankError):
+          """The balance is too low."""
+
+          def __init__(self, missing):
+              super().__init__(f"{missing} is missing")
+              self.missing = missing
+
+
+      def transfer(accounts, source, target, amount):
+          for name in (source, target):
+              if name not in accounts:
+                  raise UnknownAccountError(f"no account named {name!r}")
+          if amount <= 0:
+              raise ValueError(f"amount must be positive, got {amount}")
+          if accounts[source] < amount:
+              raise NotEnoughMoneyError(amount - accounts[source])
+
+          accounts[source] -= amount
+          accounts[target] += amount
+    hints:
+      - Do all checks first. Change the balances only at the end.
+      - '`class UnknownAccountError(BankError):` makes it a member of the family.'
+    explanation: |
+      In the starter, an unknown target is noticed only after the money has left the source account. So check everything before you change anything. A wrong amount is a `ValueError`, because it is a mistake of the calling code, and not a situation in the bank.
+    tests:
+      - name: moves the money
+        code: |
+          accounts = {"asha": 500, "ravi": 100}
+          transfer(accounts, "asha", "ravi", 200)
+          assert accounts == {"asha": 300, "ravi": 300}, f"accounts is {accounts}"
+      - name: changes nothing for an unknown target
+        code: |
+          accounts = {"asha": 500}
+          try:
+              transfer(accounts, "asha", "john", 200)
+          except UnknownAccountError as error:
+              assert isinstance(error, BankError)
+          assert accounts == {"asha": 500}, f"accounts is {accounts}"
+      - name: knows the missing amount
+        code: |
+          accounts = {"asha": 50, "ravi": 0}
+          try:
+              transfer(accounts, "asha", "ravi", 80)
+          except NotEnoughMoneyError as error:
+              assert error.missing == 30
+              assert isinstance(error, BankError)
+          else:
+              raise AssertionError("There was no error")
+      - { name: refuses a negative amount, call: 'transfer({"a": 1, "b": 1}, "a", "b", -1)', raises: ValueError }

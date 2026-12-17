@@ -80,7 +80,7 @@ Write the chapters in curriculum order.
 - [x] 3. Control Flow (3)
 - [x] 4. Built-in Data Structures (8)
 - [x] 5. Functions and Scope (5)
-- [ ] 6. Exception Handling (3)
+- [x] 6. Exception Handling (3)
 - [ ] 7. File Handling (3)
 - [ ] 8. Modules and Packages (3)
 

@@ -1,0 +1,251 @@
+---
+title: Raising and Custom Exceptions
+summary: Report a problem with raise, write messages that help, keep the original cause, and create exception types for your own project.
+runtime: browser
+outcomes:
+  - Raise a suitable built-in exception with a useful message.
+  - Pass an exception on, or translate it without losing the cause.
+  - Define your own exception types.
+  - Design a small family of exceptions for a project.
+prerequisites:
+  - exceptions/try-except
+concepts:
+  - { id: raising-an-exception, title: raise }
+  - { id: raise-or-return-none, title: raise or return None }
+  - { id: useful-messages, title: Useful messages }
+  - { id: raising-again, title: Re-raising }
+  - { id: keeping-the-cause, title: 'raise ... from' }
+  - { id: your-own-exception-types, title: Custom exceptions }
+  - { id: a-family-for-your-project, title: Exception hierarchies }
+---
+
+Until now, Python raised the exceptions and you caught them. Your own functions can also report problems in this way. A function that receives impossible values should not guess, and it should not return a wrong result. It should say clearly what is wrong.
+
+## Raising an exception
+
+`raise` creates an exception and stops the function.
+
+<Example title="Refusing a wrong amount" raises="ValueError">
+
+```python
+def withdraw(balance, amount):
+    if amount <= 0:
+        raise ValueError(f"amount must be positive, got {amount}")
+    return balance - amount
+
+
+print(withdraw(500, 100))
+print(withdraw(500, -100))
+```
+
+```text
+400
+ValueError: amount must be positive, got -100
+```
+
+</Example>
+
+Without the check, `withdraw(500, -100)` would return `600`, and the customer would become richer. The error appears at the moment when the wrong value arrives, not much later in another part of the program.
+
+Use a built-in type when one fits:
+
+<Compare label="Which built-in exception to raise">
+
+| Type                  | Use it when                                           |
+| --------------------- | ----------------------------------------------------- |
+| `ValueError`          | The type is right, but the value is not allowed       |
+| `TypeError`           | The value has the wrong type                          |
+| `KeyError`, `IndexError` | Your own container does not have the item          |
+| `RuntimeError`        | Nothing else fits, and the state of the program is wrong |
+| `NotImplementedError` | A part is not written yet, or a subclass must write it |
+
+</Compare>
+
+Do not raise `Exception` itself. The caller can then catch it only with `except Exception`, which also catches everything else.
+
+## Raise or return None
+
+A function that finds nothing can return `None` or raise an exception. Choose by the meaning:
+
+- If "nothing" is a **normal answer**, return `None`. A search for a user name may find nobody.
+- If the function **cannot do its work**, raise an exception. A payment that fails must not look like a success.
+
+The difference is what happens when the caller forgets to check. `None` continues through the program and causes a confusing error somewhere else. An exception cannot be overlooked.
+
+## Useful messages
+
+The person who reads the message was not there when you wrote the code. Say what was wrong, which value you received, and what was expected.
+
+<Compare label="Weak and useful messages">
+
+| Weak              | Useful                                                  |
+| ----------------- | ------------------------------------------------------- |
+| `invalid input`   | `age must be from 0 to 150, got 200`                    |
+| `error in file`   | `orders.csv, line 17: expected 3 columns, found 2`      |
+| `bad date`        | `date must look like 2026-12-17, got '17/12/26'`        |
+
+</Compare>
+
+In an f-string, `{value!r}` shows text with quotes. This makes an empty text or extra spaces visible. Never put passwords or other secrets in a message, because messages are often stored in log files.
+
+## Raising again
+
+Sometimes you want to do something and still let the exception continue. A `raise` without anything after it passes on the same exception.
+
+<Example title="Note it, and pass it on">
+
+```python
+def save(order):
+    try:
+        print("Saving", order["id"])
+    except KeyError:
+        print("Order without an id:", order)
+        raise
+
+
+try:
+    save({"item": "pen"})
+except KeyError as error:
+    print("Caught later:", error)
+```
+
+```text
+Order without an id: {'item': 'pen'}
+Caught later: 'id'
+```
+
+</Example>
+
+Write only `raise`, not `raise error`. The short form keeps the traceback clean.
+
+## Keeping the cause
+
+A function should often hide its inner details. The caller of `load_price` does not want to know that the function uses `int`. So you catch the inner error and raise a more meaningful one. Add `from error` to keep the original.
+
+<Example title="A clear error with its cause" raises="RuntimeError">
+
+```python
+def load_price(text):
+    try:
+        return int(text)
+    except ValueError as error:
+        raise RuntimeError(f"the price list is damaged: {text!r}") from error
+
+
+load_price("12x")
+```
+
+```text
+RuntimeError: the price list is damaged: '12x'
+```
+
+</Example>
+
+Run it to see the full traceback. It shows both errors, with this line between them:
+
+```text
+The above exception was the direct cause of the following exception:
+```
+
+The original is stored in the attribute `__cause__` of the new exception.
+
+If you leave out `from error`, Python still shows both, but with a different line: `During handling of the above exception, another exception occurred`. This sounds as if your handler itself had a bug. The earlier error is then in `__context__`. So write `from error` when you translate an exception on purpose.
+
+`from None` hides the original. Use it only when the inner error would confuse the reader and gives no useful information.
+
+## Your own exception types
+
+If the caller must be able to react to **your** problem, and not to any `ValueError`, define your own type. Two lines are enough:
+
+<Example title="A custom exception">
+
+```python
+class OutOfStockError(Exception):
+    """Raised when a product is not available."""
+
+
+def order(stock, name):
+    if stock.get(name, 0) == 0:
+        raise OutOfStockError(f"{name} is sold out")
+    stock[name] -= 1
+
+
+try:
+    order({"pen": 0}, "pen")
+except OutOfStockError as error:
+    print("Sorry:", error)
+```
+
+```text
+Sorry: pen is sold out
+```
+
+</Example>
+
+`class OutOfStockError(Exception):` creates a new type that belongs to the family of `Exception`. [Classes and Objects](/learn/oop/classes-and-objects/) explains classes in full. For now, remember this form. The name should end with `Error`.
+
+An exception can also carry data, so that the caller does not have to read it from the text:
+
+<Example title="An exception with details">
+
+```python
+class NotEnoughMoneyError(Exception):
+    def __init__(self, balance, amount):
+        super().__init__(f"balance is {balance}, but {amount} is needed")
+        self.missing = amount - balance
+
+
+try:
+    raise NotEnoughMoneyError(200, 350)
+except NotEnoughMoneyError as error:
+    print(error)
+    print("Please add", error.missing)
+```
+
+```text
+balance is 200, but 350 is needed
+Please add 150
+```
+
+</Example>
+
+`__init__` runs when the exception is created. `super().__init__(...)` gives the message to `Exception`, and `self.missing` stores the extra value.
+
+## A family for your project
+
+In a larger project, give all your exceptions one common parent.
+
+<Example title="One parent for all">
+
+```python
+class ShopError(Exception):
+    """Base class for all errors of this shop."""
+
+
+class PaymentError(ShopError):
+    """The payment did not succeed."""
+
+
+class DeliveryError(ShopError):
+    """The address cannot be reached."""
+
+
+for problem in [PaymentError("card refused"), DeliveryError("no such street")]:
+    try:
+        raise problem
+    except PaymentError as error:
+        print("Try another card:", error)
+    except ShopError as error:
+        print("Order failed:", error)
+```
+
+```text
+Try another card: card refused
+Order failed: no such street
+```
+
+</Example>
+
+The caller can now choose: react to one problem exactly, or catch `ShopError` for everything that your project reports. Real bugs, such as a `TypeError`, are not caught by accident. Many libraries work like this.
+
+Do not create a new type for every message. A new type is useful only if somebody will catch it separately. In all other cases, `ValueError` with a good message is enough.

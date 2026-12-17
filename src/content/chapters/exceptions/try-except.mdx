@@ -1,0 +1,299 @@
+---
+title: try, except, else and finally
+summary: Keep a program running when something goes wrong, catch only the errors you expect, and clean up in every case.
+runtime: browser
+outcomes:
+  - Catch a specific exception and react to it.
+  - Explain what happens to an exception that nobody catches.
+  - Use else and finally correctly.
+  - Avoid catching too much.
+prerequisites:
+  - getting-started/reading-errors
+  - functions/defining-functions
+concepts:
+  - { id: catching-an-exception, title: try and except }
+  - { id: how-an-exception-travels, title: Exception flow }
+  - { id: several-kinds-of-errors, title: Several except blocks }
+  - { id: the-exception-object, title: The exception object }
+  - { id: families-of-exceptions, title: Exception hierarchy }
+  - { id: else-for-the-normal-case, title: else }
+  - { id: finally-for-cleaning-up, title: finally }
+  - { id: catching-too-much, title: Bare and broad except }
+---
+
+import TryFlow from '~/components/diagrams/TryFlow.astro';
+
+Some problems are not mistakes in your code. A user types `abc` instead of a number. A file has been deleted. The network is down. A good program expects such problems and reacts to them, and does not stop with a traceback.
+
+## Catching an exception
+
+Put the risky line in a `try` block. If it raises an exception, Python jumps to the matching `except` block.
+
+<Example title="Wrong input does not stop the program" stdin="abc">
+
+```python
+try:
+    age = int(input("Your age: "))
+    print("Next year:", age + 1)
+except ValueError:
+    print("Please type a whole number")
+
+print("Goodbye")
+```
+
+```text
+Your age: abc
+Please type a whole number
+Goodbye
+```
+
+</Example>
+
+`int` raises a `ValueError`. Python skips the rest of the `try` block, runs the `except` block, and then continues normally after it. Run the program again with `30`. Then the `except` block is skipped.
+
+Keep the `try` block short. It should contain only the lines that can raise the error you expect. If twenty lines are inside, you do not know which of them failed.
+
+A common pattern is to repeat the question until the answer is valid:
+
+<Example title="Asking until the input is right" stdin={"ten\n10"}>
+
+```python
+def read_number(message):
+    while True:
+        try:
+            return int(input(message))
+        except ValueError:
+            print("That is not a whole number")
+
+
+print("Booked:", read_number("Tickets: "))
+```
+
+```text
+Tickets: ten
+That is not a whole number
+Tickets: 10
+Booked: 10
+```
+
+</Example>
+
+## How an exception travels
+
+If a function does not catch an exception, the function ends, and the exception goes to the caller. If the caller does not catch it either, it goes one level higher. If nobody catches it, the program stops and shows the traceback.
+
+<Example title="Caught two levels higher">
+
+```python
+def average(numbers):
+    return sum(numbers) / len(numbers)
+
+
+def report(numbers):
+    print("Average:", average(numbers))
+    print("Report finished")
+
+
+try:
+    report([])
+except ZeroDivisionError:
+    print("There are no numbers")
+```
+
+```text
+There are no numbers
+```
+
+</Example>
+
+The error happens in `average`, passes through `report`, and is caught at the top level. `Report finished` is not printed, because `report` was left in the middle.
+
+This is useful. The place that **notices** a problem is often not the place that knows what to do. Catch an exception where you can react to it in a sensible way, and let it pass everywhere else.
+
+## Several kinds of errors
+
+Different problems can need different reactions. Python checks the `except` blocks from top to bottom, and runs only the first one that matches.
+
+<Example title="Three results">
+
+```python
+prices = {"pen": 10, "bag": 900}
+
+
+def share(name, people):
+    try:
+        return prices[name] / people
+    except KeyError:
+        return "unknown product"
+    except (ZeroDivisionError, TypeError):
+        return "wrong number of people"
+
+
+print(share("bag", 3))
+print(share("ink", 3))
+print(share("pen", 0))
+print(share("pen", "two"))
+```
+
+```text
+300.0
+unknown product
+wrong number of people
+wrong number of people
+```
+
+</Example>
+
+To treat several types in the same way, write them in brackets, as a tuple. From Python 3.14, the brackets may be left out: `except ZeroDivisionError, TypeError:`. Keep them if your code must also run on older versions.
+
+## The exception object
+
+With `as`, you get the exception itself. It contains the message and other details.
+
+<Example title="Reading the details">
+
+```python
+try:
+    open("report.txt", encoding="utf-8")
+except FileNotFoundError as error:
+    print(error)
+    print(error.filename)
+    print(type(error).__name__)
+```
+
+```text
+[Errno 2] No such file or directory: 'report.txt'
+report.txt
+FileNotFoundError
+```
+
+</Example>
+
+The name `error` exists only inside the `except` block. Python deletes it afterwards. If you need the message later, store it under another name.
+
+Do not make decisions by searching in the text of a message. The text can change in a new Python version. The **type** is reliable.
+
+## Families of exceptions
+
+Exception types are arranged in families. A more general type includes all types below it.
+
+```text
+Exception
+├── ArithmeticError
+│   └── ZeroDivisionError
+├── LookupError
+│   ├── IndexError
+│   └── KeyError
+├── OSError
+│   ├── FileNotFoundError
+│   └── PermissionError
+├── TypeError
+└── ValueError
+```
+
+`except LookupError:` catches both an `IndexError` and a `KeyError`. `except OSError:` catches every problem with files.
+
+Put the more **specific** type first. If `except OSError:` comes before `except FileNotFoundError:`, the second block can never run, because the first one already matches.
+
+## Else for the normal case
+
+An `else` block runs when the `try` block finished **without** an exception.
+
+<Example title="Separate the risk from the normal work">
+
+```python
+def save_age(text):
+    try:
+        age = int(text)
+    except ValueError:
+        print("Not a number:", text)
+    else:
+        print("Saved:", age)
+
+
+save_age("42")
+save_age("x")
+```
+
+```text
+Saved: 42
+Not a number: x
+```
+
+</Example>
+
+You could write the `print` inside the `try` block. But then a `ValueError` in the normal work would also be caught, and you would show the wrong message. With `else`, only `int(text)` is protected.
+
+## Finally for cleaning up
+
+A `finally` block runs in **every** case: after success, after a caught exception, and even when the exception is not caught or the function returns.
+
+<TryFlow />
+
+<Example title="In every case">
+
+```python
+def divide(a, b):
+    print("Opening")
+    try:
+        return a / b
+    except ZeroDivisionError:
+        return None
+    finally:
+        print("Closing")
+
+
+print(divide(10, 4))
+print(divide(1, 0))
+```
+
+```text
+Opening
+Closing
+2.5
+Opening
+Closing
+None
+```
+
+</Example>
+
+Use it to release something that you have opened: a file, a connection, a lock. For files and many other objects, the `with` statement does this for you. [Context Managers](/learn/decorators-context-managers/context-managers/) explains it.
+
+<Callout type="mistake" title="return in a finally block">
+Do not write `return`, `break` or `continue` in a `finally` block. It replaces the real result, and it silently removes an exception that nobody has caught. From Python 3.14, you get a `SyntaxWarning` for it.
+</Callout>
+
+## Catching too much
+
+An `except:` without a type catches everything. This looks safe, but it hides real mistakes.
+
+<Example title="A spelling mistake is hidden">
+
+```python
+def total(prices):
+    try:
+        return sum(prices) + delivry
+    except:
+        return 0
+
+
+print(total([100, 200]))
+```
+
+```text
+0
+```
+
+</Example>
+
+The name `delivry` does not exist. This is a bug in the program, and the `NameError` would show it at once. Here the customer gets everything for free, and nobody sees an error.
+
+A bare `except:` even catches `KeyboardInterrupt`, so Ctrl and C cannot stop the program any more. `except Exception:` does not have this problem, but it still catches almost every bug.
+
+So follow two rules:
+
+- **Catch the specific type that you expect.** If you do not know the type, let the error happen once, and read the last line of the traceback.
+- **Never write an empty handler** such as `except ValueError: pass` without a good reason. If ignoring the error is really correct, say why in a comment.
+
+A broad `except Exception` has its place at the outermost level of a program. [Exception Practices and Modern Features](/learn/exceptions/exception-practices/) shows how to use it.
