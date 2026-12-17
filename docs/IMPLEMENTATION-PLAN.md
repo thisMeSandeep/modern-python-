@@ -94,7 +94,7 @@ Write the chapters in curriculum order.
 
 **Batch C: Sections 15 to 21 (32 chapters)**
 - [x] 15. Concurrency and Asynchronous Programming (6)
-- [ ] 16. Performance and Optimisation (4)
+- [x] 16. Performance and Optimisation (4)
 - [ ] 17. Design Patterns and Pythonic Practices (4)
 - [ ] 18. Important Standard Library Modules (6)
 - [ ] 19. Environment, Dependencies and Packaging (5)

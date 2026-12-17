@@ -1,0 +1,303 @@
+---
+title: Measuring Performance
+summary: Time a complete job, compare small pieces of code with timeit and read a profile to find where a program spends its time.
+runtime: partial
+outcomes:
+  - Choose a useful input and a result to check before measuring speed.
+  - Measure elapsed time with perf_counter and compare repeated runs with timeit.
+  - Read a cProfile report and find which function deserves attention.
+  - Decide when a sampling profiler or a complete run will tell you more.
+prerequisites:
+  - functions/defining-functions
+concepts:
+  - { id: what-needs-to-be-faster, title: Finding the bottleneck }
+  - { id: timing-a-complete-job, title: time.perf_counter }
+  - { id: timing-a-small-operation, title: timeit }
+  - { id: a-fair-comparison, title: Choosing inputs and setup }
+  - { id: where-the-time-goes, title: cProfile }
+  - { id: reading-the-report, title: Reading a profile }
+  - { id: sampling-a-running-program, title: py-spy }
+  - { id: checking-the-whole-program, title: Microbenchmarks and real work }
+---
+
+A shop prepares a sales report every evening. It reads the orders, checks which customers have a membership and prints the total discount. The report has become slow. Should you change the calculation, the file reading or the membership check?
+
+## What needs to be faster
+
+The part that limits the speed of the whole job is the **bottleneck**. A small example shows why it is worth finding first.
+
+<Example title="Which improvement will the shop notice?">
+
+```python
+read = 2
+check = 17
+print_report = 1
+
+print("Original", read + check + print_report)
+print("Printing twice as fast", read + check + print_report / 2)
+print("Checking twice as fast", read + check / 2 + print_report)
+```
+
+```text
+Original 20
+Printing twice as fast 19.5
+Checking twice as fast 11.5
+```
+
+</Example>
+
+These are assumed times in seconds. Even removing printing altogether would save just one second. Halving the time for the membership check saves eight and a half seconds.
+
+Before you change the code, record a **baseline**, the result and time of the current program on a known input. Decide what counts as success. For the shop, the report must give the same discount and finish before the next day's orders arrive.
+
+## Timing a complete job
+
+`time.perf_counter()` gives a reading in seconds from a clock suited to measuring short intervals. Take one reading before the work and one after it. Their difference is the **elapsed time**. It includes time spent waiting for a disk or a network reply.
+
+Here is the calculation from the report. Each member gets a discount of Rs 5 per order. A customer may have several orders.
+
+<Example title="Check the answer before taking a reading">
+
+```python
+def discount(orders, members):
+    return sum(5 for customer in orders if customer in members)
+
+
+orders = [12, 40, 12, 55]
+members = [12, 55]
+print(discount(orders, members))
+```
+
+```text
+15
+```
+
+</Example>
+
+The two orders from customer 12 must both count. Keep this small case when you try a faster version.
+
+For timing, use a larger input. Run the examples marked for your computer as Python files. The times shown are readings from one machine. Your readings will differ.
+
+<Example title="Time the calculation for 10,000 orders" runtime="local">
+
+```python
+from time import perf_counter
+
+
+def discount(orders, members):
+    return sum(5 for customer in orders if customer in members)
+
+
+orders = list(range(10_000))
+members = list(range(0, 10_000, 2))
+
+start = perf_counter()
+amount = discount(orders, members)
+elapsed = perf_counter() - start
+
+print("Discount", amount)
+print(f"{elapsed * 1000:.2f} ms")
+```
+
+```text
+Discount 25000
+287.82 ms
+```
+
+</Example>
+
+Only the call to `discount` is between the readings. Creating the lists and printing the answer are outside. To answer how long the manager waits for the report, start before reading the file and stop after writing the report.
+
+<Callout type="mistake" title="timing an empty calculation">
+A [generator](/learn/iterators-generators/generators/) does most of its work as you read it. Timing just `rows = (convert(x) for x in data)` measures the creation of the generator. Put the code that consumes the rows inside the timed part too.
+</Callout>
+
+## Timing a small operation
+
+One membership check can finish before you see a useful difference between two clock readings. The `timeit` module repeats a small piece of work and times the batch.
+
+<Example title="How many calls does timeit make?">
+
+```python
+from timeit import repeat
+
+calls = []
+
+
+def work():
+    calls.append(1)
+
+
+times = repeat(work, number=100, repeat=3)
+print(len(times))
+print(len(calls))
+```
+
+```text
+3
+300
+```
+
+</Example>
+
+`number=100` means 100 calls in each batch. `repeat=3` means three batches. The list contains three times in seconds. Each time is for a **whole batch**. The list of calls above is just to show what happens. Keeping such a list would itself cost time in a measurement.
+
+<Example title="Look for a customer who is absent" runtime="local">
+
+```python
+from timeit import repeat
+
+members = list(range(5_000))
+times = repeat(lambda: 9_000 in members, number=1_000, repeat=5)
+print([round(t * 1000, 2) for t in times])
+print(f"Best per check: {min(times) / 1_000 * 1_000_000:.2f} microseconds")
+```
+
+```text
+[37.6, 37.63, 37.67, 37.62, 37.63]
+Best per check: 37.60 microseconds
+```
+
+</Example>
+
+The first line gives milliseconds per batch. The second divides the shortest batch by 1,000 calls and converts seconds to microseconds. A microsecond is one millionth of a second.
+
+Look at the spread too. Other programs may have interrupted some runs. For a small operation the shortest run gives an idea of what is possible with little interference. For a customer waiting for a page, slow replies matter too. Keep the range of results and a typical value such as the median.
+
+By default `timeit` temporarily disables [cyclic garbage collection](/learn/memory/garbage-collection/). If collection is part of the cost you care about, measure the full job with its normal settings.
+
+## A fair comparison
+
+Looking for the first member of a list and looking for a customer who is absent are quite different jobs.
+
+<Example title="Count the checks instead of watching the clock">
+
+```python
+def checks(members, customer):
+    count = 0
+    for member in members:
+        count += 1
+        if member == customer:
+            break
+    return count
+
+
+members = [12, 40, 55, 71]
+for customer in [12, 71, 90]:
+    print(customer, checks(members, customer))
+```
+
+```text
+12 1
+71 4
+90 4
+```
+
+</Example>
+
+A **benchmark** is a piece of work chosen to measure performance. A useful benchmark includes the sorts of inputs the program actually receives. For this shop, include members near both ends of the list, non-members and repeat customers.
+
+Keep the starting conditions the same too. A list that has already been sorted or a cache that is already full changes the question. If each run changes the input, arrange fresh input for each run. Include the cost of that preparation when the real program pays it.
+
+## Where the time goes
+
+For a program with many functions, adding a clock around each one gets tedious. A **profiler** records where the program spends its time. Python includes `cProfile`. It watches function calls and returns, so it can also tell you how often a function ran.
+
+Save this example as `main.py` on your computer. We have given the membership check a name so that it has its own line in the report.
+
+<Example title="Profile the sales report" runtime="local">
+
+```python
+import cProfile
+import pstats
+
+
+def is_member(customer, members):
+    return customer in members
+
+
+def discount(orders, members):
+    total = 0
+    for customer in orders:
+        if is_member(customer, members):
+            total += 5
+    return total
+
+
+def report():
+    members = list(range(0, 10_000, 2))
+    return discount(range(10_000), members)
+
+
+profile = cProfile.Profile()
+amount = profile.runcall(report)
+print("Discount", amount)
+stats = pstats.Stats(profile).strip_dirs()
+stats.sort_stats("cumulative").print_stats(3)
+```
+
+```text
+Discount 25000
+         10003 function calls in 0.285 seconds
+
+   Ordered by: cumulative time
+   List reduced from 4 to 3 due to restriction <3>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.285    0.285 main.py:17(report)
+        1    0.001    0.001    0.285    0.285 main.py:9(discount)
+    10000    0.284    0.000    0.284    0.000 main.py:5(is_member)
+```
+
+</Example>
+
+`runcall(report)` runs the function under the profiler and gives back its result. `strip_dirs` shortens file paths. The last line sorts by time including calls to other functions and shows the first three entries.
+
+## Reading the report
+
+<Compare label="Columns in a cProfile report">
+
+| Column | What it tells you |
+| ------ | ----------------- |
+| `ncalls` | How many times the function ran |
+| `tottime` | Time in the function's own work, excluding calls to other functions |
+| First `percall` | Own time divided by the number of calls |
+| `cumtime` | Time in the function including work done by functions it called |
+| Second `percall` | Cumulative time per outer call, counting a recursive chain once |
+| `filename:lineno(function)` | Where to find the function |
+
+</Compare>
+
+Start at `report`. Almost all its time is inside `discount`. Follow that row to `is_member`, which runs 10,000 times. Each individual call takes so little time that its `percall` may round to zero. Together, those calls account for most of the run.
+
+<Callout type="mistake" title="adding the cumulative times">
+The time in `is_member` already appears in `discount` and again in `report`. Adding the three values would count the same work several times. Sort by `"tottime"` to see which functions spend the most time in their own code.
+</Callout>
+
+The profiler does extra work on every call. Use it to decide where to look. Switch it off when comparing the speed of two versions.
+
+## Sampling a running program
+
+Sometimes the delay occurs only in a service that runs for hours. A **sampling profiler** checks what each thread is doing at intervals. Each sample records the stack of active function calls. A function that appears in a large share of the samples is worth investigating. A very short call can fall between samples.
+
+[py-spy](https://github.com/benfred/py-spy) is a separate tool. On your computer, with py-spy installed, you can start a longer script under it.
+
+```bash
+py-spy record -o profile.svg -- python main.py
+```
+
+Open `profile.svg` in a browser. This picture is called a **flame graph**. A wide block means that the function was present in many samples. The blocks above it show the functions it called. Width alone cannot tell you how many times the function ran. A single long call can also make a wide block.
+
+Use a sufficiently long run to collect useful samples. For the short sales example, the built-in profiler is simpler.
+
+## Checking the whole program
+
+A **microbenchmark** measures one small operation, such as a membership check. It can help you choose between two ways of doing that operation. It leaves out other work, such as building the collection that makes the check fast.
+
+For the sales report, keep three checks.
+
+1. Run the small example with the repeat customer. The discount must still be Rs 15.
+2. Measure the calculation on a realistic number of orders, including any new preparation it needs.
+3. Time the complete report with file reading and writing. Compare it with the baseline on the same input.
+
+[Writing Faster Python](/learn/performance/faster-python/) changes the membership check and measures how much of the saving reaches the report.

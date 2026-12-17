@@ -1,0 +1,385 @@
+---
+title: Memory Usage
+summary: Measure current and peak memory, find allocations with tracemalloc and process large inputs without keeping every record.
+runtime: partial
+outcomes:
+  - Find where Python allocates memory and distinguish current use from peak use.
+  - Process records as they arrive and read a large file in chunks.
+  - Choose between ordinary objects, slots and compact arrays.
+  - Check the space used by a NumPy array or a pandas table.
+prerequisites:
+  - memory/object-model
+  - iterators-generators/generators
+concepts:
+  - { id: current-and-peak-memory, title: tracemalloc }
+  - { id: finding-the-line, title: Comparing snapshots }
+  - { id: a-record-at-a-time, title: Lazy processing }
+  - { id: reading-in-chunks, title: File chunks }
+  - { id: space-for-each-object, title: __slots__ }
+  - { id: a-dataclass-with-slots, title: dataclass with slots }
+  - { id: compact-numbers-and-bytes, title: 'array, bytes and bytearray' }
+  - { id: arrays-and-tables, title: NumPy and pandas memory }
+  - { id: checking-the-saving, title: Comparing memory use }
+---
+
+A program reads sales records, adds the amounts and prints one number. It works for one branch. With a year's records from every branch, it runs out of memory before it prints anything. How much of that data does the program really need at one time?
+
+## Current and peak memory
+
+[The size of an object](/learn/memory/object-model/#the-size-of-an-object) explains what `sys.getsizeof` counts. To follow many allocations during a run, Python has `tracemalloc`. An **allocation** is a request for a block of memory.
+
+Run the tracing examples on your computer in a fresh Python process. The exact readings depend on your build and machine.
+
+<Example title="A temporary list of readings" runtime="local">
+
+```python
+import tracemalloc
+
+tracemalloc.start()
+readings = list(range(100_000))
+total = sum(readings)
+del readings
+current, peak = tracemalloc.get_traced_memory()
+tracemalloc.stop()
+
+print(total)
+print("Current", current, "bytes")
+print("Peak", peak, "bytes")
+```
+
+```text
+4999950000
+Current 3656 bytes
+Peak 3991816 bytes
+```
+
+</Example>
+
+**Current** is the size of the traced blocks still in use at the time of the reading. **Peak** is the highest total since tracing started or the peak was last reset. The list has already gone away when we read the figures. It still counts towards the peak.
+
+If the program runs out of memory halfway through a file, the peak matters. If memory grows after every file, look at what remains between files.
+
+<Callout type="note">
+Start tracing before the work you want to measure. Earlier allocations are missing from the reading. The operating system also counts other memory, such as the interpreter and memory obtained directly by some libraries. The number in a system monitor can therefore be different.
+</Callout>
+
+## Finding the line
+
+A **snapshot** records the traced blocks that are alive at one point. Take a snapshot before a job and another after it. Comparing them can show which lines left extra objects in memory.
+
+<Example title="Which line kept the buffers?" runtime="local">
+
+```python
+import tracemalloc
+
+tracemalloc.start()
+before = tracemalloc.take_snapshot()
+
+saved = [bytearray(1024) for _ in range(200)]
+temporary = bytearray(500_000)
+del temporary
+
+after = tracemalloc.take_snapshot()
+changes = after.compare_to(before, "lineno")
+largest = changes[0]
+print("Line", largest.traceback[0].lineno)
+print("Change", largest.size_diff, "bytes")
+tracemalloc.stop()
+```
+
+```text
+Line 6
+Change 218200 bytes
+```
+
+</Example>
+
+Count from the import as line 1. The largest change is on the line that creates `saved`. Each of the 200 buffers has its own overhead, and the list itself needs space. The larger temporary buffer was gone before the second snapshot.
+
+`compare_to` groups the changes by source line here. A positive `size_diff` means more traced bytes are alive and a negative value means fewer. The largest changes by absolute size come first. For a longer report, inspect `changes[:10]` and print each entry.
+
+The line tells you where the objects were made. To find why they are still alive, follow the [references to them](/learn/memory/garbage-collection/#finding-a-memory-leak). A collection that deliberately holds the latest results may be doing exactly what you asked.
+
+## A record at a time
+
+To add a column of amounts, you need the current record and a running total. A list of all the converted amounts is unnecessary.
+
+<Example title="The same report in two ways">
+
+```python
+def with_list(lines):
+    amounts = [int(line) for line in lines]
+    return sum(amounts)
+
+
+def with_generator(lines):
+    return sum(int(line) for line in lines)
+
+
+sales = ["120", "50", "80"]
+print(with_list(iter(sales)))
+print(with_generator(iter(sales)))
+```
+
+```text
+250
+250
+```
+
+</Example>
+
+The second version passes the amounts to `sum` as they are needed. Here the original three strings are already in a list. For a large file, give the function the open file itself so that the input is also read [lazily](/learn/iterators-generators/generators/#saving-memory).
+
+<Example title="Read the open file directly">
+
+```python
+from pathlib import Path
+
+path = Path("sales.txt")
+path.write_text("120\n50\n80\n", encoding="utf-8")
+
+with path.open(encoding="utf-8") as file:
+    total = sum(int(line) for line in file if line.strip())
+
+print(total)
+```
+
+```text
+250
+```
+
+</Example>
+
+The first two lines after the import make a small file for the example. With a real file, start at `with`. Calling `file.readlines()` or `path.read_text().splitlines()` would load all the lines before the calculation starts.
+
+## Reading in chunks
+
+A photograph has no useful line breaks. A text file can also have one very long line. A **chunk** is a block of data of a size you choose. In binary mode, `read(size)` reads up to that many bytes.
+
+<Example title="Count bytes in small blocks">
+
+```python
+from io import BytesIO
+
+file = BytesIO(b"abcdefghij")
+total = 0
+
+while block := file.read(4):
+    print(block)
+    total += len(block)
+
+print(total)
+```
+
+```text
+b'abcd'
+b'efgh'
+b'ij'
+10
+```
+
+</Example>
+
+`BytesIO` acts like an open binary file, with the data already in memory. For a file on disk use `with open(path, "rb") as file`. The last block can be short. The next read gives `b""`, which ends the loop. Using `64 * 1024` bytes is a reasonable starting point for a real file.
+
+<Callout type="mistake" title="cutting a record in two">
+A chunk can end halfway through a word, a line or a character encoded in UTF-8. Decoding each byte block separately can fail. For line-based text, let Python's text file reader handle the decoding and give you complete lines.
+</Callout>
+
+## Space for each object
+
+Sometimes you really must keep all the records. A normal instance usually has an attribute dictionary called `__dict__`. This lets you add new attributes whenever you want. With many small instances, that flexibility costs memory.
+
+If the attributes are fixed, `__slots__` lets the class reserve space for those names.
+
+<Example title="Two fixed attributes for each reading">
+
+```python
+class Reading:
+    __slots__ = ("station", "value")
+
+    def __init__(self, station, value):
+        self.station = station
+        self.value = value
+
+
+reading = Reading("Goa", 32)
+reading.value = 33
+print(reading.station, reading.value)
+print(hasattr(reading, "__dict__"))
+try:
+    reading.unit = "C"
+except AttributeError:
+    print("No slot for unit")
+```
+
+```text
+Goa 33
+False
+No slot for unit
+```
+
+</Example>
+
+Slots hold references to the values. The station string and the number still take their own space. You can change the value of an existing slot. A subclass that leaves out `__slots__` can have a dictionary again. A base class with an instance dictionary also changes what you can save.
+
+If the program uses [weak references](/learn/memory/garbage-collection/#weak-references) to these instances, include `"__weakref__"` in the slots when the class would otherwise lack support for them.
+
+## A dataclass with slots
+
+For a [dataclass](/learn/oop/dataclasses/), Python can create the slots from the fields.
+
+<Example title="A small record for each sale">
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass(slots=True)
+class Sale:
+    branch: str
+    amount: int
+
+
+sale = Sale("Pune", 450)
+sale.amount += 50
+print(sale)
+print(hasattr(sale, "__dict__"))
+```
+
+```text
+Sale(branch='Pune', amount=500)
+False
+```
+
+</Example>
+
+`slots=True` and `frozen=True` solve different problems. Slots control storage. Freezing restricts assignment to fields. You can use either option on its own. If the instances need weak references, `weakref_slot=True` is available with slots from Python 3.11.
+
+<Callout type="tip">
+Compare the memory for many instances with the same values. A comparison of `sys.getsizeof` on just one instance of each class can miss the separate dictionary of the ordinary instance.
+</Callout>
+
+## Compact numbers and bytes
+
+A list can contain values of different types. It holds a reference for each position. For a large sequence of numbers of one kind, an `array` from the standard library can store the values side by side in a compact form.
+
+<Example title="Store readings as unsigned short integers">
+
+```python
+from array import array
+
+readings = array("H", [12, 450, 1024])
+readings.append(25)
+print(readings.tolist())
+print(sum(readings))
+print(len(readings) * readings.itemsize, "bytes of data")
+```
+
+```text
+[12, 450, 1024, 25]
+1511
+8 bytes of data
+```
+
+</Example>
+
+The code `"H"` means an unsigned short integer. Each item takes two bytes in the browser and on the computer used here. Check `itemsize` on your system. Values must fit the type. For example, a negative number cannot go into this array. The last line counts only the data, leaving out the array object's own overhead.
+
+For whole numbers from 0 to 255, one byte per value is enough. Use `bytes` for fixed data and `bytearray` when you need to change it.
+
+<Example title="One byte for each seat">
+
+```python
+seats = bytearray(5)
+seats[2] = 1
+seats[4] = 1
+saved = bytes(seats)
+seats[2] = 0
+
+print(list(saved))
+print(list(seats))
+print(len(saved), "bytes of data")
+```
+
+```text
+[0, 0, 1, 0, 1]
+[0, 0, 0, 0, 1]
+5 bytes of data
+```
+
+</Example>
+
+`bytes(seats)` makes a separate, immutable copy here. One byte per seat is useful if you regularly need to check every seat. If only a handful out of millions are occupied, a set of their numbers may take less space.
+
+## Arrays and tables
+
+[NumPy and pandas](/learn/libraries/popular-libraries/) have their own ways to report memory. Try this example on your computer with `uv run --with numpy --with pandas main.py`.
+
+<Example title="One column with two different sizes" runtime="local">
+
+```python
+import numpy as np
+import pandas as pd
+
+large = np.arange(1_000, dtype=np.int64)
+small = large.astype(np.int16)
+print(large.nbytes, small.nbytes)
+
+table = pd.DataFrame({"code": small, "quantity": large})
+sizes = table.memory_usage(index=False, deep=True)
+print(sizes.to_dict())
+print(sizes.sum())
+```
+
+```text
+8000 2000
+{'code': 2000, 'quantity': 8000}
+10000
+```
+
+</Example>
+
+A NumPy array's `dtype` describes the type used for each element. Here a 64-bit integer takes eight bytes and a 16-bit integer takes two. All the codes from 0 to 999 fit in the smaller type. Check the full range before a conversion. A value outside the range can change during conversion.
+
+- `nbytes` counts the element data. An array slice can share that data with its parent. Adding both readings may count the same memory twice.
+- In pandas, `memory_usage` gives a figure for each column. We left out the row index with `index=False`. Use `deep=True` to include a better estimate for objects such as strings in object columns.
+- A conversion can temporarily keep both arrays alive. If possible, choose a suitable type when you first read the data.
+
+## Checking the saving
+
+Let us compare the two ways of adding amounts with 100,000 input records. Each run gets a fresh generator of strings. Starting and stopping tracing around each call gives each version its own peak.
+
+<Example title="Compare the peaks on the same input" runtime="local">
+
+```python
+import tracemalloc
+
+
+def amounts():
+    for number in range(100_000):
+        yield str(number % 100)
+
+
+def measure(function):
+    tracemalloc.start()
+    try:
+        result = function(amounts())
+        current, peak = tracemalloc.get_traced_memory()
+        return result, peak
+    finally:
+        tracemalloc.stop()
+
+
+print("List", measure(lambda rows: sum([int(x) for x in rows])))
+print("Generator", measure(lambda rows: sum(int(x) for x in rows)))
+```
+
+```text
+List (4950000, 801262)
+Generator (4950000, 718)
+```
+
+</Example>
+
+Each pair gives the total and the peak in bytes. The totals must agree. The generator keeps only the amounts needed for the current step. Try doubling the input and check which peak grows with it. Measure speed separately with tracing switched off, since tracing itself takes time.

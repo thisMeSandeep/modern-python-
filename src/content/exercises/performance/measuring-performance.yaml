@@ -1,0 +1,178 @@
+items:
+  - id: save-a-second
+    title: Where would you start?
+    type: concept
+    difficulty: easy
+    prompt: |
+      A bill takes 800 milliseconds to prepare. Reading the orders takes 50 ms, finding prices takes 700 ms and printing takes 50 ms. Your target is 400 ms. Can a faster printer alone meet it? How much time can the price lookup take if the other steps stay as they are?
+    explanation: |
+      Even an instant printer would leave 750 ms of work. The other two steps together need 100 ms if they stay as they are, so finding prices must take at most 300 ms. First find out why that part takes so long.
+
+  - id: best-per-call
+    title: Time for one call
+    type: implement
+    difficulty: easy
+    prompt: |
+      `repeat` gives a non-empty list of batch times in seconds. Each batch contains `number` calls, a positive integer. Write `best_ms(times, number)` to return the shortest batch time per call in milliseconds.
+
+      If 100 calls take half a second, one call takes 5 ms on average.
+    starter: |
+      def best_ms(times, number):
+          return min(times)
+    solution: |
+      def best_ms(times, number):
+          return min(times) * 1000 / number
+    hints:
+      - There are 1,000 milliseconds in a second.
+      - How many calls went into the shortest reading?
+    explanation: |
+      The shortest reading already belongs to one batch. Divide by the number of calls in that batch. The number of batches has no part in the calculation.
+    tests:
+      - { name: the middle run is quickest, call: 'best_ms([0.75, 0.5, 1], 100)', expected: '5' }
+      - { name: a fraction of a millisecond, call: 'best_ms([0.25], 1000)', expected: '0.25' }
+      - { name: a single call, call: 'best_ms([2, 3], 1)', expected: '2000' }
+
+  - id: count-runs
+    title: How many runs?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Predict the two numbers. Notice what is passed to `repeat`.
+    code: |
+      from timeit import repeat
+
+      seen = []
+
+      def check():
+          seen.append(1)
+
+      times = repeat(check, number=4, repeat=3)
+      print(len(times), len(seen))
+    output: |
+      3 12
+    explanation: |
+      The timer receives the function itself. It calls it four times in each of three batches. We get one time per batch and one entry in `seen` per call.
+
+  - id: time-the-call
+    title: Two readings in the wrong place
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      Fix `measure(work, clock)` so that it calls `work()` exactly once, between two calls to `clock()`. Return the result and elapsed seconds as a pair. For real timings, the caller can pass `time.perf_counter`. The checks supply a clock with known readings.
+    starter: |
+      def measure(work, clock):
+          start = clock()
+          stop = clock()
+          result = work()
+          return result, stop - start
+    solution: |
+      def measure(work, clock):
+          start = clock()
+          result = work()
+          stop = clock()
+          return result, stop - start
+    hints:
+      - Which lines actually lie inside the timed interval?
+    explanation: |
+      The starter mostly measured the time between two calls to the clock. Placing the work between the two readings includes its full cost while leaving the printing to the caller.
+    tests:
+      - name: calls the clock on either side of the work
+        code: |
+          events = []
+          def clock():
+              events.append("clock")
+              return len(events)
+          def work():
+              events.append("work")
+              return 42
+          answer = measure(work, clock)
+          assert events == ["clock", "work", "clock"], events
+          assert answer == (42, 2), answer
+      - name: keeps a false result
+        code: |
+          ticks = iter([12.5, 12.75])
+          assert measure(lambda: False, ticks.__next__) == (False, 0.25), "Keep the result and the difference"
+
+  - id: follow-the-time
+    title: Did the program take nine seconds?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Here are three rows from an imaginary profile, with times in seconds. `report` calls `load` and `format_rows`.
+
+      ```text
+      ncalls   tottime   cumtime   function
+           1       0.1       4.5   report
+           1       0.4       0.4   load
+       20000       4.0       4.0   format_rows
+      ```
+
+      How long did `report` take? Which function would you inspect first? How much time did one call to that function take on average?
+    explanation: |
+      The report took 4.5 seconds. Its cumulative time already includes both helpers. `format_rows` accounts for 4 seconds. Dividing by 20,000 gives 0.0002 seconds, or 0.2 milliseconds per call. A small saving in a frequent call can matter.
+
+  - id: fresh-data
+    title: Sorting an already sorted list
+    type: refactor
+    difficulty: medium
+    prompt: |
+      A benchmark calls `work` many times. After the first call, the starter always sorts an already sorted list. Rewrite `make_work(values)` so that each call to the returned function sorts a fresh list with the original numbers and returns it. Leave the caller's list alone.
+    starter: |
+      def make_work(values):
+          def work():
+              values.sort()
+              return values
+
+          return work
+    solution: |
+      def make_work(values):
+          def work():
+              return sorted(values)
+
+          return work
+    hints:
+      - Which sorting function creates a new list?
+    explanation: |
+      `sorted` leaves the input untouched, so every call sees the same order and produces a separate result. This measures creating and sorting a list. If you want to measure only in-place sorting, prepare a fresh list outside each timed run and sort it just once.
+    tests:
+      - name: keeps the original order for the next run
+        code: |
+          values = [8, 1, 4, 1]
+          work = make_work(values)
+          assert work() == [1, 1, 4, 8], "Return the sorted values"
+          assert values == [8, 1, 4, 1], "The input changed"
+      - name: independent results
+        code: |
+          work = make_work([2, 1])
+          first = work()
+          first.append(3)
+          assert work() == [1, 2], "Return a fresh list"
+
+  - id: first-saving
+    title: When does the preparation pay for itself?
+    type: interview
+    difficulty: hard
+    prompt: |
+      A direct search costs `direct` microseconds per call. Building a table costs `setup` microseconds once, then each lookup costs `lookup` microseconds. All three are non-negative integers.
+
+      Write `first_saving(setup, direct, lookup)`. Return the smallest positive number of calls for which building the table takes **less** total time. Return `None` if it never saves time. Do this without trying every possible count.
+    starter: |
+      def first_saving(setup, direct, lookup):
+          pass
+    solution: |
+      def first_saving(setup, direct, lookup):
+          saving = direct - lookup
+          if saving <= 0:
+              return None
+          return setup // saving + 1
+    hints:
+      - How many microseconds does one call save after the table is ready?
+      - If the total saving equals the setup cost, you still need one more call.
+    explanation: |
+      For `n` calls the saving must satisfy `n * (direct - lookup) > setup`. Integer division gives the largest number of full savings that fit into the setup cost. The next call makes the difference positive.
+    tests:
+      - { name: a tie at five calls, call: 'first_saving(100, 25, 5)', expected: '6' }
+      - { name: no exact tie, call: 'first_saving(101, 25, 5)', expected: '6' }
+      - { name: no setup cost, call: 'first_saving(0, 3, 1)', expected: '1' }
+      - { name: equally fast, call: 'first_saving(10, 5, 5)', expected: 'None' }
+      - { name: slower after setup, call: 'first_saving(1, 5, 8)', expected: 'None' }

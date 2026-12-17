@@ -1,0 +1,202 @@
+items:
+  - id: search-the-archive
+    title: Profile a word search
+    type: refactor
+    difficulty: hard
+    prompt: |
+      A library searches an archive for several words. The starter scans every line again for each word. First profile it on your computer. Then improve `search(lines, words)` in the editor.
+
+      Split on whitespace. Compare whole words with `casefold`. Count every occurrence, including repeats on the same line. Use the original query words as keys, keep missing words with a zero count and give differently spelt queries such as `"Tea"` and `"TEA"` their own entries. Both inputs can be iterators.
+
+      For `["Tea tea", "Tea and coffee"]` and `["tea", "coffee", "milk"]` the result is `{"tea": 3, "coffee": 1, "milk": 0}`.
+
+      **Local measurement.** Save the starter in `search.py`. Add this code below it. Run `python search.py` and look at the call counts for `split` and `casefold`. Replace just the function with your solution and run it again. The timer runs separately from the profiler.
+
+      ```python
+      import cProfile
+      import pstats
+      from timeit import repeat
+
+      lines = ["Tea and coffee with milk"] * 10_000
+      words = ["tea", "milk"] + [f"word{i}" for i in range(18)]
+      profile = cProfile.Profile()
+      counts = profile.runcall(search, lines, words)
+      assert counts == {word: 10_000 if word in ("tea", "milk") else 0 for word in words}
+      stats = pstats.Stats(profile).strip_dirs().sort_stats("tottime")
+      stats.print_stats("split|casefold")
+      times = repeat(lambda: search(lines, words), number=1, repeat=3)
+      print(f"Best time {min(times) * 1000:.2f} ms")
+      ```
+    starter: |
+      def search(lines, words):
+          counts = {}
+          for word in words:
+              count = 0
+              for line in lines:
+                  for token in line.split():
+                      if token.casefold() == word.casefold():
+                          count += 1
+              counts[word] = count
+          return counts
+    solution: |
+      def search(lines, words):
+          queries = {word: word.casefold() for word in words}
+          counts = dict.fromkeys(queries.values(), 0)
+          for line in lines:
+              for token in line.split():
+                  key = token.casefold()
+                  if key in counts:
+                      counts[key] += 1
+          return {word: counts[key] for word, key in queries.items()}
+    hints:
+      - The search terms stay the same while you read the lines. Prepare them first.
+      - Keep counts only for the folded words you need. Scan each line once.
+      - Use a final pass over the original queries to put the spellings back.
+    explanation: |
+      The original code uses up a one-pass input during the first search. Even with a list, it splits each line again for every word. The new version folds each query once, then folds each token once. Its extra table grows with the number of search terms.
+
+      Here are the readings from one local run with Python 3.14. The times on your machine will differ.
+
+      ```text
+                        Starter    One pass
+      split calls       200,000      10,000
+      casefold calls  2,000,000      50,020
+      Best time        67.82 ms     4.00 ms
+      ```
+
+      The two versions must agree on the list input before their times are worth comparing. Here the new search was about 17 times as fast. The 50,020 calls are easy to account for. There are five tokens on each of 10,000 lines and another 20 queries to fold.
+    tests:
+      - name: repeated and missing words
+        call: 'search(["Tea tea", "Tea and coffee"], ["tea", "coffee", "milk"])'
+        expected: '{"tea": 3, "coffee": 1, "milk": 0}'
+      - name: both inputs are iterators
+        call: 'search(iter(["Tea TEAM tea", "tea"]), iter(["Tea", "TEA", "team"]))'
+        expected: '{"Tea": 3, "TEA": 3, "team": 1}'
+      - name: folds case and keeps punctuation
+        call: 'search(["Straße STRASSE tea,"], ["strasse", "tea"])'
+        expected: '{"strasse": 2, "tea": 0}'
+      - { name: no lines, call: 'search([], ["tea"])', expected: '{"tea": 0}' }
+      - name: splits each line at most once
+        code: |
+          class Line(str):
+              calls = 0
+              def split(self, *args, **kwargs):
+                  Line.calls += 1
+                  return super().split(*args, **kwargs)
+          lines = [Line("a b"), Line("a c")]
+          assert search(lines, ["a", "b", "c"]) == {"a": 2, "b": 1, "c": 1}, "Check the counts"
+          assert Line.calls <= len(lines), "You split the same line again"
+
+  - id: million-sales
+    title: A million sales and four totals
+    type: real-world
+    difficulty: hard
+    prompt: |
+      A shop reads a million records, one per sale. Each record is a pair of branch name and integer amount. Refunds are negative. The starter keeps the whole input and then reads it again for each branch.
+
+      Rewrite `totals(rows)` to return a dictionary with the same totals in a single pass. Keep only the running totals. The input can be an iterator that reuses the same two fields for each record.
+
+      **Local measurement.** Save the function in `sales.py`. Add this code below it and run `python sales.py` with the starter and again with your solution. Compare the totals and peak memory. The editor checks smaller examples.
+
+      ```python
+      import tracemalloc
+
+
+      def records():
+          branches = ["Pune", "Kochi", "Delhi", "Goa"]
+          for i in range(1_000_000):
+              yield branches[i % 4], i % 100
+
+
+      tracemalloc.start()
+      answer = totals(records())
+      current, peak = tracemalloc.get_traced_memory()
+      tracemalloc.stop()
+      print(sorted(answer.items()))
+      print("Peak", peak, "bytes")
+      ```
+    starter: |
+      def totals(rows):
+          sales = list(rows)
+          branches = {branch for branch, amount in sales}
+          return {
+              name: sum(amount for branch, amount in sales if branch == name)
+              for name in branches
+          }
+    solution: |
+      def totals(rows):
+          result = {}
+          for branch, amount in rows:
+              result[branch] = result.get(branch, 0) + amount
+          return result
+    hints:
+      - You know the branch as soon as you read a record. Which one number can you update immediately?
+      - Use `dict.get` with a default of zero for the first sale at each branch.
+    explanation: |
+      Every incoming record changes just one total. After the update the record can go away. Keeping a list of a million references would also give wrong results if a reader filled the same mutable record repeatedly.
+
+      These were the results for one local run. The readings include the records generated during the call. The memory for the interpreter itself is outside this measurement.
+
+      ```text
+      Branch totals in both runs
+      Delhi    12500000
+      Goa      12750000
+      Kochi    12250000
+      Pune     12000000
+
+      Peak traced memory
+      Starter    72,448,880 bytes
+      One pass          248 bytes
+      ```
+
+      With four branches the new version keeps four totals whether there are ten records or a million. If each record belongs to a different branch, the output dictionary itself will grow with the number of records.
+    tests:
+      - name: sales and refunds
+        call: 'totals(iter([("Pune", 50), ("Goa", 10), ("Pune", -20), ("Goa", -10)]))'
+        expected: '{"Pune": 30, "Goa": 0}'
+      - { name: no records, call: 'totals(iter([]))', expected: '{}' }
+      - name: the reader reuses its record
+        code: |
+          def records():
+              row = [None, None]
+              for name, amount in [("A", 1), ("B", 8), ("A", 4)]:
+                  row[:] = [name, amount]
+                  yield row
+          result = totals(records())
+          assert result == {"A": 5, "B": 8}, result
+      - name: processes each record before asking for the next
+        code: |
+          class Row:
+              read = False
+              def __iter__(self):
+                  self.read = True
+                  return iter(("Goa", 2))
+          def source():
+              for _ in range(50):
+                  row = Row()
+                  yield row
+                  assert row.read, "Read this record before requesting another one"
+          assert totals(source()) == {"Goa": 100}, "Keep a running total"
+
+  - id: first-change
+    title: What would you change first?
+    type: concept
+    difficulty: hard
+    prompt: |
+      For each case, name the first change you would try and the measurement that would tell you if it worked.
+
+      1. A report spends 85% of its time checking whether an order number is in a list. The list is the same for every check.
+      2. An import finishes in two minutes but peaks at 3 GB. The final result has only twelve monthly totals.
+      3. A page makes 500 database queries, one per product, to find stock counts.
+      4. A calculation on two large NumPy arrays spends most of its time in a Python loop multiplying corresponding entries.
+      5. Twelve independent files each need several seconds of Python calculations. The results are small.
+      6. A command takes 80 ms and its target is 200 ms. A proposed compiler saves 20 ms per run after a two-second warm-up. The command usually runs once.
+    hints:
+      - Which cost dominates in each case? Include preparation, worker start-up and the memory required by the result.
+    explanation: |
+      1. Build one set of order numbers. Check the same answers and time the full report including construction of the set.
+      2. Read one record at a time and keep twelve running totals. Compare the peak with `tracemalloc` and check that the totals still agree.
+      3. Request the counts together with one grouped query or a small number of batches. Count the queries and time a complete page load, including products with no stock.
+      4. Try array multiplication. Check the shapes, the numerical result and the peak memory for the temporary result. Time the complete calculation.
+      5. Try a small process pool. Send paths to the workers and return only the results. Include start-up and file reading when comparing elapsed time and check how much memory the workers need.
+      6. Keep the current version. The command already meets its target, and the user would pay the warm-up cost on every run. A fair timing starts before the program launches.

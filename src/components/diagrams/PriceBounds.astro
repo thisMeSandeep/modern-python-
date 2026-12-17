@@ -1,0 +1,41 @@
+---
+import Diagram from '../Diagram.astro';
+
+const prices = [20, 50, 50, 80, 100, 100, 150];
+---
+
+<Diagram
+  width={480}
+  height={158}
+  label="The first 50 is at index 1. The position after the last 100 is index 6. The slice from 1 up to 6 contains five values."
+  caption="Both 50s and both 100s are inside the slice. The price at index 6 is outside it."
+>
+  {prices.map((price, index) => (
+    <g transform={`translate(${16 + 64 * index} 0)`}>
+      <text class="d-note" x="32" y="20" text-anchor="middle">
+        {index}
+      </text>
+      <rect
+        class:list={['d-box', { 'd-good': index >= 1 && index < 6 }]}
+        x="3"
+        y="32"
+        width="58"
+        height="44"
+        rx="5"
+      />
+      <text class="d-code" x="32" y="59" text-anchor="middle">
+        {price}
+      </text>
+    </g>
+  ))}
+  <path class="d-line" d="M80 83v16h320V83" />
+  <text class="d-code" x="80" y="121" text-anchor="middle">
+    start = 1
+  </text>
+  <text class="d-code" x="400" y="121" text-anchor="middle">
+    stop = 6
+  </text>
+  <text class="d-title" x="240" y="145" text-anchor="middle">
+    prices[1:6]
+  </text>
+</Diagram>

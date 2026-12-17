@@ -1,0 +1,186 @@
+items:
+  - id: choose-a-row
+    title: Which timing applies?
+    type: concept
+    difficulty: easy
+    prompt: |
+      One function receives two ordinary lists, multiplies corresponding entries and then returns a total. A benchmark for NumPy starts with two ready arrays. Why might it overstate the saving? When would the benchmark be fair?
+    explanation: |
+      The program has to convert both lists to arrays before doing the calculation. Include that cost if it occurs on every call. The original timing is useful if the inputs already arrive as arrays or if one conversion serves many calculations. Check the memory for the copies too.
+
+  - id: batch-boundary
+    title: The last request
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Predict the groups and the number of requests. What happens to the last item?
+    code: |
+      from itertools import batched
+
+      requests = 0
+      for group in batched(range(10, 17), 3):
+          print(group)
+          requests += 1
+      print(requests)
+    output: |
+      (10, 11, 12)
+      (13, 14, 15)
+      (16,)
+      3
+    explanation: |
+      Each group is a tuple. The last one has just one item. Seven order numbers need only three requests when the service accepts three at a time.
+
+  - id: one-quantity-per-item
+    title: A reference answer for a bill
+    type: implement
+    difficulty: easy
+    prompt: |
+      Before moving a calculation to NumPy, write a reference function `bill(prices, quantities)` in ordinary Python. Return the sum of price times quantity. The two inputs must have the same length. Raise `ValueError` if either has extra entries. Inputs can be iterators.
+    starter: |
+      def bill(prices, quantities):
+          return sum(p * q for p, q in zip(prices, quantities))
+    solution: |
+      def bill(prices, quantities):
+          return sum(p * q for p, q in zip(prices, quantities, strict=True))
+    hints:
+      - The normal `zip` stops as soon as the shorter input ends.
+      - Look at the `strict` option of `zip`.
+    explanation: |
+      The reference calculation defines what a correct result means. A single quantity for three prices should fail here. NumPy could otherwise use broadcasting and apply that quantity to all three prices.
+    tests:
+      - { name: three products, call: 'bill(iter([1250, 800, 350]), iter([2, 1, 4]))', expected: '4700' }
+      - { name: no products, call: 'bill([], [])', expected: '0' }
+      - { name: too few quantities, call: 'bill([2, 3], [4])', raises: ValueError }
+      - { name: too many quantities, call: 'bill([2], [4, 5])', raises: ValueError }
+
+  - id: pool-overhead
+    title: A million tiny jobs
+    type: concept
+    difficulty: medium
+    prompt: |
+      A program sends a million integers to a process pool one at a time. Each worker squares one integer and sends it back. The program became slower. What would you compare before adding more workers?
+    hints:
+      - Consider the amount of work between receiving the input and returning the answer.
+    explanation: |
+      Each square takes very little work. Preparing the jobs, sending data between processes and collecting the answers can take longer than the arithmetic. First compare a simple loop and, if the data suits it, a NumPy operation including conversion.
+
+      If the real calculation is much heavier, try sending whole ranges to a few workers. If only a total is needed, return one subtotal per range. Include process start-up in the timing.
+
+  - id: courier-batches
+    title: Send a batch to the courier
+    type: refactor
+    difficulty: medium
+    prompt: |
+      The courier accepts a tuple of at most `size` order numbers and returns a list of replies in the same order. Rewrite `track(numbers, send, size)` to use as few calls as possible. Keep every order, including repeats. Return a flat list of replies. The input may be an iterator and the size is positive.
+    starter: |
+      def track(numbers, send, size):
+          replies = []
+          for number in numbers:
+              replies.extend(send((number,)))
+          return replies
+    solution: |
+      from itertools import batched
+
+
+      def track(numbers, send, size):
+          replies = []
+          for group in batched(numbers, size):
+              replies.extend(send(group))
+          return replies
+    hints:
+      - Use `batched` to group the input as you read it.
+      - How does `extend` differ from `append` for a list of replies?
+    explanation: |
+      The service receives full batches except for the possible short one at the end. Grouping changes the number of calls while keeping the order and number of replies.
+    tests:
+      - name: two full batches and one short one
+        code: |
+          calls = []
+          def send(group):
+              calls.append(group)
+              return [n * 10 for n in group]
+          result = track(iter([1, 2, 1, 4, 5]), send, 2)
+          assert calls == [(1, 2), (1, 4), (5,)], calls
+          assert result == [10, 20, 10, 40, 50], result
+      - name: no extra call at the end
+        code: |
+          calls = []
+          def send(group):
+              calls.append(group)
+              return list(group)
+          assert track([1, 2], send, 2) == [1, 2], "Check the replies"
+          assert calls == [(1, 2)], calls
+      - { name: no work, call: 'track([], None, 3)', expected: '[]' }
+
+  - id: warm-up
+    title: How many runs justify compilation?
+    type: implement
+    difficulty: medium
+    prompt: |
+      A function always takes `normal` milliseconds in Python. A compiled version takes `first` milliseconds on its first call, including compilation, then `later` milliseconds per call. Write `compare(normal, first, later, calls)` and return both total times as a pair, Python first. The number of calls can be zero.
+    starter: |
+      def compare(normal, first, later, calls):
+          return normal * calls, later * calls
+    solution: |
+      def compare(normal, first, later, calls):
+          compiled = first + (calls - 1) * later if calls else 0
+          return normal * calls, compiled
+    hints:
+      - The first reading already includes both compilation and the first result.
+    explanation: |
+      A first call can dominate a short script. In a long-lived service many more calls can share that initial cost. This simple model assumes later calls can reuse the same compiled version.
+    tests:
+      - { name: one call, call: 'compare(10, 200, 2, 1)', expected: '(10, 200)' }
+      - { name: many calls, call: 'compare(10, 200, 2, 100)', expected: '(1000, 398)' }
+      - { name: no calls, call: 'compare(10, 200, 2, 0)', expected: '(0, 0)' }
+
+  - id: one-query
+    title: One query for the whole report
+    type: real-world
+    difficulty: hard
+    prompt: |
+      The database already contains a table `sales(branch, amount)`. A report makes one query for every branch and adds the amounts in Python.
+
+      Write `totals(db)` using one call to `db.execute`. Have the database group the rows, sum each branch's amounts and order by branch. Return the resulting list of pairs. The checks use a small SQLite database in memory.
+    starter: |
+      def totals(db):
+          result = []
+          for branch, in db.execute("SELECT DISTINCT branch FROM sales ORDER BY branch"):
+              rows = db.execute("SELECT amount FROM sales WHERE branch = ?", (branch,))
+              result.append((branch, sum(value for value, in rows)))
+          return result
+    solution: |
+      def totals(db):
+          query = """
+              SELECT branch, SUM(amount)
+              FROM sales
+              GROUP BY branch
+              ORDER BY branch
+          """
+          return db.execute(query).fetchall()
+    hints:
+      - Start with `SELECT branch, SUM(amount) FROM sales`.
+      - Use `GROUP BY` to make one result per branch, then `ORDER BY` for a predictable order.
+    explanation: |
+      The database already has the data. Grouping it there brings back just one result per branch in a single query. A remote database would also save the wait for each separate request.
+    tests:
+      - name: one query with a refund
+        code: |
+          import sqlite3
+          from contextlib import closing
+          with closing(sqlite3.connect(":memory:")) as db:
+              db.execute("CREATE TABLE sales (branch TEXT, amount INTEGER)")
+              db.executemany("INSERT INTO sales VALUES (?, ?)", [("Pune", 20), ("Goa", 7), ("Pune", -2)])
+              calls = []
+              db.set_trace_callback(calls.append)
+              result = totals(db)
+              assert result == [("Goa", 7), ("Pune", 18)], result
+              assert len(calls) == 1, f"Expected one query, got {len(calls)}"
+              assert "GROUP BY" in " ".join(calls[0].upper().split()), "Group the rows in the database"
+      - name: no sales
+        code: |
+          import sqlite3
+          from contextlib import closing
+          with closing(sqlite3.connect(":memory:")) as db:
+              db.execute("CREATE TABLE sales (branch TEXT, amount INTEGER)")
+              assert totals(db) == [], "Return an empty list"

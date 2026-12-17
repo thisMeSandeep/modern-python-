@@ -196,7 +196,7 @@ How does the time grow when the data grows? Programmers describe this with **big
 
 A tuple has the same costs as a list for reading. These costs matter when the data is large, or when the operation is inside a loop. An O(n) check inside a loop over n items gives n × n steps: for 100,000 items, that is ten billion.
 
-For small data, choose the structure that makes the code clearest.
+For small data, choose the structure that makes the code clearest. [Writing Faster Python](/learn/performance/faster-python/#one-set-for-the-whole-report) measures the difference between a list and a set for 10,000 orders.
 
 ## Choosing a structure
 

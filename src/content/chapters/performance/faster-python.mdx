@@ -1,0 +1,360 @@
+---
+title: Writing Faster Python
+summary: Reduce repeated work with sets, early exits and caches. Use bisect for sorted data and heapq when you need only a few results.
+runtime: browser
+outcomes:
+  - Estimate how the work grows when the input doubles.
+  - Replace repeated searches with a suitable data structure.
+  - Avoid unnecessary calculations, copies and sorting.
+  - Check that an improvement gives the same answer and saves time.
+prerequisites:
+  - performance/measuring-performance
+  - data-structures/collections-and-choosing
+concepts:
+  - { id: how-the-work-grows, title: Big O in practice }
+  - { id: one-set-for-the-whole-report, title: List and set lookups }
+  - { id: measuring-the-change, title: Checking the speed-up }
+  - { id: moving-work-out-of-a-loop, title: Avoiding repeated work }
+  - { id: stopping-early, title: Early exit }
+  - { id: built-ins-and-comprehensions, title: Built-ins and comprehensions }
+  - { id: building-a-string, title: join and repeated addition }
+  - { id: remembering-results, title: Caching }
+  - { id: searching-sorted-data, title: bisect }
+  - { id: a-few-items-in-order, title: heapq }
+  - { id: when-to-stop, title: Micro-optimisations }
+---
+
+import PriceBounds from '~/components/diagrams/PriceBounds.astro';
+
+In [Measuring Performance](/learn/performance/measuring-performance/#reading-the-report), the shop spent nearly all its time checking membership. There were 10,000 orders and 5,000 members. Why should that take so long?
+
+## How the work grows
+
+A list checks its items in order. For a customer who is absent, it must go all the way to the end. With 10,000 such orders that would mean 50 million checks.
+
+[Big O](/learn/data-structures/collections-and-choosing/#the-cost-of-common-operations) describes how the work grows as the input grows. To see the difference, count the steps when both the order list and the membership list grow together.
+
+<Example title="Twice as much data">
+
+```python
+for n in [100, 200, 400]:
+    print(n, "orders")
+    print("One pass through each list", n + n)
+    print("A full search for every order", n * n)
+```
+
+```text
+100 orders
+One pass through each list 200
+A full search for every order 10000
+200 orders
+One pass through each list 400
+A full search for every order 40000
+400 orders
+One pass through each list 800
+A full search for every order 160000
+```
+
+</Example>
+
+The first cost is **linear**, O(n). Doubling the input doubles the number of steps. The second is **quadratic**, O(n²). Doubling the input gives four times the work. The steps in the two versions can cost different amounts, so these counts tell us about growth. A clock tells us how long one run takes.
+
+<Compare label="What happens when n doubles?">
+
+| Work | Usual cost | Effect of doubling n |
+| ---- | ---------- | -------------------- |
+| Look up a key in a dictionary | O(1) on average | About the same work |
+| Halve a search range until one position is left | O(log n) | About one extra step |
+| Read every item | O(n) | Twice the work |
+| Sort arbitrary items by comparison | O(n log n) | A little more than twice the work |
+| Compare every item with every item | O(n²) | Four times the work |
+
+</Compare>
+
+The two lists in our report actually have different lengths. With `n` orders and `m` members, checking each order against a list can take O(n × m) work.
+
+## One set for the whole report
+
+The shop only needs to know whether a customer is a member. A set can answer that question in constant time on average.
+
+<Example title="Keep the repeated orders">
+
+```python
+def discount(orders, members):
+    member_ids = set(members)
+    return sum(5 for customer in orders if customer in member_ids)
+
+
+print(discount([12, 40, 12, 55], [12, 55]))
+print(discount([12, 12], [12, 12]))
+print(discount([], [12]))
+```
+
+```text
+15
+10
+0
+```
+
+</Example>
+
+The set takes one pass over the members. Then each order needs one lookup. The expected cost is now O(m + n), with extra memory for the set. A single search in a short list may be cheaper than building a set.
+
+<Callout type="mistake" title="changing the wrong list">
+Converting the orders to a set would lose the second order from customer 12. Converting the members to a set is safe here because a duplicate membership gives no extra discount.
+</Callout>
+
+## Measuring the change
+
+Here are the two versions together. Both receive the same lists. The faster version has to build its set on every call. The example checks the result before comparing the times.
+
+<Example title="Time both versions on the same orders">
+
+```python
+from timeit import repeat
+
+
+def direct(orders, members):
+    return sum(5 for customer in orders if customer in members)
+
+
+def indexed(orders, members):
+    member_ids = set(members)
+    return sum(5 for customer in orders if customer in member_ids)
+
+
+size = 10_000
+orders = list(range(size))
+members = list(range(0, size, 2))
+assert direct(orders, members) == indexed(orders, members) == 5 * len(members)
+
+before = min(repeat(lambda: direct(orders, members), number=1, repeat=3))
+after = min(repeat(lambda: indexed(orders, members), number=1, repeat=3))
+print("Discount", indexed(orders, members))
+# print(before, after)
+```
+
+```text
+Discount 25000
+```
+
+</Example>
+
+Remove the `#` on the last line to see both times in seconds. Divide the old time by the new time to get the speed-up. If the clock gives a zero reading, increase `number` equally in both calls and compare the batch times.
+
+On one run with CPython 3.14, the list version took 283.76 ms and the set version took 0.26 ms, including the time to build the set. That made this calculation about 1090 times as fast. The exact factor depends on the data and the machine.
+
+Change `size` to 10 and set `number=1000` in both calls. With 10 orders and 5 members, the cost of making the set matters much more. The file reading and printing in the full report still take the same time, so the complete job will usually improve by a smaller factor.
+
+## Moving work out of a loop
+
+It is easy to lose the saving by writing `if customer in set(members)` inside the loop. That expression rebuilds the set for each order. Look for any part of the calculation that stays the same from one item to the next.
+
+<Example title="Prepare the search word once">
+
+```python
+def matching(names, query):
+    wanted = query.strip().casefold()
+    return [name for name in names if wanted in name.casefold()]
+
+
+print(matching(["Pune Central", "Kochi", "PUNE East"], " Pune "))
+```
+
+```text
+['Pune Central', 'PUNE East']
+```
+
+</Example>
+
+The search word stays the same, so we clean it once. The names change, so each one still needs its own call to `casefold`. If the user searches the same names many times, storing their folded forms may be worth the extra memory.
+
+## Stopping early
+
+If the question is whether **any** order is unpaid, one unpaid order is enough. The built-in `any` stops as soon as it sees a true value. `all` stops at the first false one.
+
+<Example title="How many orders do we read?">
+
+```python
+def unpaid(amount):
+    print("Checking", amount)
+    return amount > 0
+
+
+amounts = [0, 25, 70]
+print(any(unpaid(amount) for amount in amounts))
+print(any([unpaid(amount) for amount in amounts]))
+```
+
+```text
+Checking 0
+Checking 25
+True
+Checking 0
+Checking 25
+Checking 70
+True
+```
+
+</Example>
+
+In the second call, Python finishes the whole list before `any` gets it. The generator in the first call lets `any` decide when to stop. To get the first matching item itself, use `next((x for x in amounts if x > 0), None)`.
+
+## Built-ins and comprehensions
+
+Use a built-in when it already says what you want to do. For a single largest item, `max` takes one pass. Sorting the whole list to read the last item does extra work.
+
+<Example title="The largest paid bill">
+
+```python
+bills = [("A", 80), ("B", 0), ("C", 120), ("D", 120)]
+paid = [(name, amount) for name, amount in bills if amount > 0]
+
+print(sum(amount for name, amount in paid))
+print(max(paid, key=lambda bill: bill[1], default=None))
+```
+
+```text
+320
+('C', 120)
+```
+
+</Example>
+
+The list comprehension makes sense because we read `paid` twice. With a single pass, a generator may save memory. An ordinary loop is clearer if each item needs several checks and updates.
+
+Notice the tie. `max` gives the first maximum. Sorting by amount and taking the last item would give D. Decide which result the business needs before changing the code.
+
+## Building a string
+
+Strings are immutable. Growing a long string with `+=` in a loop can involve copying the text already built, again and again. CPython can avoid some copies in simple cases, so the timings depend on the exact code.
+
+<Example title="One line for each order">
+
+```python
+orders = [42, 57, 63]
+lines = [f"Order {number}" for number in orders]
+print("\n".join(lines))
+```
+
+```text
+Order 42
+Order 57
+Order 63
+```
+
+</Example>
+
+`join` can work out how much space the result needs and copy the pieces into it. The separator appears only between pieces. If the file needs a final newline, add it deliberately.
+
+For two or three values, an f-string is usually clearer. If the output is a large file, write each line to the open file as you go. Then you never have to hold the entire report as one string.
+
+## Remembering results
+
+Sometimes a calculation varies with the input but the same input comes back often. The [cache decorator](/learn/functional/functools-and-operator/#storing-results) can save the results of those calls.
+
+<Example title="Read each distinct date once">
+
+```python
+from datetime import date
+from functools import cache
+
+
+@cache
+def weekday(text):
+    return date.fromisoformat(text).weekday()
+
+
+days = ["2025-01-06", "2025-01-07", "2025-01-06"]
+print([weekday(day) for day in days])
+print(weekday.cache_info().hits, weekday.cache_info().misses)
+```
+
+```text
+[0, 1, 0]
+1 2
+```
+
+</Example>
+
+The second occurrence of the first date is a hit. Only two dates needed parsing. With a different date every time, a cache would add a lookup and retain a result for each call. Use a bounded cache for a long-running program when the set of inputs can grow. A changing account balance needs a way to discard old answers.
+
+## Searching sorted data
+
+A set is useful for an exact match. What if you need all prices from Rs 50 to Rs 100, including both ends? On an already sorted list, the `bisect` module finds the two boundaries by repeatedly halving the search range.
+
+<Example title="Include both copies of 100">
+
+```python
+from bisect import bisect_left, bisect_right
+
+prices = [20, 50, 50, 80, 100, 100, 150]
+start = bisect_left(prices, 50)
+stop = bisect_right(prices, 100)
+print(start, stop)
+print(prices[start:stop])
+```
+
+```text
+1 6
+[50, 50, 80, 100, 100]
+```
+
+</Example>
+
+<PriceBounds />
+
+`bisect_left` gives the insertion position before equal items. `bisect_right` gives the position after them. Both return positions even when the requested price is absent. To test for an exact match at position `i`, check `i < len(prices) and prices[i] == target`.
+
+Each search takes O(log n) steps. Copying the slice takes time and space for every selected item. If you need only the count, use `stop - start`. `insort` can insert a new price in order, but shifting the later items in a list can still take O(n) time.
+
+## A few items in order
+
+A **heap** keeps the smallest item at the front without sorting every other item. The `heapq` module uses a list for this.
+
+<Example title="Serve the earliest delivery first">
+
+```python
+import heapq
+
+jobs = [(15, "Pune"), (10, "Kochi"), (12, "Delhi")]
+heapq.heapify(jobs)
+heapq.heappush(jobs, (9, "Goa"))
+
+print(heapq.heappop(jobs))
+print(jobs[0])
+```
+
+```text
+(9, 'Goa')
+(10, 'Kochi')
+```
+
+</Example>
+
+The first number is the delivery hour. `heapify` rearranges the list in place. `heappush` adds an item and `heappop` removes the smallest. Both take O(log n) time in the usual analysis. For equal hours, the tuple comparison uses the city name next.
+
+If you already have the data and need only the largest few items, there is a shorter form.
+
+<Example title="The two largest bills">
+
+```python
+from heapq import nlargest
+
+bills = {"A": 90, "B": 340, "C": 120, "D": 210}
+print(nlargest(2, bills, key=bills.get))
+```
+
+```text
+['B', 'D']
+```
+
+</Example>
+
+`nlargest` and `nsmallest` are useful when the number you want is small compared with the input. If you need almost everything in order, use `sorted`. For just one item, use `max` or `min`.
+
+## When to stop
+
+A **micro-optimisation** is a small change intended to save a little time on one operation. Replacing a clear expression with a clever one, saving a method in a local name or rewriting every loop as a comprehension may save nothing on your Python version.
+
+For the sales report, one change removed millions of comparisons. After that, measure again. If reading the file now takes most of the time, changing the spelling of the loop will hardly affect the manager's wait.

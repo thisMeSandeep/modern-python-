@@ -1,0 +1,194 @@
+items:
+  - id: stop-at-the-first
+    title: How far does the search go?
+    type: predict-the-output
+    difficulty: easy
+    prompt: |
+      Predict the lines from the two calls. Which marks does Python have to read?
+    code: |
+      def passed(mark):
+          print(mark)
+          return mark >= 40
+
+      marks = [65, 20, 75]
+      print(all(passed(mark) for mark in marks))
+      print(any(passed(mark) for mark in marks))
+    output: |
+      65
+      20
+      False
+      65
+      True
+    explanation: |
+      `all` stops at 20 because it has found a failure. `any` starts again and stops at 65 because one pass is enough. Neither call needs 75.
+
+  - id: join-the-codes
+    title: A line of product codes
+    type: refactor
+    difficulty: easy
+    prompt: |
+      Rewrite `line(codes)` with `join`. Keep the order and any empty codes. Put a comma between codes, with no extra comma at the end. The input can be an iterator of strings.
+    starter: |
+      def line(codes):
+          text = ""
+          for code in codes:
+              text += code + ","
+          return text.rstrip(",")
+    solution: |
+      def line(codes):
+          return ",".join(codes)
+    hints:
+      - Use the separator as the object before `.join`.
+    explanation: |
+      `join` puts one separator between neighbours. The old `rstrip` could remove several commas and lose the last empty fields. For fields that can themselves contain commas, use the `csv` module.
+    tests:
+      - { name: an iterator, call: 'line(iter(["P1", "P2"]))', expected: '"P1,P2"' }
+      - { name: an empty last field, call: 'line(["A", "", ""])', expected: '"A,,"' }
+      - { name: one item, call: 'line(["X"])', expected: '"X"' }
+      - { name: no codes, call: 'line([])', expected: '""' }
+
+  - id: no-more-searches
+    title: Filter a guest list
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `admit(names, allowed)` builds a new set on every check. It also loses answers when `allowed` is an iterator. Fix it. Return the allowed names in arrival order, including repeat visits.
+    starter: |
+      def admit(names, allowed):
+          return [name for name in names if name in set(allowed)]
+    solution: |
+      def admit(names, allowed):
+          members = set(allowed)
+          return [name for name in names if name in members]
+    hints:
+      - Read `allowed` only once, before you look at the names.
+    explanation: |
+      Building the set uses up the iterator. In the starter, the second check sees an empty set. Saving it once gives each name the same membership check and avoids repeated construction.
+    tests:
+      - { name: keeps repeat visits, call: 'admit(["A", "B", "A"], iter(["A"]))', expected: '["A", "A"]' }
+      - { name: preserves arrival order, call: 'admit(iter(["B", "C", "A"]), ["A", "B"])', expected: '["B", "A"]' }
+      - { name: no members, call: 'admit(["A"], [])', expected: '[]' }
+      - name: builds the membership table once
+        code: |
+          class Names:
+              reads = 0
+              def __iter__(self):
+                  self.reads += 1
+                  return iter(["A", "C"])
+          source = Names()
+          assert admit(["B", "A", "C"], source) == ["A", "C"], "Check the members"
+          assert source.reads == 1, "Read the members only once"
+
+  - id: first-overdue
+    title: Stop reading after the first overdue bill
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `first_overdue(bills)`. Each bill is a pair of bill number and days overdue. Return the number of the first bill with a positive number of days, or `None`. Stop reading as soon as you know the answer.
+    starter: |
+      def first_overdue(bills):
+          pass
+    solution: |
+      def first_overdue(bills):
+          return next((number for number, days in bills if days > 0), None)
+    hints:
+      - You can return from a loop as soon as you find a match.
+      - Another option is `next` with a generator and a default.
+    explanation: |
+      A generator with `next` reads only until the first matching bill. A list comprehension would keep reading even if the first bill was already overdue.
+    tests:
+      - { name: skips a bill due today, call: 'first_overdue([(4, 0), (7, 1), (8, 5)])', expected: '7' }
+      - { name: none overdue, call: 'first_overdue([(3, -1)])', expected: 'None' }
+      - name: stops at the answer
+        code: |
+          def bills():
+              yield 0, 2
+              raise AssertionError("You read one bill too many")
+          assert first_overdue(bills()) == 0, "Zero is a valid bill number"
+
+  - id: cache-the-price
+    title: A cache that grows all day
+    type: concept
+    difficulty: medium
+    prompt: |
+      A shop puts `@cache` on `price(product, customer, time_of_request)`. The time includes microseconds. By evening the program uses much more memory and is no faster. Why? Would removing the time argument always be safe?
+    explanation: |
+      Nearly every call has a new key. The cache keeps the arguments and the result but rarely gets a hit. Check `cache_info()` to confirm this.
+
+      A price may change with time, offers or stock. Removing the time from the key could give a customer an old price. Cache a smaller calculation with stable inputs if it is worth doing. Limit the number of entries and decide when old results must be discarded.
+
+  - id: count-in-range
+    title: Count prices in a range
+    type: real-world
+    difficulty: hard
+    prompt: |
+      A shop answers many queries on the same sorted sequence of prices. Write `count_prices(prices, low, high)`. Count both limits and all repeated prices. Return zero if the limits are reversed.
+
+      Use two binary searches. Do not scan the prices or copy the matching slice.
+    starter: |
+      def count_prices(prices, low, high):
+          return sum(low <= price <= high for price in prices)
+    solution: |
+      from bisect import bisect_left, bisect_right
+
+
+      def count_prices(prices, low, high):
+          if low > high:
+              return 0
+          return bisect_right(prices, high) - bisect_left(prices, low)
+    hints:
+      - Find the position before the first equal lower limit.
+      - The other position comes after the last equal upper limit. Their difference is the count.
+    explanation: |
+      Even if every price matches, two searches and a subtraction are enough. This works because the input is already sorted. Sorting it for each query would cost much more.
+    tests:
+      - { name: both limits repeated, call: 'count_prices([2, 2, 3, 5, 5, 7], 2, 5)', expected: '5' }
+      - { name: a single price, call: 'count_prices([4, 4, 6], 4, 4)', expected: '2' }
+      - { name: no exact limits, call: 'count_prices([1, 3, 5], 2, 4)', expected: '1' }
+      - { name: reversed limits, call: 'count_prices([1, 2, 3], 3, 1)', expected: '0' }
+      - { name: empty input, call: 'count_prices([], 1, 5)', expected: '0' }
+      - name: few reads and no slice
+        code: |
+          class Prices:
+              reads = 0
+              def __len__(self):
+                  return 100_000
+              def __getitem__(self, i):
+                  assert isinstance(i, int), "No slice is needed"
+                  self.reads += 1
+                  assert self.reads <= 50, "Use binary search"
+                  return i * 2
+          assert count_prices(Prices(), 20, 199) == 90, "Check the bounds"
+
+  - id: urgent-orders
+    title: The next few deliveries
+    type: interview
+    difficulty: hard
+    prompt: |
+      `orders` is an iterator of pairs `(code, minute)`. Write `next_orders(orders, k)` to return the codes of the earliest `k` deliveries, earliest first. For equal minutes use alphabetical order of code. If there are fewer than `k` orders, return all the available codes. Assume `k >= 0`.
+
+      Use `heapq` to avoid sorting the entire input when `k` is small. For zero, leave the iterator untouched.
+    starter: |
+      def next_orders(orders, k):
+          return []
+    solution: |
+      from heapq import nsmallest
+
+
+      def next_orders(orders, k):
+          first = nsmallest(k, orders, key=lambda order: (order[1], order[0]))
+          return [code for code, minute in first]
+    hints:
+      - The function `nsmallest` accepts a `key` just like `sorted`.
+      - Build a pair with the minute first and the code second.
+    explanation: |
+      The pair settles both the main order and the tie. With a small `k` and a long iterator, `nsmallest` keeps only a small selection while reading the input. The last comprehension takes out the codes.
+    tests:
+      - { name: two earliest including a tie, call: 'next_orders(iter([("Z", 4), ("B", 2), ("A", 2)]), 2)', expected: '["A", "B"]' }
+      - { name: time before code, call: 'next_orders([("A", 8), ("Z", 1)], 5)', expected: '["Z", "A"]' }
+      - { name: no orders, call: 'next_orders(iter([]), 3)', expected: '[]' }
+      - name: zero needs no input
+        code: |
+          orders = iter([("A", 10)])
+          assert next_orders(orders, 0) == [], "No orders requested"
+          assert next(orders, None) == ("A", 10), "Leave the iterator untouched"
