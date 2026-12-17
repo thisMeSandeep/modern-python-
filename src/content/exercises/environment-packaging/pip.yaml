@@ -1,0 +1,73 @@
+items:
+  - id: install-one
+    title: Install one release
+    type: concept
+    difficulty: easy
+    prompt: |
+      In a fresh environment, install release 25.0 of packaging. Check the installed version and location.
+    hints:
+      - "Use the same interpreter for both commands."
+    explanation: |
+      Run `python -m pip install "packaging==25.0"` followed by `python -m pip show packaging`. Check that the location lies inside your project environment.
+
+  - id: compatible
+    title: Which releases fit?
+    type: concept
+    difficulty: easy
+    prompt: |
+      Among 2.3.1, 2.4.0 and 3.0.0, which satisfy `~=2.3`? Which satisfy `~=2.3.0`?
+    hints:
+      - "Write each rule as a lower and upper bound."
+    explanation: |
+      The first rule allows at least 2.3 and below 3. It accepts 2.3.1 and 2.4.0. The second stops before 2.4, so only 2.3.1 qualifies.
+
+  - id: restore
+    title: Remove and restore a package
+    type: concept
+    difficulty: medium
+    prompt: |
+      Record the packages in your practice environment, remove packaging and restore the original installation from the file.
+    hints:
+      - "Freeze before uninstalling."
+    explanation: |
+      ```bash
+      python -m pip freeze > requirements.txt
+      python -m pip uninstall packaging
+      python -m pip install -r requirements.txt
+      python -m pip check
+      ```
+
+      Use a new file for this exercise. Confirm the version with `python -m pip list`. A clean environment gives a stronger test of the file.
+
+  - id: indirect
+    title: A surprise in the requirements file
+    type: concept
+    difficulty: medium
+    prompt: |
+      You installed one reporting tool. Four distributions appear in `pip freeze`. Can you remove the other three lines and still guarantee the same versions next month?
+    hints:
+      - "Consider the requirements of the reporting tool itself."
+    explanation: |
+      The other packages may be indirect dependencies. Inspect `python -m pip show` for each distribution. A direct requirement alone may allow newer indirect versions on a future install. Keep the tested pins for an application snapshot.
+
+  - id: find-wheel
+    title: A compiler error
+    type: concept
+    difficulty: medium
+    prompt: |
+      A colleague using a different Python version receives a compiler error while installing a package. How can you check whether pip can find a compatible wheel for release 25.0 of packaging?
+    hints:
+      - "Ask pip to accept only binary distributions."
+    explanation: |
+      Run `python -m pip download --no-deps --only-binary=:all: "packaging==25.0"` with that interpreter. A downloaded wheel confirms a match. Otherwise check the index, package version, Python support and platform before installing a compiler.
+
+  - id: resolve
+    title: Find a common release
+    type: concept
+    difficulty: hard
+    prompt: |
+      One tool needs `>=2.1,<3` and another needs `>=2.5,<4`. Available versions are 2.2, 2.6 and 3.1. Choose a release. What changes if a third tool needs `>=3`?
+    hints:
+      - "Intersect all the ranges before looking at the available files."
+    explanation: |
+      The shared range is `>=2.5,<3`. Only 2.6 fits. Adding the third requirement leaves no solution. Look for a compatible release of one tool or isolate independent tools in separate environments. Running the installs one after another can leave a broken environment.

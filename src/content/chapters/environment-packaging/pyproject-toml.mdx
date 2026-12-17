@@ -1,0 +1,198 @@
+---
+title: pyproject.toml
+summary: Describe an installable Python project, separate its dependencies and configure the tools that work on it.
+runtime: local
+outcomes:
+  - Write project metadata and an installed command.
+  - Separate required packages, optional features and development tools.
+  - Explain which settings reach someone installing a wheel.
+prerequisites:
+  - environment-packaging/uv
+  - files/json-csv-toml
+concepts:
+  - { id: a-complete-project-file, title: "Project metadata" }
+  - { id: three-kinds-of-dependency, title: "Requirements, extras and groups" }
+  - { id: install-a-command, title: "Project scripts" }
+  - { id: how-the-project-is-built, title: "Build dependencies and backend" }
+  - { id: configure-development-tools, title: "Tool tables" }
+  - { id: what-a-consumer-receives, title: "Declared ranges and lock files" }
+---
+
+You use pytest to check a release comparison tool. A colleague wants to run the command without installing a test runner. Someone else wants colour in the terminal. The three installations can share one project description.
+
+## A complete project file
+
+Create a directory called `release-desk` and save this file as `pyproject.toml` at its top level. The [next chapter](/learn/environment-packaging/building-and-publishing/) supplies the README and source files before we install it.
+
+```toml
+[project]
+name = "release-desk"
+version = "0.1.0"
+description = "Compare two Python project releases"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = ["packaging>=24"]
+
+[project.optional-dependencies]
+colour = ["rich>=13"]
+
+[dependency-groups]
+test = ["pytest>=8"]
+dev = [{ include-group = "test" }, "ruff", "mypy"]
+
+[project.scripts]
+release-desk = "release_desk:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+```
+
+[TOML](/learn/files/json-csv-toml/) groups settings into tables. Each heading starts a table. The keys that follow belong to it until the next heading. Keep `dependencies` under `[project]`. Moving it below a different heading changes its meaning.
+
+| Field | Purpose |
+| --- | --- |
+| `name` | Distribution name used by installers |
+| `version` | Release identifier used to compare versions |
+| `description` | Short summary for an index listing |
+| `readme` | File containing the longer description |
+| `requires-python` | Interpreter versions the project supports |
+| `dependencies` | Requirements for a normal installation |
+
+The project requires Python 3.14 or later. A local `.python-version` can request one interpreter within that range. Only promise versions you intend to test.
+
+To inspect the actual file, run `python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['name'])"` from its directory. The shorter examples below each read a small extract.
+
+<Example title="Inspect the project table" runtime="local">
+
+```python
+import tomllib
+
+data = tomllib.loads("""
+[project]
+name = "release-desk"
+version = "0.1.0"
+requires-python = ">=3.14"
+""")
+project = data["project"]
+print(project["name"], project["version"])
+print(project["requires-python"])
+```
+
+```text
+release-desk 0.1.0
+>=3.14
+```
+
+</Example>
+
+## Three kinds of dependency
+
+Ask who needs a package and when.
+
+1. Every user compares versions, so `packaging` belongs in `project.dependencies`.
+2. A user who requests coloured output needs `rich`. The `colour` **extra** gives users a named set of optional dependencies. Import Rich only on the code path that uses it.
+3. Contributors run the tests. The `test` **dependency group** holds pytest. The `dev` group includes that group and two more tools.
+
+<Example title="Find the requirements for an extra" runtime="local">
+
+```python
+import tomllib
+
+data = tomllib.loads("""
+[project]
+dependencies = ["packaging>=24"]
+
+[project.optional-dependencies]
+colour = ["rich>=13"]
+
+[dependency-groups]
+test = ["pytest>=8"]
+""")
+project = data["project"]
+print(project["dependencies"] + project["optional-dependencies"]["colour"])
+print(data["dependency-groups"]["test"])
+```
+
+```text
+['packaging>=24', 'rich>=13']
+['pytest>=8']
+```
+
+</Example>
+
+Extras travel in the distribution metadata. [PEP 735](https://peps.python.org/pep-0735/) groups stay in the source project. Installing a wheel cannot request the project's `test` group as an extra.
+
+After adding the source files, try these alternatives from the project root.
+
+```bash
+uv sync --no-dev
+uv sync --no-dev --extra colour
+uv sync --no-dev --group test
+uv sync
+```
+
+uv includes the `dev` group by default. The third command installs the test group without the rest of the development tools. Each sync can remove previously selected extras or groups. To add another test dependency and update the lock file together, use `uv add --group test pytest-cov`.
+
+## Install a command
+
+The entry `release-desk = "release_desk:main"` gives the installed command a name. The part before the colon is an importable module. The part after it is a callable that the installer-generated command invokes without arguments.
+
+<Example title="Read a command target" runtime="local">
+
+```python
+import tomllib
+
+data = tomllib.loads("""
+[project.scripts]
+release-desk = "release_desk:main"
+""")
+target = data["project"]["scripts"]["release-desk"]
+module, function = target.split(":")
+print(module)
+print(function)
+```
+
+```text
+release_desk
+main
+```
+
+</Example>
+
+Write `main` without parentheses in the file. The function can read [command-line arguments](/learn/stdlib/system-and-cli/) and return an integer exit code. Reinstall or sync after changing a command name so the installer can recreate the script.
+
+## How the project is built
+
+A **build frontend** such as `build` reads `[build-system]`. It normally creates a temporary environment and installs the packages listed in `requires`. It then calls the **backend**, the code named by `build-backend`, to make the distribution files.
+
+Hatchling is needed to build this project. The installed comparison command uses `packaging`. Adding Hatchling to the runtime dependencies would make every user install a build tool unnecessarily.
+
+## Configure development tools
+
+Each tool defines its own settings under `[tool]`.
+
+- Ruff uses `target-version` when checking Python syntax and `line-length` when formatting.
+- pytest looks in `tests` when run without an explicit test path under the usual project settings.
+- mypy checks types for the selected Python version. Its strict mode enables a set of additional checks.
+
+Writing a tool table does not install that tool. Here the `dev` group supplies the commands. A misspelt key can be valid TOML and still fail when a tool reads it.
+
+## What a consumer receives
+
+A **library** shares an environment with other people's code. Declare the range your code actually supports. An unnecessary exact pin can prevent someone from installing two compatible libraries together. Add an upper bound when you know later releases break compatibility.
+
+An **application** usually controls its whole deployment. Commit a lock file and use `uv sync --locked` to install the tested selection. Libraries can also lock their own development environment. A person installing the library's wheel resolves the published requirements in their own environment.
+
+For example, a lock may select `packaging==25.0` while the wheel allows `packaging>=24`. Both statements can be true at the same time. The [packaging guide](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) covers other metadata such as authors and project links.

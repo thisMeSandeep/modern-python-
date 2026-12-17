@@ -1,0 +1,74 @@
+items:
+  - id: layout
+    title: Find the import package
+    type: concept
+    difficulty: easy
+    prompt: |
+      A distribution called `fare-check` uses the conventional src layout. Give the path to its package initialiser and the Python import.
+    hints:
+      - "A hyphen cannot appear in an import name."
+    explanation: |
+      Create `src/fare_check/__init__.py` and use `import fare_check`. Distribution names and import names serve different purposes.
+
+  - id: artifacts
+    title: Two files in dist
+    type: concept
+    difficulty: easy
+    prompt: |
+      Which file would you install directly, a `.whl` or a `.tar.gz`? Why test both?
+    hints:
+      - "Think about what a build frontend needs."
+    explanation: |
+      Install a compatible wheel directly. The source archive supports rebuilding, including for systems where a suitable wheel is unavailable. Running `python -m build` normally builds the wheel from the source archive and can catch missing source files.
+
+  - id: bump
+    title: Choose three releases
+    type: concept
+    difficulty: medium
+    prompt: |
+      Starting independently from 2.5.4, choose versions for a compatible calculation fix, a new optional flag and removal of an existing command under semantic versioning.
+    hints:
+      - "Reset the numbers to the right of the component you increase."
+    explanation: |
+      Use 2.5.5 for the fix, 2.6.0 for the flag and 3.0.0 for the removal. Describe how to replace the removed command in the changelog.
+
+  - id: missing-file
+    title: An absent template
+    type: concept
+    difficulty: medium
+    prompt: |
+      A report reads a template during development but fails after installation. How can you distinguish a missing file from a wrong working directory?
+    hints:
+      - "Inspect the archive before changing the code."
+    explanation: |
+      List the wheel with `python -m zipfile -l` followed by its path. If the template is absent, check the source archive and backend inclusion rules. If it is present inside the package, load it through `importlib.resources`. Rebuild and test from outside the checkout.
+
+  - id: test-index
+    title: A dependency missing on TestPyPI
+    type: concept
+    difficulty: medium
+    prompt: |
+      Your practice wheel depends on packaging. TestPyPI does not have the required release. Install the wheel without asking a resolver to choose packages across two indexes.
+    hints:
+      - "Use a fresh environment and separate the two installations."
+    explanation: |
+      Install the known dependency from PyPI first. Replace the example distribution name with yours.
+
+      ```bash
+      python -m pip install "packaging>=24"
+      python -m pip install --index-url https://test.pypi.org/simple/ --no-deps "your-unique-name==0.1.0"
+      python -m pip check
+      ```
+
+      This assumes packaging is the only required dependency. Run the installed command to check its behaviour too.
+
+  - id: trust
+    title: Review a publishing workflow
+    type: concept
+    difficulty: hard
+    prompt: |
+      A workflow builds and uploads on every pull request with a permanent token. Redesign it so a release can publish the files that passed tests.
+    hints:
+      - "Separate building from the job allowed to request an identity token."
+    explanation: |
+      Run tests and builds without publishing credentials. For an approved release, transfer the tested archives to a protected publishing job. Register the exact repository, workflow and environment as a trusted publisher on the intended index. Give only that job permission to request an identity token. Retire the old upload token.

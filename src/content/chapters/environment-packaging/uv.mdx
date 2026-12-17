@@ -1,0 +1,183 @@
+---
+title: uv
+summary: Use uv to choose Python, manage project dependencies and run tools or individual scripts.
+runtime: local
+outcomes:
+  - Create a project and keep its environment in step with the lock file.
+  - Choose between a project dependency, an isolated tool and a script dependency.
+  - Recognise when a pip-compatible command is useful.
+prerequisites:
+  - environment-packaging/pip
+concepts:
+  - { id: install-python-with-uv, title: "uv python install" }
+  - { id: start-a-project, title: "uv init and uv run" }
+  - { id: add-and-remove-dependencies, title: "uv add and uv remove" }
+  - { id: resolve-and-install, title: "uv lock and uv sync" }
+  - { id: work-with-a-requirements-file, title: "uv pip compatibility" }
+  - { id: run-a-tool-once, title: "uvx" }
+  - { id: a-script-with-its-own-requirements, title: "Inline metadata and PEP 723" }
+  - { id: choose-a-workflow, title: "pip, Pipenv, Poetry and conda" }
+---
+
+A colleague sends you a project. Which Python should you install? Which libraries did they test together? **uv** is a tool that can manage the interpreter, project files and installed packages for you.
+
+## Install Python with uv
+
+Open a new terminal outside the earlier projects. Follow the [uv installation instructions](https://docs.astral.sh/uv/getting-started/installation/) for your operating system. If you already have uv, check it with `uv --version`.
+
+```bash
+uv python install 3.14
+uv python list --only-installed
+uv python find 3.14
+```
+
+The first command requests a managed Python installation. The second shows the installed interpreters uv can find. The third prints the path it selects for this request. You can repeat the first command with another minor version without replacing the system Python.
+
+## Start a project
+
+Build a report that lists releases in version order. Run these commands in a directory where you keep projects.
+
+```bash
+uv init --no-package --python 3.14 release-report
+cd release-report
+uv run python --version
+```
+
+`--no-package` suits an application you run directly from its directory. The [packaging chapter](/learn/environment-packaging/building-and-publishing/) shows how to make an installable command.
+
+| File or folder | What it tells you |
+| --- | --- |
+| `.python-version` | The Python version requested for local work |
+| `pyproject.toml` | Project details, supported Python versions and requirements |
+| `uv.lock` | The releases and files selected by the resolver |
+| `.venv/` | The environment on this computer |
+
+`uv run` prepares the project environment when needed and starts the command inside it. You do not have to activate it first. Save this check as `where.py` and run `uv run python where.py`.
+
+<Example title="Check the interpreter chosen for the project" runtime="local">
+
+```python
+from pathlib import Path
+import sys
+
+print(Path(sys.prefix).name)
+print(sys.version_info[:2])
+```
+
+```text
+.venv
+(3, 14)
+```
+
+</Example>
+
+## Add and remove dependencies
+
+```bash
+uv add "packaging>=24,<26"
+```
+
+Open `pyproject.toml` and look for `dependencies`. Compare the range there with the exact version of `packaging` recorded in `uv.lock`. Save the following code as `main.py` and run `uv run python main.py`.
+
+<Example title="Put releases in order" runtime="local">
+
+```python
+from packaging.version import Version
+
+releases = ["2.10", "2.9", "2.10rc1"]
+print(sorted(releases, key=Version))
+```
+
+```text
+['2.9', '2.10rc1', '2.10']
+```
+
+</Example>
+
+Suppose you try a library for coloured terminal output and decide that plain text is enough.
+
+```bash
+uv add rich
+uv tree
+uv remove rich
+uv tree
+```
+
+Compare the two trees. `uv remove` updates the declaration, the lock file and the project environment. A dependency needed by another package can remain in the tree.
+
+## Resolve and install
+
+**Locking** selects compatible releases and records them. **Synchronising** installs the selected packages into the project's environment. These are separate operations even though `uv add` normally does both.
+
+```bash
+uv lock
+uv sync --locked
+uv run --locked python main.py
+```
+
+- `uv lock` updates the lock file if necessary. It usually keeps existing compatible selections. Use `uv lock --upgrade-package packaging` when you deliberately want to try a newer allowed release.
+- `uv sync` brings the environment into line with the project. By default it can remove extra packages you installed by hand.
+- `--locked` requires an up-to-date lock file. It catches a missing lock update in an automated test run.
+
+Commit `pyproject.toml`, `uv.lock` and the agreed `.python-version` with the code. Leave `.venv` on your computer. A colleague can now run `uv sync --locked` in a fresh checkout. Review lock file changes with the dependency change that caused them.
+
+## Work with a requirements file
+
+For an existing [pip project](/learn/environment-packaging/pip/) with `requirements.txt`, open a separate directory containing that file.
+
+```bash
+uv venv --python 3.14
+uv pip install -r requirements.txt
+uv pip list
+uv pip check
+```
+
+The `uv pip` interface implements many familiar pip operations. It can work without pip installed in the environment. These commands change the environment directly. They do not add requirements to `pyproject.toml`. Use `uv add` for dependencies you want to keep in a uv project.
+
+## Run a tool once
+
+Back in `release-report`, run a code checker on the file you wrote.
+
+```bash
+uvx ruff check main.py
+```
+
+`uvx` is short for `uv tool run`. It runs a command in an isolated tool environment. It is useful for occasional checks. If everyone must use the same tool version, add the tool to a [development group](/learn/environment-packaging/pyproject-toml/) and run it with `uv run`. A test runner that imports your project also belongs in its environment.
+
+## A script with its own requirements
+
+For a single script you send to a colleague, put the requirements inside the file. Save this as `latest.py` and run `uv run latest.py`.
+
+<Example title="Choose the latest stable release" runtime="local">
+
+```python
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["packaging>=24,<26"]
+# ///
+
+from packaging.version import Version
+
+versions = [Version(s) for s in ["1.9", "1.10", "2.0rc1"]]
+print(max(v for v in versions if not v.is_prerelease))
+```
+
+```text
+1.10
+```
+
+</Example>
+
+[PEP 723](https://peps.python.org/pep-0723/) defines this comment block. uv reads it and prepares a separate environment for the script, even inside a project. Running `python latest.py` directly treats the block as comments and requires an existing installation of `packaging`. For repeatable script runs, use `uv lock --script latest.py` and keep the resulting lock file alongside the script.
+
+## Choose a workflow
+
+| Situation | A reasonable starting point |
+| --- | --- |
+| A small project already has a requirements file | `venv` and pip, or `uv pip` |
+| A team keeps a `Pipfile` and `Pipfile.lock` | Pipenv |
+| The project uses Poetry for its lock file and releases | Poetry |
+| You need native libraries and other languages from conda channels | conda |
+| You want one tool for Python versions, scripts and a locked project | uv |
+
+Check a project's README before introducing a second lock file. The [uv project guide](https://docs.astral.sh/uv/guides/projects/) describes the files and commands in more detail.

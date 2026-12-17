@@ -1,0 +1,85 @@
+items:
+  - id: initialise
+    title: A version checker, part 1. Create the project
+    type: concept
+    difficulty: medium
+    prompt: |
+      Start an installable project called `version-pick` with uv and Python 3.14. Add packaging as a runtime dependency and pytest in a group called `test`. Check the installed command target.
+    hints:
+      - "Use the package option and name the build backend explicitly."
+    explanation: |
+      ```bash
+      uv init --package --build-backend hatchling --python 3.14 version-pick
+      cd version-pick
+      uv add packaging
+      uv add --group test pytest
+      uv sync --locked --group test
+      ```
+
+      Check `pyproject.toml`. The `version-pick` script should point to `version_pick:main`. Look for packaging under `project.dependencies` and pytest under `dependency-groups.test`. Keep the lock file.
+
+  - id: test
+    title: A version checker, part 2. Test the command
+    type: concept
+    difficulty: hard
+    prompt: |
+      Accept one or more version strings and print the greatest using Python package version ordering. Add tests for 1.9 against 1.10 and a final release against its release candidate.
+    hints:
+      - "Let argparse require at least one value. Use Version as the comparison key."
+    explanation: |
+      Replace `src/version_pick/__init__.py` with this code.
+
+      ```python
+      import argparse
+
+      from packaging.version import Version
+
+
+      def greatest(values: list[str]) -> str:
+          return max(values, key=Version)
+
+
+      def main() -> None:
+          parser = argparse.ArgumentParser()
+          parser.add_argument("versions", nargs="+")
+          args = parser.parse_args()
+          print(greatest(args.versions))
+      ```
+
+      Create `tests/test_pick.py`.
+
+      ```python
+      from version_pick import greatest
+
+
+      def test_numbers():
+          assert greatest(["1.9", "1.10"]) == "1.10"
+
+
+      def test_candidate():
+          assert greatest(["2.0", "2.0rc1"]) == "2.0"
+      ```
+
+      Run `uv run --locked --group test pytest -q`. The comparison key parses each version while `max` returns the original string.
+
+  - id: install
+    title: A version checker, part 3. Deliver the wheel
+    type: concept
+    difficulty: hard
+    prompt: |
+      Build a wheel. Install it in a new environment outside the repository. Check that the command compares 1.9 and 1.10 correctly and that pytest was left behind.
+    hints:
+      - "Select the clean environment explicitly when installing and checking its packages."
+    explanation: |
+      From the project root, use a fresh destination directory.
+
+      ```bash
+      uv build --wheel
+      uv venv --python 3.14 ../consumer
+      uv pip install --python ../consumer dist/version_pick-0.1.0-py3-none-any.whl
+      uv pip check --python ../consumer
+      uv pip list --python ../consumer
+      cd ..
+      ```
+
+      On macOS or Linux run `consumer/bin/version-pick 1.9 1.10`. In PowerShell run `.\consumer\Scripts\version-pick.exe 1.9 1.10`. Expect `1.10`. The package list should include packaging and version-pick. pytest belongs only to the source project's test group. Running the installed command outside the checkout checks that the wheel supplied the code.

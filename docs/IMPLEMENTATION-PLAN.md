@@ -97,7 +97,7 @@ Write the chapters in curriculum order.
 - [x] 16. Performance and Optimisation (4)
 - [x] 17. Design Patterns and Pythonic Practices (4)
 - [x] 18. Important Standard Library Modules (6)
-- [ ] 19. Environment, Dependencies and Packaging (5)
+- [x] 19. Environment, Dependencies and Packaging (5)
 - [ ] 20. Popular Third-Party Libraries (1)
 - [ ] 21. Interview Preparation (6)
 

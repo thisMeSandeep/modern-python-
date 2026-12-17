@@ -1,0 +1,72 @@
+items:
+  - id: create-reports
+    title: Create a reports environment
+    type: concept
+    difficulty: easy
+    prompt: |
+      In a new reports folder, create `.venv` with Python 3.14. Which part of the command chooses the Python version?
+    hints:
+      - "Choose the interpreter before -m."
+    explanation: |
+      Run `python3.14 -m venv .venv` on macOS or Linux or `py -3.14 -m venv .venv` on Windows. The interpreter before `-m` creates the environment. The last argument is just the directory name.
+
+  - id: second-shell
+    title: A second terminal
+    type: concept
+    difficulty: easy
+    prompt: |
+      Activate the environment. Open a second terminal in the same directory. How can you tell if it uses the same Python?
+    hints:
+      - "Compare the executable paths."
+    explanation: |
+      Run `python -c "import sys; print(sys.executable)"` in both terminals. Activation changes one shell. In the second shell run `source .venv/bin/activate` in Bash or `.\.venv\Scripts\Activate.ps1` in PowerShell if necessary.
+
+  - id: prefix-check
+    title: Inside or outside?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Write a short program that detects whether Python is running inside a standard virtual environment. Try it before and after activation.
+    hints:
+      - "Compare the two installation prefixes."
+    explanation: |
+      ```python
+      import sys
+
+      print(sys.prefix != sys.base_prefix)
+      ```
+
+      A different prefix means Python is using a virtual environment. A terminal prompt alone cannot establish which interpreter an editor started.
+
+  - id: scheduled
+    title: A scheduled report
+    type: concept
+    difficulty: medium
+    prompt: |
+      A scheduler runs from a different folder. Run `/home/asha/reports/daily.py` with its environment on Linux without activating it.
+    hints:
+      - "Give absolute paths for both files."
+    explanation: |
+      Use `/home/asha/reports/.venv/bin/python /home/asha/reports/daily.py`. The selected interpreter supplies the packages. Set the working directory separately if the program reads relative paths.
+
+  - id: managed
+    title: A protected installation
+    type: concept
+    difficulty: medium
+    prompt: |
+      A package install reports an externally managed environment. A colleague suggests running the same command as administrator. How would you install the dependency for this project?
+    hints:
+      - "Start with a project directory you own."
+    explanation: |
+      Create a project environment, activate it and check `python -m pip --version`. Install with `python -m pip install packaging` once the path points inside the project. This leaves the operating system in control of its own packages.
+
+  - id: migration
+    title: Move a project to a new computer
+    type: concept
+    difficulty: hard
+    prompt: |
+      A copied project contains source, `requirements.txt` and an old `.venv`. The copied commands refer to a path on the previous computer. Recover the project and explain what to commit.
+    hints:
+      - "Check for any source files saved inside the old environment before setting it aside."
+    explanation: |
+      Keep the source and requirements. Set aside the old environment, install the supported interpreter and create a fresh `.venv`. Activate it, run `python -m pip install -r requirements.txt` and test the program. Installed commands may contain absolute paths. Commit the source, dependency file and ignore rules. Leave the environment out of Git.

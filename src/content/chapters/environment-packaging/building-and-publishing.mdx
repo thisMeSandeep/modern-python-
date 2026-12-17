@@ -1,0 +1,250 @@
+---
+title: Building and Publishing Packages
+summary: Build a wheel and a source archive, test the installed command and prepare a release for TestPyPI.
+runtime: local
+outcomes:
+  - Lay out an installable package under src.
+  - Build both distributions and check their contents in a clean environment.
+  - Choose a release version and plan a safe upload.
+prerequisites:
+  - environment-packaging/pyproject-toml
+  - modules/packages
+concepts:
+  - { id: put-the-package-under-src, title: "The src layout" }
+  - { id: choose-a-backend, title: "Hatchling, setuptools and uv_build" }
+  - { id: build-both-distributions, title: "build, wheel and sdist" }
+  - { id: test-an-installed-wheel, title: "A clean installation" }
+  - { id: prepare-a-release, title: "Semantic versioning, changelog and licence" }
+  - { id: practise-on-testpypi, title: "TestPyPI and PyPI" }
+  - { id: automate-a-release, title: "Trusted publishing" }
+---
+
+A program works on your computer because the source files are in the current directory. Will it still work when someone installs it? Build a distribution and try it from another directory to find out.
+
+## Put the package under src
+
+Start with the complete [pyproject.toml](/learn/environment-packaging/pyproject-toml/) from the previous chapter. Create these files. The example name is for local work. Choose your own distribution name before publishing.
+
+```text
+release-desk/
+    pyproject.toml
+    README.md
+    src/
+        release_desk/
+            __init__.py
+    tests/
+        test_releases.py
+```
+
+The `src` layout keeps the importable [package](/learn/modules/packages/) away from the repository root. This helps catch a missing installation. The distribution and command use a hyphen. Python code imports `release_desk` with an underscore.
+
+Write a short description and a sample command in `README.md`. Save the following code in `src/release_desk/__init__.py`.
+
+```python
+import argparse
+
+from packaging.version import Version
+
+
+def latest(first: str, second: str) -> str:
+    return str(max(Version(first), Version(second)))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("first")
+    parser.add_argument("second")
+    parser.add_argument("--colour", action="store_true")
+    args = parser.parse_args()
+    result = latest(args.first, args.second)
+    if args.colour:
+        from rich import print as show
+
+        show(f"[green]{result}[/green]")
+    else:
+        print(result)
+```
+
+The optional import runs only when someone requests colour. This small command assumes valid version strings. Before giving it to users, handle invalid versions and explain how to install the extra if Rich is missing.
+
+Save these checks in `tests/test_releases.py`.
+
+```python
+from release_desk import latest
+
+
+def test_numeric_order() -> None:
+    assert latest("2.9", "2.10") == "2.10"
+
+
+def test_final_release() -> None:
+    assert latest("1.0rc1", "1.0") == "1.0"
+```
+
+Run the following commands from the directory containing `pyproject.toml`.
+
+```bash
+uv sync
+uv run pytest -q
+uv run ruff check src tests
+uv run --extra colour mypy src
+uv run --extra colour release-desk 2.9 2.10 --colour
+```
+
+Both tests should pass. The command should print `2.10`. uv normally installs your own packaged project in **editable mode**, so edits to the source are visible during development. We still need to check the files a user receives.
+
+## Choose a backend
+
+Use one backend for the project. Keep the Hatchling configuration from the previous chapter for this walkthrough.
+
+| Backend | Build requirement | Backend name |
+| --- | --- | --- |
+| Hatchling | `hatchling` | `hatchling.build` |
+| setuptools | `setuptools` | `setuptools.build_meta` |
+| uv's build backend | `uv_build` | `uv_build` |
+
+Hatchling recognises the matching package under `src`. Many existing projects use setuptools, which also supports compiled extensions. `uv_build` suits conventional pure Python packages. Using uv to manage dependencies still leaves you free to choose the backend. When switching, review package discovery and data file settings as well.
+
+## Build both distributions
+
+Begin with a fresh output directory. If `dist` already contains older releases, move those files elsewhere before continuing.
+
+```bash
+uv run --with build python -m build
+uvx twine check dist/*
+```
+
+`--with build` makes the build frontend available for this command. By default `python -m build` creates the **source distribution** and then builds a **wheel** from that archive. This can reveal a file present in your checkout but missing from the source distribution.
+
+| File under `dist` | What to inspect |
+| --- | --- |
+| `release_desk-0.1.0.tar.gz` | Source, project metadata and files needed to rebuild |
+| `release_desk-0.1.0-py3-none-any.whl` | Installable package, command entry point and metadata |
+
+Twine checks the description for packaging problems. It does not run your program. List the actual contents using the standard library.
+
+```bash
+uv run python -m zipfile -l dist/release_desk-0.1.0-py3-none-any.whl
+uv run python -m tarfile -l dist/release_desk-0.1.0.tar.gz
+```
+
+Look for `release_desk/__init__.py` in the wheel and `pyproject.toml` in the source archive. Check for missing data files and accidental inclusions such as private configuration or credentials.
+
+Save this check in the project root as `inspect_wheel.py` and run `uv run python inspect_wheel.py` before changing directories.
+
+<Example title="Read the command from the built wheel" runtime="local">
+
+```python
+from zipfile import ZipFile
+
+with ZipFile("dist/release_desk-0.1.0-py3-none-any.whl") as wheel:
+    print("release_desk/__init__.py" in wheel.namelist())
+    entry = next(p for p in wheel.namelist() if p.endswith("/entry_points.txt"))
+    print(wheel.read(entry).decode().strip())
+```
+
+```text
+True
+[console_scripts]
+release-desk = release_desk:main
+```
+
+</Example>
+
+## Test an installed wheel
+
+Use an unused path for a second environment. Install the exact wheel into it. `--python` tells uv which environment to change.
+
+```bash
+uv venv --python 3.14 ../buyer
+uv pip install --python ../buyer dist/release_desk-0.1.0-py3-none-any.whl
+cd ..
+```
+
+On macOS or Linux run `buyer/bin/release-desk 2.9 2.10`. On Windows use `.\buyer\Scripts\release-desk.exe 2.9 2.10`. Check that the answer is `2.10` outside the project.
+
+Save this check beside the `buyer` directory. Run it with `buyer/bin/python check.py` or `.\buyer\Scripts\python.exe check.py`.
+
+<Example title="Check the installed release" runtime="local">
+
+```python
+from importlib.metadata import version
+from release_desk import latest
+
+print(version("release-desk"))
+print(latest("1.0rc1", "1.0"))
+```
+
+```text
+0.1.0
+1.0
+```
+
+</Example>
+
+If the command is missing, inspect `[project.scripts]` and the installed environment. If the command starts but cannot import the package, check the wheel contents and the module name in the entry point.
+
+## Prepare a release
+
+**Semantic versioning** communicates compatibility through three numbers once you have a stable public interface. For a command, that interface can include option names and output that other programs read.
+
+<Example title="Plan releases from the same stable version" runtime="local">
+
+```python
+major, minor, patch = (1, 4, 2)
+print(f"{major}.{minor}.{patch + 1}")
+print(f"{major}.{minor + 1}.0")
+print(f"{major + 1}.0.0")
+```
+
+```text
+1.4.3
+1.5.0
+2.0.0
+```
+
+</Example>
+
+Use a patch release for a compatible fix, a minor release for a compatible feature and a major release for a breaking change. Version `0.1.0` indicates early development. Explain your compatibility policy in the README. Python's [version rules](https://packaging.python.org/en/latest/specifications/version-specifiers/) also support pre-releases such as `1.0rc1`.
+
+Keep a `CHANGELOG.md` with each version, release date, user-visible changes and migration steps. Choose a licence you have the right to grant, include its text in `LICENSE` and declare the matching licence in the metadata. For example, a project released under MIT can put `license = "MIT"` and `license-files = ["LICENSE"]` under `[project]`. Check the built files again after any change.
+
+## Practise on TestPyPI
+
+[TestPyPI](https://test.pypi.org/) is a separate public practice index with its own accounts. [PyPI](https://pypi.org/) is the main index used by pip. A test upload is public too. Use only files you intend to share.
+
+1. Return to `release-desk`. Pick an available distribution name you control, for example by adding a unique suffix to `project.name`. Check the name on the intended index.
+2. If you keep the Python package named `release_desk`, tell Hatchling about the different name using the table below. Leave the script target as `release_desk:main`. Update the distribution name in the metadata check.
+3. Rebuild into an empty `dist`, check the files and repeat the clean installation with the new wheel name.
+
+```toml
+[tool.hatch.build.targets.wheel]
+packages = ["src/release_desk"]
+```
+
+For a manual practice upload, register on TestPyPI, verify your email, set up two-factor authentication and create a TestPyPI API token. Follow the [TestPyPI guide](https://packaging.python.org/en/latest/guides/using-testpypi/) for account setup. Run the upload only when you are ready to make those files public.
+
+```bash
+uvx twine upload --repository testpypi dist/*
+```
+
+If prompted for a username, use `__token__`. Paste the token at the password prompt. Keep it out of source files and command history. Revoke a temporary account-wide token after the exercise.
+
+Check the project page and test the published wheel in a new, activated virtual environment. Install the known dependency from the main index first. Replace `your-unique-name` with your distribution name.
+
+```bash
+python -m pip install "packaging>=24"
+python -m pip install --index-url https://test.pypi.org/simple/ --no-deps "your-unique-name==0.1.0"
+python -m pip check
+release-desk 2.9 2.10
+```
+
+TestPyPI may lack dependencies. Here `--no-deps` is appropriate because you already installed the single required dependency. Check that the installed version and behaviour match the local wheel.
+
+A production upload is a separate decision. Twine's default upload target is PyPI. Use a separate PyPI account and credentials for a real release. Published filenames cannot simply be reused to replace a mistake. Correct the source, increase the version and build again.
+
+## Automate a release
+
+For regular releases, [trusted publishing](https://docs.pypi.org/trusted-publishers/) lets an index verify a workflow's identity using OpenID Connect. The workflow obtains a short-lived credential instead of keeping a long-lived upload token.
+
+For GitHub Actions, register the repository owner, repository, workflow filename and release environment with the intended index. Protect that environment with approval rules. Build and test in one job. Give only the publishing job `id-token: write` and have it publish the checked files from the build job. Keep publication away from untrusted pull requests. Configure trust separately for TestPyPI and PyPI.

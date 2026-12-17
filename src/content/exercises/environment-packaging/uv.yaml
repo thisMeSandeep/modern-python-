@@ -1,0 +1,83 @@
+items:
+  - id: new-project
+    title: Start a project
+    type: concept
+    difficulty: easy
+    prompt: |
+      Create an unpackaged application called `daily-rates` with Python 3.14. Check the interpreter without activation.
+    hints:
+      - "Use the Python option when initialising the project."
+    explanation: |
+      ```bash
+      uv init --no-package --python 3.14 daily-rates
+      cd daily-rates
+      uv run python --version
+      ```
+
+      Use `uv python install 3.14` first if you want to prepare a managed interpreter explicitly.
+
+  - id: add-remove
+    title: Try an output library
+    type: concept
+    difficulty: easy
+    prompt: |
+      Add Rich to the project, inspect its dependencies and remove it. Which files should you review?
+    hints:
+      - "Look at both the declaration and the resolved packages."
+    explanation: |
+      Run `uv add rich`, `uv tree` and `uv remove rich`. Review `pyproject.toml` and `uv.lock`. The first records the direct requirement while the second also records the packages Rich needs.
+
+  - id: sync
+    title: A fresh checkout
+    type: concept
+    difficulty: medium
+    prompt: |
+      A project contains committed metadata and a lock file. Set up its environment without rewriting the lock and run `main.py`.
+    hints:
+      - "Use the locked option on both commands."
+    explanation: |
+      Run `uv sync --locked` and `uv run --locked python main.py`. A stale lock should cause the check to fail. Reconcile the files in the development checkout before retrying.
+
+  - id: tools
+    title: A tool disappears
+    type: concept
+    difficulty: medium
+    prompt: |
+      You installed Ruff with `uv pip install ruff` inside a uv project. After a sync it disappears. Give an occasional and a permanent way to run it.
+    hints:
+      - "Decide whether the entire team needs the checker."
+    explanation: |
+      Run `uvx ruff check .` for an occasional check. For the team use `uv add --dev ruff` and `uv run ruff check .`. A direct environment change can be removed by a sync because it is absent from the project requirements.
+
+  - id: script
+    title: Send a single script
+    type: concept
+    difficulty: medium
+    prompt: |
+      Create `compare.py` with inline metadata for Python 3.14 or later and packaging 25.0. Print the larger of 1.9 and 1.10 using version ordering.
+    hints:
+      - "Put the metadata inside a script comment block."
+    explanation: |
+      ```python
+      # /// script
+      # requires-python = ">=3.14"
+      # dependencies = ["packaging==25.0"]
+      # ///
+
+      from packaging.version import Version
+
+      print(max(Version("1.9"), Version("1.10")))
+      ```
+
+      Run `uv run compare.py`. uv reads the script requirements independently of a surrounding project.
+
+  - id: lock-update
+    title: Review a dependency update
+    type: concept
+    difficulty: hard
+    prompt: |
+      A team wants the newest allowed release of packaging without asking for every dependency to be upgraded. Plan the update and the checks before committing.
+    hints:
+      - "A normal lock can keep a compatible selection."
+    explanation: |
+      Use `uv lock --upgrade-package packaging`, review the lock diff, run `uv sync --locked` and run the project tests with `uv run --locked`. Related requirements may also change. If the desired release is outside the declared range, check compatibility before changing that range.

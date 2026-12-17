@@ -1,0 +1,100 @@
+items:
+  - id: field
+    title: Find a misplaced key
+    type: concept
+    difficulty: easy
+    prompt: |
+      A file sets `dependencies = ["packaging"]` just below `[tool.ruff]`. Why is the library missing after installation?
+    hints:
+      - "Which table owns the key?"
+    explanation: |
+      That line sets a Ruff option. Move it under `[project]` before the next table heading. Read `tomllib.loads(text)["project"]["dependencies"]` to confirm its location.
+
+  - id: script-target
+    title: Register a command
+    type: concept
+    difficulty: easy
+    prompt: |
+      The package `reports` contains `cli.py` with a function `main()`. Register a command named `daily-report`.
+    hints:
+      - "Use a dotted import path before the colon."
+    explanation: |
+      ```toml
+      [project.scripts]
+      daily-report = "reports.cli:main"
+      ```
+
+      The installer creates a command that imports and calls the function. Reinstall the package after changing the entry point.
+
+  - id: classify
+    title: Who needs each package?
+    type: concept
+    difficulty: medium
+    prompt: |
+      Every run imports packaging. A colour option imports Rich. Contributors use pytest. Write their three declarations.
+    hints:
+      - "Only optional features requested by users belong in extras."
+    explanation: |
+      ```toml
+      [project]
+      dependencies = ["packaging"]
+
+      [project.optional-dependencies]
+      colour = ["rich"]
+
+      [dependency-groups]
+      test = ["pytest"]
+      ```
+
+      Merge these keys into the existing tables. The test group stays in the source project.
+
+  - id: include
+    title: Reuse a test group
+    type: concept
+    difficulty: medium
+    prompt: |
+      Define a test group with pytest and a dev group that includes the tests and mypy. How can you install the test group alone alongside the project?
+    hints:
+      - "Use an inline table to include a group."
+    explanation: |
+      ```toml
+      [dependency-groups]
+      test = ["pytest"]
+      dev = [{ include-group = "test" }, "mypy"]
+      ```
+
+      Use `uv sync --no-dev --group test`. Without `--no-dev`, uv normally includes the development group as well.
+
+  - id: build-tools
+    title: Three places for tools
+    type: concept
+    difficulty: medium
+    prompt: |
+      Put Hatchling, Ruff and a line length of 100 in their correct tables. Which of them will a wheel user need?
+    hints:
+      - "Separate building, installing development tools and configuring them."
+    explanation: |
+      ```toml
+      [build-system]
+      requires = ["hatchling"]
+      build-backend = "hatchling.build"
+
+      [dependency-groups]
+      dev = ["ruff"]
+
+      [tool.ruff]
+      line-length = 100
+      ```
+
+      Neither tool is required at runtime just because it helps produce or check the wheel.
+
+  - id: support
+    title: A lock file and a library
+    type: concept
+    difficulty: hard
+    prompt: |
+      A library declares `packaging>=24`. Its development lock selects 25.0. A customer uses 24.2 and encounters a missing function introduced in 25.0. Diagnose and repair the declaration.
+    hints:
+      - "Consider what a wheel installer reads."
+    explanation: |
+      The declaration allows 24.2. Either support that version in the implementation or raise the lower bound to `packaging>=25`. Test the lowest supported version as well as the locked environment. Release a corrected wheel with a new version. The development lock cannot enforce a minimum for customers.

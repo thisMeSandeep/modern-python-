@@ -1,0 +1,198 @@
+---
+title: pip and Dependency Basics
+summary: Install packages with the right interpreter, record versions and diagnose incompatible requirements.
+runtime: local
+outcomes:
+  - Install, inspect and remove a distribution with pip.
+  - Choose version ranges and reproduce an installation from a file.
+  - Distinguish a dependency conflict from a build failure.
+prerequisites:
+  - environment-packaging/virtual-environments
+concepts:
+  - { id: install-a-distribution, title: "python -m pip install" }
+  - { id: inspect-the-installation, title: "list, show and metadata" }
+  - { id: choose-acceptable-versions, title: "Version specifiers and pins" }
+  - { id: record-and-restore-the-packages, title: "requirements.txt and freeze" }
+  - { id: the-files-pip-downloads, title: "Wheels and source distributions" }
+  - { id: when-installation-fails, title: "Dependency conflicts" }
+---
+
+Your report compares software versions. Comparing strings puts `"2.10"` before `"2.9"`. The third-party library `packaging` understands Python's version rules. Let us install it for this project.
+
+## Install a distribution
+
+Start in an empty project with a fresh, activated [virtual environment](/learn/environment-packaging/virtual-environments/). Run these commands in your terminal. The installation needs an internet connection.
+
+```bash
+python -m pip --version
+python -m pip install "packaging==25.0"
+```
+
+**pip** installs Python software. By default it looks on the **Python Package Index**, or **PyPI**. Using `python -m pip` ties the installer to the same interpreter you use for `python daily.py`. A separate `pip` command on your path might belong to another installation.
+
+A **distribution** is what you install. An **import package** is what Python finds in an import statement. They often have the same name. One exception is the distribution `Pillow`, which provides `PIL`. Check the project's installation instructions before guessing a distribution name.
+
+Save the examples as separate Python files in your project. Avoid naming a file `packaging.py` because it can hide the installed package.
+
+<Example title="Compare two releases" runtime="local">
+
+```python
+from packaging.version import Version
+
+print("2.10" > "2.9")
+print(Version("2.10") > Version("2.9"))
+```
+
+```text
+False
+True
+```
+
+</Example>
+
+## Inspect the installation
+
+```bash
+python -m pip list
+python -m pip show packaging
+python -m pip check
+```
+
+`list` shows installed distributions and versions. `show` includes the location and declared requirements. `check` reports missing or incompatible installed dependencies. A successful check still leaves you to test your own code.
+
+<Example title="Read the installed distribution from Python" runtime="local">
+
+```python
+from importlib.metadata import version
+
+print(version("packaging"))
+```
+
+```text
+25.0
+```
+
+</Example>
+
+A **dependency** is another distribution a project needs. If you install a reporting library that requires a date library, pip normally installs both. The reporting library is a direct dependency of your program. The date library is a **transitive dependency** unless you also use it directly.
+
+## Choose acceptable versions
+
+A **specifier** limits which releases pip may select. Quote requirements on the command line because shells give special meanings to characters such as `>`.
+
+| Requirement | Meaning |
+| --- | --- |
+| `packaging` | Any version allowed by the installer and your Python |
+| `packaging==25.0` | Pin to a particular release |
+| `packaging>=24.2,<26` | At least 24.2 and below 26 |
+| `packaging!=24.1` | Exclude one release |
+| `packaging~=24.2` | At least 24.2 and below 25 |
+
+A comma means both conditions must hold. The number of components matters for `~=`.
+
+<Example title="Compare two compatible release clauses" runtime="local">
+
+```python
+from packaging.specifiers import SpecifierSet
+
+for rule in ("~=2.3", "~=2.3.0"):
+    allowed = SpecifierSet(rule)
+    print(rule, "2.3.4" in allowed, "2.4" in allowed)
+```
+
+```text
+~=2.3 True True
+~=2.3.0 True False
+```
+
+</Example>
+
+A **pin** helps keep the same release on another installation. A pin also keeps you on that release until you update it. Review updates and test them deliberately.
+
+## Record and restore the packages
+
+In the fresh environment where you installed only `packaging`, run the following command.
+
+```bash
+python -m pip freeze > requirements.txt
+```
+
+Open the file. For this exercise the line you need is below. You can also write the file by hand. Save it as UTF-8, especially if your shell uses a different encoding for redirected output.
+
+```text
+packaging==25.0
+```
+
+`freeze` records installed distributions, including indirect dependencies, with some installation tools omitted by default. It cannot tell which packages you meant to use. Running it in an old environment may include unrelated experiments. The redirection replaces an existing file.
+
+Now remove the package, confirm when prompted and restore it from the file.
+
+```bash
+python -m pip uninstall packaging
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+Uninstalling a distribution can leave its dependencies behind. Test the file in a new environment as well. A frozen list alone does not record the Python interpreter, operating system or every possible installation file.
+
+## The files pip downloads
+
+A **wheel** (`.whl`) contains files ready to install. A **source distribution**, often called an **sdist** (`.tar.gz`), contains files needed to build the project. If pip cannot find a suitable wheel, it may build one from source. Packages with compiled code can then need a compiler and system libraries.
+
+```bash
+python -m pip download --only-binary=:all: --no-deps "packaging==25.0" -d downloads
+```
+
+This downloads just the selected wheel without installing it. The last three parts of a wheel name identify supported Python versions, the binary interface and the platform.
+
+<Example title="Read a wheel name" runtime="local">
+
+```python
+from packaging.utils import parse_wheel_filename
+
+name, release, build, tags = parse_wheel_filename(
+    "packaging-25.0-py3-none-any.whl"
+)
+print(name, release)
+print(sorted(str(tag) for tag in tags))
+```
+
+```text
+packaging 25.0
+['py3-none-any']
+```
+
+</Example>
+
+Here `py3-none-any` describes a Python 3 wheel with no specific binary interface or platform requirement. The project's declared minimum Python version still applies.
+
+## When installation fails
+
+Suppose two tools need the same library. One requires a release below 2. The other needs at least 2. No release can satisfy both.
+
+<Example title="Check the candidates available for a project" runtime="local">
+
+```python
+from packaging.specifiers import SpecifierSet
+
+first = SpecifierSet(">=1.5,<2")
+second = SpecifierSet(">=2")
+available = ["1.5", "1.9", "2.0", "2.1"]
+print([v for v in available if v in first and v in second])
+```
+
+```text
+[]
+```
+
+</Example>
+
+pip's **resolver** searches for a compatible set of releases. Try a conflict without changing the environment.
+
+```bash
+python -m pip install --dry-run "packaging<25" "packaging>=25"
+```
+
+Read the requirements named in the error. Try a newer version of the tool that needs the older library, relax an unnecessary pin or use separate environments for independent programs. Skipping dependency installation cannot make incompatible code work together.
+
+If pip reports *No matching distribution*, check the name, index, Python version and platform. If a build starts and fails, look for the first missing compiler or header in the build log. The [pip guide](https://pip.pypa.io/en/stable/user_guide/) explains the installation options.
