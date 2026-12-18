@@ -64,6 +64,15 @@ print(round(line_total(900, 1), 2))
 - The indented block is the **body**.
 - `line_total(10, 5)` is a **call**. The values `10` and `5` are the **arguments**.
 
+Let us follow what happens on the line `line_total(10, 5)`, step by step:
+
+1. Python sees the name `line_total` followed by brackets, so it calls the function.
+2. It matches the arguments to the parameters in order: `price` becomes `10`, and `quantity` becomes `5`. It is as if the function started with `price = 10` and `quantity = 5`.
+3. It runs the body. `price * quantity * 1.18` gives `59.0`.
+4. `return` sends `59.0` back. The whole call `line_total(10, 5)` is now replaced by that value, so the line becomes `print(round(59.0, 2))`.
+
+The second call does the same with `900` and `1`. The parameters get new values for each call, and nothing is kept from the last one.
+
 Python does not run the body when it reads the definition. It runs the body each time you call the function. For this reason, a function must be defined before the line that calls it runs.
 
 Names of functions follow the same style as variables: small letters with underscores. Since a function does something, start the name with a verb, or say what it gives back: `send_email`, `line_total`, `is_valid`.

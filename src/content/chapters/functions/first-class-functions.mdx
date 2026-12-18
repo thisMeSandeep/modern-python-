@@ -118,7 +118,55 @@ Finished: b.pdf
 
 ## Lambda
 
-Sometimes the function is so small that a `def` with a name is more text than the idea needs. `lambda` creates a function in one expression.
+Look at the `is_long` function above. It has a name, a `def` line and a `return` line, but the real work is one small expression: `len(word) > 5`. And we used it exactly once, to pass it to `count_matching`. Giving it a name and three lines feels like more ceremony than the idea deserves.
+
+This happens a lot when you pass functions around. You need a tiny function, right here, for one job, and never again. For this, Python gives you `lambda`: a way to write a small function in a single expression, without a name.
+
+### The syntax, piece by piece
+
+Here is a normal function, and the same function written as a lambda:
+
+```python
+def double(x):
+    return x * 2
+
+lambda x: x * 2
+```
+
+Read the lambda from left to right:
+
+- `lambda` is the keyword. It tells Python, "a function starts here". It plays the role of `def`, but there is no name after it.
+- `x` is the parameter, the same as `x` in `def double(x)`. You can have more than one, separated by commas: `lambda a, b: a + b`. You can also have none: `lambda: "hello"`.
+- `:` separates the parameters from the body.
+- `x * 2` is the body. It must be **one expression**, that is, something that produces a value. Python returns that value automatically. You never write `return` in a lambda.
+
+So `lambda x: x * 2` means "a function that takes `x` and gives back `x * 2`". That is the whole syntax.
+
+### A lambda is a function, so you call it like one
+
+A lambda creates a function object, exactly like `def` does. Nothing runs when you write it. The body runs only when somebody calls the function.
+
+<Example title="Calling a lambda">
+
+```python
+print(type(lambda x: x * 2).__name__)
+print((lambda x: x * 2)(5))
+print((lambda a, b: a + b)(3, 4))
+```
+
+```text
+function
+10
+7
+```
+
+</Example>
+
+The first line only creates the function and asks for its type, without calling it. The type is `function`, the same as for anything made with `def`. In the second line, the brackets around the lambda hold the function, and `(5)` calls it with `x = 5`. You will rarely call a lambda like this in real code. It is shown here only to prove that a lambda is an ordinary function.
+
+### Where lambdas are actually used
+
+The real home of a lambda is as an argument to another function. The most common case is the `key=` argument of `sorted`, `min` and `max`. `key` takes a function, and calls it on every item to decide what to compare.
 
 <Example title="A small key function">
 
@@ -136,14 +184,20 @@ print(max(products, key=lambda product: len(product[0]) * product[1]))
 
 </Example>
 
-`lambda product: product[1]` is the same as this function, without a name:
+Each product is a tuple of a name and a price. By default, `sorted` compares tuples by their first item, so it would sort by name. We want to sort by price.
+
+`lambda product: product[1]` is a function that takes one product and gives back its price. `sorted` calls it on every product, gets `900`, `10` and `200`, and sorts by those numbers. It is exactly the same as writing this, only without the name:
 
 ```python
 def price_of(product):
     return product[1]
+
+print(sorted(products, key=price_of))
 ```
 
-Before the colon are the parameters. After it is **one expression**, whose value is returned automatically. You do not write `return`.
+The `max` line works the same way. For each product, the lambda calculates the length of the name multiplied by the price, and `max` returns the product with the largest result.
+
+Notice that `product` is just a parameter name. You could write `lambda p: p[1]` and it would work the same. Choose a name that tells the reader what one item is.
 
 ## The limits of lambda
 

@@ -47,7 +47,14 @@ Namaste, Ravi!
 
 </Example>
 
-`make_greeter` has finished long before `hello("Asha")` is called. But `greet` uses the name `greeting` from the function around it, so Python keeps this name for it. A function together with the outer names that it uses is a **closure**.
+Follow the program in order:
+
+1. `make_greeter("Hello")` runs. Inside it, `greeting` is `"Hello"`. The `def greet` line creates a new function, but does not run it. `return greet` hands that function back, and `make_greeter` ends.
+2. The returned function gets the name `hello`. So `hello` is a function, not a string.
+3. `make_greeter("Namaste")` does the same again, with `greeting` as `"Namaste"`, and the new function is called `namaste`.
+4. `hello("Asha")` runs the body of `greet`. It needs `greeting`, and finds `"Hello"`.
+
+Step 4 is the surprising one. `make_greeter` finished in step 1, and normally its local names would be gone. But `greet` uses the name `greeting` from the function around it, so Python keeps that name alive for it. A function together with the outer names that it uses is a **closure**. You can think of it as a function that carries a small bag with it, and the bag holds the outer names it needs.
 
 Each call of `make_greeter` creates new local names. So `hello` and `namaste` do not disturb each other.
 
@@ -138,6 +145,8 @@ print(example()())
 ```
 
 </Example>
+
+`example()()` has two pairs of brackets. The first call runs `example`, which returns the function `show`. The second pair calls `show`. By that time, `price` was already changed to `99`, and `show` reads the name only now.
 
 This is called **late binding**. Usually you do not notice it, because the outer name does not change any more.
 

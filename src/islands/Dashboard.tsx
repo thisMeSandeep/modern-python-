@@ -1,4 +1,4 @@
-import { bookmarks, completed } from '../lib/learner';
+import { bookmarks } from '../lib/learner';
 
 export interface ChapterInfo {
   id: string;
@@ -7,25 +7,14 @@ export interface ChapterInfo {
   href: string;
 }
 
-/** Progress on the home page. A new visitor does not see it. */
+/** Bookmarks on the home page. Completion shows as a tick beside each chapter. */
 export default function Dashboard({ chapters }: { chapters: ChapterInfo[] }) {
   const byId = new Map(chapters.map((chapter) => [chapter.id, chapter]));
-  const find = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
-
-  const done = find(completed.value);
-  const saved = find(bookmarks.value);
-  if (!done.length && !saved.length) return null;
+  const saved = bookmarks.value.flatMap((id) => byId.get(id) ?? []);
+  if (!saved.length) return null;
 
   return (
     <section class="dashboard" aria-label="Your learning">
-      <div>
-        <h2 class="label">Progress</h2>
-        <progress value={done.length} max={chapters.length} aria-label="Chapters completed" />
-        <p>
-          {done.length} of {chapters.length} {chapters.length === 1 ? 'chapter' : 'chapters'}{' '}
-          completed
-        </p>
-      </div>
       <ChapterList title="Bookmarks" chapters={saved} />
     </section>
   );

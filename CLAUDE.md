@@ -80,3 +80,14 @@ Update this list if a name changes.
 - No idioms, clichés, filler introductions, repeated conclusions or placeholder text.
 - Simple must still be technically correct.
 - Use modern Python. Mention the version for any feature newer than 3.12.
+
+**Teaching for beginners**
+
+Assume the reader has never studied Python. Write like an experienced developer talking to a colleague at the next desk: warm, direct, "you" and "we".
+
+- Start each concept with the problem it solves, often from code the reader has just seen. Then introduce the feature as the answer.
+- Before using new syntax, take it apart piece by piece: each keyword, symbol and part, and what it does. Show the familiar equivalent next to it (for example, a `lambda` beside the `def` it replaces).
+- After each example, walk through what happened, line by line where needed. Never show code and move on.
+- Build from first principles to real use: what it is, a tiny example, then where it is actually used.
+- Small plain analogies are welcome when they are accurate. Questions as headings ("Why does this matter?") are fine.
+- Keep sentences short. Being thorough is more important than being brief, but do not pad.

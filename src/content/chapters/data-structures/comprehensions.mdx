@@ -50,7 +50,22 @@ print(with_tax)
 
 </Example>
 
-The form is `[expression for name in iterable]`. Read it from the `for`: "for each price in prices, take price times two".
+Both give the same list, but the second one is a single line. Let us take it apart and match each piece with the loop above it.
+
+```python
+with_tax = [price * 2 for price in prices]
+#           ^^^^^^^^^ ^^^^^^^^^^^^^^^^^^^^
+#           what to   the same for loop
+#           keep      as before
+```
+
+- The square brackets `[ ]` say "build a new list". They replace `with_tax = []`.
+- `for price in prices` is exactly the `for` line of the loop, without the colon. It goes through the list and gives each item the name `price`.
+- `price * 2`, at the front, is what goes into the new list for each item. It replaces `with_tax.append(price * 2)`.
+
+So the general form is `[expression for name in iterable]`. The odd part for beginners is the order: the result is written **first**, before the loop that produces it. A good way to read it is to start from the `for`: "for each price in prices, keep price times two". Then read the front part as "what goes in".
+
+Why have a second way to write the same loop? Because the loop needs four lines, and the reader has to read all four to find out that it only builds a list. The comprehension says it in one place: "a new list, made of `price * 2` for each price".
 
 The source can be any iterable, and the expression can call functions and methods:
 
@@ -77,6 +92,23 @@ A comprehension always creates a **new** list. The source does not change.
 ## Filtering items
 
 An `if` at the end keeps only the items for which the condition is true.
+
+The `if` part works like an `if` inside the loop. This comprehension:
+
+```python
+passed = [mark for mark in marks if mark >= 35]
+```
+
+is a short way of writing:
+
+```python
+passed = []
+for mark in marks:
+    if mark >= 35:
+        passed.append(mark)
+```
+
+Each mark is checked. Only the marks for which `mark >= 35` is true reach the front part and go into the new list.
 
 <Example title="Only some items">
 
@@ -196,7 +228,9 @@ print([taxed for p in prices if (taxed := price_with_tax(p)) > 200])
 
 </Example>
 
-The [walrus operator](/learn/data-types/operators/#the-walrus-operator) `:=` stores the value in `taxed` while the condition checks it. The result can then use `taxed` without calling the function again. This matters when the calculation is slow, such as a database query. Unlike the loop name, `taxed` still exists after the comprehension, with the last value it received.
+In the first line, `price_with_tax(p)` appears twice: once in the filter and once at the front. So the function runs twice for every price that passes.
+
+The second line uses the [walrus operator](/learn/data-types/operators/#the-walrus-operator) `:=`. Read `(taxed := price_with_tax(p)) > 200` in two steps: first call the function and give the result the name `taxed`, then compare that same value with `200`. Python checks the filter before it works out the front part, so when the front part runs, `taxed` already holds the value. The result can then use `taxed` without calling the function again. This matters when the calculation is slow, such as a database query. Unlike the loop name, `taxed` still exists after the comprehension, with the last value it received.
 
 The walrus operator makes a comprehension harder to read. If the calculation is cheap, calling it twice is fine. If the line becomes long, use a loop.
 
@@ -223,6 +257,17 @@ print(pairs)
 
 </Example>
 
+Two `for` parts in one line are hard to read at first. Write them as a normal loop, keeping the same order, and the meaning becomes clear. `[number for row in table for number in row]` is:
+
+```python
+flat = []
+for row in table:          # first for: each inner list
+    for number in row:     # second for: each number in that list
+        flat.append(number)
+```
+
+The front part, `number`, is what goes into the list, as always. The `for` parts are read from left to right, and each one is inside the one before it.
+
 A comprehension can also be **inside** another one. Then each item of the outer list is itself a list. This is the usual way to create a grid with separate rows:
 
 <Example title="A grid">
@@ -238,6 +283,10 @@ print(grid)
 ```
 
 </Example>
+
+Read it from the outside in. The outer comprehension is `[... for _ in range(2)]`: run twice, and build a list of two items. The name `_` is a normal name, but by convention it means "I do not need this value". Each of the two items is `[0] * 3`, which makes a new list `[0, 0, 0]`. Because the inner expression runs again for each row, each row is a **separate** list, so changing `grid[0][0]` changes only the first row.
+
+`[[0] * 3] * 2` looks similar, but it puts the **same** row in the list twice. A change to one row would then appear in both. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains why.
 
 ## Names stay inside
 
