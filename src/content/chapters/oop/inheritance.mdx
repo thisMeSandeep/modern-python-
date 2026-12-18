@@ -150,6 +150,14 @@ the limit is 300
 
 </Example>
 
+Look at the two methods of `LimitedAccount`:
+
+- In `__init__`, the parameter list has a lone `*` before `limit`. Everything after `*` must be passed by name, so the caller writes `limit=300`, never only `300`. This keeps the call readable.
+- `super().__init__(owner, balance)` runs the `__init__` of `Account` for this object. That sets `self.owner` and `self.balance` exactly as for a normal account. Then the next line adds the one new attribute, `self.limit`.
+- `withdraw` first checks the limit. If the amount is fine, `super().withdraw(amount)` runs the parent's `withdraw`, which lowers the balance. The subclass adds a check, but does not repeat the parent's work.
+
+Read `super()` as "the parent class, for this same object". `self` is still the `LimitedAccount` object, so the parent's code changes its balance.
+
 Do not write `Account.withdraw(self, amount)`. It works in simple cases, but it names the parent again, and it breaks with several parents.
 
 ## The forgotten initialiser

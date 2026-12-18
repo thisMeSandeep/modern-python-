@@ -78,6 +78,13 @@ Booked: 10
 
 </Example>
 
+`while True` would loop for ever, so how does the function end? Through `return`. Follow the two answers:
+
+- The user types `ten`. `int` raises a `ValueError` before `return` can run. The `except` block prints the message, and the loop starts again.
+- The user types `10`. `int` works, and `return` hands back `10`. A `return` ends the whole function at once, including the loop.
+
+So the only way out of the loop is a valid number.
+
 ## How an exception travels
 
 If a function does not catch an exception, the function ends, and the exception goes to the caller. If the caller does not catch it either, it goes one level higher. If nobody catches it, the program stops and shows the traceback.

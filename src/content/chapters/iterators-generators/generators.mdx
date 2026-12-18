@@ -26,7 +26,12 @@ A function that returns a list must create the whole list first. For a file with
 
 ## yield
 
-A function with `yield` in its body is a generator function.
+`yield` looks like `return`, and the two are related. Both send a value back to the caller. The difference is what happens next:
+
+- `return` sends a value and **ends** the function. Its local names are gone.
+- `yield` sends a value and **pauses** the function. Its local names stay. When the caller asks for the next value, the function continues from the line after the `yield`.
+
+Any function with `yield` anywhere in its body is a **generator function**. Python treats it differently from a normal function, as you will see below.
 
 <Example title="A countdown in four lines">
 
@@ -51,6 +56,15 @@ print(list(countdown(5)))
 ```
 
 </Example>
+
+Let us follow `for number in countdown(3)`:
+
+1. `countdown(3)` does not run the loop yet. It creates a generator, ready to start.
+2. The `for` loop asks for the first value. The body starts, `start` is `3`, and `yield start` hands `3` to the loop. The function pauses right there. The loop prints `3`.
+3. The loop asks again. The function continues after the `yield`: `start -= 1` makes it `2`, the `while` checks again, and `yield` hands out `2`.
+4. The same happens for `1`. On the next request, `start` becomes `0`, the `while` stops, and the function reaches its end. That tells the `for` loop that there are no more values, and the loop ends.
+
+`list(countdown(5))` does the same thing, but collects all the values into a list.
 
 In the [last chapter](/learn/iterators-generators/iterators/#your-own-iterator), the same iterator needed a class with three methods. A generator has `__iter__` and `__next__` automatically. `StopIteration` comes by itself when the function ends.
 
@@ -88,6 +102,8 @@ finished
 
 </Example>
 
+Read the output together with the code. `generator = orders()` printed nothing except our own `created`: the body has not started. The first `next` runs the body up to the first `yield`, so we see `opening` and then `pen`. The second `next` continues from there, prints `continuing`, and stops at the second `yield`. The third `next` runs to the end of the function. There is no more `yield`, so the generator is finished, and `next` returns the default value `"finished"` that we gave it.
+
 This is called **lazy evaluation**: nothing is calculated before it is needed. `return` ends a function. `yield` only interrupts it.
 
 ## Generator expressions
@@ -110,6 +126,8 @@ True
 ```
 
 </Example>
+
+`price * 2 for price in prices` inside `sum( )` looks like a list comprehension without the square brackets. It is a **generator expression**: it makes the values one by one, and `sum` adds each one as it arrives. No list of doubled prices is ever built. When the generator expression is the only argument of a function, you can leave out its own round brackets, so `sum((x for x in items))` is written `sum(x for x in items)`.
 
 `any` stops at the first true value, so the last price is never checked. Use an expression for one simple step, and a function with `yield` for everything else.
 
@@ -178,6 +196,10 @@ cap 200
 
 </Example>
 
+Read `above(parse(clean(lines)), 100)` from the inside out. `clean(lines)` makes a generator of clean lines. `parse(...)` takes that generator and makes a generator of `(name, amount)` pairs. `above(..., 100)` takes those pairs and keeps only the large ones. None of these lines runs any loop yet: we have only connected three generators, like pipes.
+
+The work starts when the `for` loop asks `large` for its first item. `above` asks `parse` for a pair, `parse` asks `clean` for a line, and `clean` takes lines from the list until it finds one that is not empty or a comment. That single line then travels through all three steps. Only after `bag 900` is printed does the next line start its journey.
+
 Each step does one thing, and can be checked alone. In place of the list, you can pass an open file. Then only one line is in memory at a time, even if the file has many gigabytes.
 
 ## Endless sequences
@@ -214,7 +236,14 @@ Never call `list`, `sum` or `max` on such a generator. They would run until the 
 
 ## Passing on with yield from
 
-`yield from` gives all items of another iterable. It replaces a loop with `yield`.
+Sometimes a generator wants to hand out all the items of another iterable, one by one. You could write a loop:
+
+```python
+for value in other:
+    yield value
+```
+
+`yield from other` means exactly this, in one line. It is most useful when a generator calls itself, as in the next example.
 
 <Example title="A nested list, made flat">
 
@@ -235,6 +264,8 @@ print(list(flatten([1, [2, [3, 4]], 5])))
 ```
 
 </Example>
+
+`flatten` goes through the list. A plain number is handed out with `yield item`. A nested list is handed to a new call of `flatten`, which flattens it in the same way, and `yield from` passes on every value that this inner call produces. So `[2, [3, 4]]` gives `2`, then the inner call for `[3, 4]` gives `3` and `4`.
 
 A common mistake is to write only `flatten(item)`. This creates a generator and throws it away, without running any code.
 

@@ -79,6 +79,12 @@ True False
 
 </Example>
 
+The syntax looks like a normal class, and it is one, with a special parent:
+
+- `class Status(Enum):` creates a class that inherits from `Enum`. That parent is what makes the class behave differently.
+- Each line inside, such as `PAID = "paid"`, defines one possible state. On the left is the **name** you use in code. On the right is the **value**, for example the text that you store in a database or a file.
+- You never call `Status(...)` to create a new state. The three states are created once, when the class is defined, and that is the complete list.
+
 `Status.PAID` is a **member**. It has a name and a value. The members are created once, and no others can be added. They are constants, so their names are written in capital letters.
 
 A misspelled name is now an error at once:

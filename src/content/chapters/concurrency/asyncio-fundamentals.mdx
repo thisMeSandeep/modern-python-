@@ -22,7 +22,16 @@ concepts:
   - { id: blocking-the-loop, title: Blocking calls }
 ---
 
-A shop needs the price of a book and the cost of delivering it. Two different services supply these amounts. While one service is preparing its answer, the same Python thread can ask the other one. The standard library module `asyncio` helps you arrange this.
+A shop needs the price of a book and the cost of delivering it. Two different services supply these amounts, and each one takes some time to answer. In a normal program, Python asks the first service and then sits idle until the answer arrives. Only then does it ask the second one. Most of the time is spent doing nothing.
+
+Think of a person making breakfast. They put water on to boil. They do not stand and stare at the pot. While the water heats, they cut the bread. When the water boils, they come back to it. One person, two jobs, and no time wasted on waiting.
+
+`asyncio` lets one Python program work like this. While one request is waiting for its answer, the program can start or continue another one. It does not make your calculations faster. It only stops the program from waiting idle. That is why it is useful for programs that wait a lot: for the network, for a database, for files.
+
+To make this work, Python needs to know **where** a function may pause and let something else run. That is what the two new keywords do:
+
+- `async def` defines a function that is allowed to pause. It is written like a normal `def`, with `async` in front.
+- `await` marks the exact place where it pauses: "I need this result. While it is not ready, let something else run."
 
 ## Calling an asynchronous function
 
@@ -54,6 +63,8 @@ Looking up the price
 ```
 
 </Example>
+
+Read the output in order. `request = price()` did **not** print `Looking up the price`. The body did not run. The next lines print `Called price` and `True`. Only at `await request` does the body run, print its message and return `450`.
 
 Here `price` is a **coroutine function**. Calling it creates a **coroutine object**, a calculation that can pause and continue later. At the first `print` after the call, the body has yet to start. `await request` runs it and gives us the value it returns.
 

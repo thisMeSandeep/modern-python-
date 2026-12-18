@@ -60,6 +60,12 @@ print(fast(90))
 
 </Example>
 
+Both functions calculate Fibonacci numbers, where each number is the sum of the two before it. The body `n if n < 2 else slow(n - 1) + slow(n - 2)` is a [conditional expression](/learn/control-flow/conditionals/#choosing-a-value): for `0` and `1`, return `n` itself, otherwise add the two smaller results.
+
+Why does `slow(20)` need 21,891 calls? Because it asks the same questions again and again. `slow(20)` calls `slow(19)` and `slow(18)`. But `slow(19)` also calls `slow(18)`, so `slow(18)` is worked out twice, `slow(17)` three times, and so on. The work almost doubles with each step.
+
+`fast` has the same body. The only difference is the line `@cache` above it. Now, the first time `fast(18)` is calculated, the result is stored. Every later call of `fast(18)` returns the stored value at once. So each number from 0 to 20 is calculated only once: 21 calculations.
+
 `slow(90)` would not finish in your lifetime. The decorator changes nothing in the idea of the function, only the number of calculations.
 
 `@cache` never deletes anything. `@lru_cache(maxsize=...)` has a limit. When it is full, it removes the result that was not used for the longest time. "LRU" stands for "least recently used".
@@ -206,6 +212,10 @@ sms: Test
 
 </Example>
 
+Read `partial(int, base=2)` as "the function `int`, with `base=2` already filled in". So `read_binary("1010")` is the same as `int("1010", base=2)`, which reads the text as a binary number and gives `10`.
+
+In the same way, `alarm` is `send` with `channel` set to `"sms"` and `urgent` set to `True`. `alarm("The door is open")` becomes `send("sms", "The door is open", urgent=True)`.
+
 Arguments without a name are filled from the left, and those with a name can still be replaced. `partial` stores the **value** at once. So in a loop, `partial(show, number)` does not have the [late binding problem](/learn/decorators-context-managers/closures/#functions-in-a-loop) of a `lambda`.
 
 ## Ready key functions
@@ -278,6 +288,8 @@ True
 
 </Example>
 
+`OPERATIONS[sign](int(left), int(right))` has two steps in one line. `OPERATIONS[sign]` looks up the sign and gives a function, for example `operator.mul` for `"*"`. The brackets after it call that function with the two numbers. So `calculate("6 * 7")` becomes `operator.mul(6, 7)`, which is `6 * 7`.
+
 A dictionary of functions is shorter than a long `if` chain. It is also safer than `eval`, which would run any code that a user enters.
 
 ## One name for several types
@@ -317,6 +329,14 @@ tea
 ```
 
 </Example>
+
+Take the syntax piece by piece:
+
+- `@singledispatch` above the first `show` makes it the **default** version. It is used for any type that has no version of its own, such as `str` and `int` here.
+- `@show.register` adds another version to the same `show`. Python looks at the type hint of the first parameter, `value: float`, to know which type this version is for.
+- The new versions are named `_`. The name does not matter, because you always call `show`. `_` is the usual name for "a name I will never use".
+
+So `show(3.14159)` finds the version for `float`, and `show([1, 2.5, "x"])` finds the version for `list`. That version calls `show` again on each item, and each item gets the right version.
 
 The first function is the general case. Each `register` adds a version for the type in its [annotation](/learn/typing/type-hints-basics/). The name `_` says that nobody calls these functions directly.
 

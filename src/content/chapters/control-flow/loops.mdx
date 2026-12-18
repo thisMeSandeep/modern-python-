@@ -144,6 +144,8 @@ for position, name in enumerate(names, start=1):
 
 </Example>
 
+Two new things happen in the `for` line. `enumerate(names, start=1)` gives pairs: `(1, "Asha")`, then `(2, "Ravi")`, then `(3, "Meera")`. And `for position, name in ...` has **two** names, separated by a comma. Python splits each pair, and gives the first part to `position` and the second part to `name`. This splitting is called **unpacking**. [Tuples and Unpacking](/learn/data-structures/tuples-and-unpacking/) covers it fully.
+
 Without `start`, the count begins at 0.
 
 `zip` goes through two or more collections together.
@@ -165,6 +167,8 @@ Bag: 900
 ```
 
 </Example>
+
+`zip` works like a zip on a jacket: it joins the two sides tooth by tooth. It takes the first item of each list, `("Pen", 10)`, then the second items, then the third. The loop unpacks each pair into `item` and `price`, as with `enumerate`.
 
 If one list is longer, `zip` stops at the end of the shortest one, and ignores the rest without a message. When the lengths must be equal, write `zip(items, prices, strict=True)`. Then a difference raises a `ValueError`.
 

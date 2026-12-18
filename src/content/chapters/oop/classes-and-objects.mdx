@@ -79,6 +79,16 @@ Asha 700
 - `self.owner` is an **attribute**: a name that belongs to this one object.
 - `deposit` is a **method**: a function that belongs to the class.
 
+Now follow what happens when the program runs, because a class has more moving parts than a function:
+
+1. The `class Account:` block runs once. It does not create any account. It only defines the type, together with its two methods, like a `def` defines a function without calling it.
+2. `Account("Asha", 500)` looks like a function call, and in a way it is. Python creates a new, empty `Account` object, and then calls `__init__` with that object as `self`, `"Asha"` as `owner` and `500` as `balance`.
+3. Inside `__init__`, `self.owner = owner` stores `"Asha"` **on the object**, under the name `owner`. `self.balance = balance` does the same for `500`. When `__init__` ends, Python gives the finished object back, and it gets the name `asha`.
+4. `asha.deposit(200)` calls the method `deposit`. Python passes `asha` as `self`, and `200` as `amount`. `self.balance += amount` changes the balance of this object from `500` to `700`.
+5. `asha.owner` and `asha.balance` read the two attributes back.
+
+The two leading and trailing underscores in `__init__` mark it as a **special method**: a name that Python itself calls at a certain moment. You never write `asha.__init__(...)`. Python calls it for you when an object is created.
+
 The class is the plan, and the objects are built from it. One plan is enough for a thousand accounts.
 
 Create all attributes in `__init__`, even if a value is not known yet. Then the reader sees in one place what an object contains.

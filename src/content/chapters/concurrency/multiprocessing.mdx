@@ -27,6 +27,10 @@ Run each example in this chapter from a file on your computer. Save it as `main.
 
 ## A separate process
 
+Why not use threads? Because in standard Python, only one thread at a time can run Python code, so threads do not make calculations faster. The [overview](/learn/concurrency/concurrency-overview/) explains this limit. Processes avoid it. Each process is a complete, separate copy of Python, with its own memory, so each one can keep a CPU core busy.
+
+The price is that processes do not share memory. Think of two cooks in two separate kitchens: they can both cook at full speed, but if one adds salt to their pot, the other pot does not change. To share anything, they must pass it explicitly.
+
 The original process is called the **parent**. A process it starts is a **child**. Each has its own Python interpreter and its own ordinary Python objects.
 
 <Example title="Whose list changed?" runtime="local">
@@ -58,7 +62,13 @@ Exit code 0
 
 </Example>
 
-As with a [thread](/learn/concurrency/threading/), `start` begins the work and `join` waits for it to finish. Here the child has its own list. The parent sees no change. Even if `add_sale` returned the new list, `join()` would still return `None`.
+Let us read the parts that are new:
+
+- `if __name__ == "__main__":` is the main guard. The code inside it runs only when you start this file directly. The next sections explain why it is required here.
+- `mp.get_context("spawn")` chooses how the child process is created. We come back to this below.
+- `ctx.Process(target=add_sale, args=(sales,))` works like `Thread`: the function to run, and its arguments as a tuple.
+
+As with a [thread](/learn/concurrency/threading/), `start` begins the work and `join` waits for it to finish. The surprise is in the output. The child printed a list with `300`, but the parent's list is unchanged. The child received a **copy** of `sales`, and added `300` to that copy, in its own kitchen. The parent sees no change. Even if `add_sale` returned the new list, `join()` would still return `None`.
 
 An exit code of zero means the process finished normally. An unhandled exception in the child gives a non-zero exit code. The parent must check it or use a pool that reports errors when you ask for results.
 

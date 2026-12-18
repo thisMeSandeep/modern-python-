@@ -49,6 +49,8 @@ TEA
 
 </Example>
 
+The new part is `[T]` between the name and the parameters. It declares a placeholder called `T`, a type that is not known yet. Python fills it in at each call, from the arguments. After that, `T` is used like any other type: `list[T]` is "a list of `T`", and `-> T` is "returns a `T`". The letter `T` is only a convention, short for "type".
+
 Read it like this: "For any type `T`: give me a list of `T` and one `T`, and you get a `T`." In the first call, `T` is `int`, so the checker allows `+ 1`. In the second call, `T` is `str`.
 
 Such a function is called **generic**. The square brackets after the name came with Python 3.12. Older code creates `T` separately:
@@ -92,6 +94,8 @@ Asha None
 ```
 
 </Example>
+
+`class Queue[T]:` declares the placeholder for the whole class, so every method can use `T`. `Queue[str]()` fills it in: this queue holds strings. The method `next` returns `T | None`, which means "a `T`, or `None` when the queue is empty".
 
 A checker now reports `names.add(5)`. Python itself does not: `Queue[str]()` creates a normal `Queue`.
 

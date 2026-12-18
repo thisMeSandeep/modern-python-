@@ -89,7 +89,13 @@ nothing left
 
 </Example>
 
-The loop continues where `next` stopped. The second argument of `next` is a default value. With it, there is no `StopIteration` at the end. A common use is the first match: `next((u for u in users if u.active), None)`.
+The loop continues where `next` stopped. The second argument of `next` is a default value. With it, there is no `StopIteration` at the end. A common use is to find the first match:
+
+```python
+first_active = next((user for user in users if user.active), None)
+```
+
+Read it in two parts. The inner part, `(user for user in users if user.active)`, is a generator expression that produces only the active users, one at a time. `next(..., None)` asks it for just **one** item. So Python checks users until it finds the first active one, and stops there. If there is no active user, `next` returns the default, `None`, instead of raising `StopIteration`. Here the generator expression needs its own brackets, because it is not the only argument of `next`.
 
 ## Iterable or iterator
 
@@ -193,6 +199,8 @@ print(list(countdown))
 ```
 
 </Example>
+
+Here is what `list(countdown)` does with this class. It calls `iter(countdown)`, and `__iter__` returns the object itself. Then it calls `next` again and again, which runs `__next__`. Each time, `__next__` remembers the current number in `value`, lowers `self.current` by one, and returns `value`: first `3`, then `2`, then `1`. On the fourth call, `self.current` is `0`, so `__next__` raises `StopIteration`, and `list` knows it is finished. The second `list(countdown)` gets nothing, because `self.current` is still `0`.
 
 Because the object follows the protocol, `list`, `sum`, `sorted`, unpacking and `for` all work with it. But it can be used only once, like every iterator.
 

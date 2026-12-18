@@ -32,6 +32,8 @@ Look at this line: `def send(user, items, when)`. Is `user` a name, a number or 
 def send(user: User, items: list[str], when: datetime | None = None) -> bool:
 ```
 
+Now the line answers the questions: `user` is a `User` object, `items` is a list of strings, `when` is a date and time or `None` (the `|` means "or"), and the function returns `True` or `False`. The rest of this chapter explains each part of this syntax.
+
 - **Readers** understand the function without its body.
 - **Your editor** suggests the right methods, and marks mistakes while you type.
 - **A type checker** finds errors before the program runs. [Static Type Checking in Practice](/learn/typing/static-type-checking/) shows this.
@@ -61,6 +63,18 @@ show(f"{price_with_tax(200)} rupees")
 ```
 
 </Example>
+
+Take the first line apart:
+
+```python
+def price_with_tax(price: int, percent: float = 18.0) -> float:
+```
+
+- `price: int` reads "the parameter `price`, which should be an `int`".
+- `percent: float = 18.0` has a hint **and** a default value. The hint comes first, then `= 18.0`.
+- `-> float` after the closing bracket reads "this function returns a `float`". The arrow is a minus sign and a greater-than sign.
+
+Remove the hints, and you get the line you already know: `def price_with_tax(price, percent=18.0):`. The hints add information. They do not change what the function does.
 
 A function without a result has the type `-> None`. A default value stands after the type, with spaces around `=`. You may pass an `int` where a `float` is expected.
 

@@ -22,7 +22,9 @@ concepts:
   - { id: when-nobody-can-continue, title: Deadlock }
 ---
 
-Two booking counters sell tickets for the same bus. Each can wait for a passenger's details independently. When they sell the last seat, they must agree on who gets it.
+Two booking counters sell tickets for the same bus. Each counter can wait for a passenger's details on its own, without holding up the other. But when they sell the last seat, they must agree on who gets it.
+
+A program with threads works in the same way. As the [overview](/learn/concurrency/concurrency-overview/) explained, a **thread** is one line of work inside a program. Every program starts with one, the main thread. You can start more, and each one runs its own function. While one thread waits (for the network, a file or a user), the others can keep working. Like the two counters, threads share the same memory, so they can see the same data. That is useful, and it is also the source of the bugs that this chapter teaches you to avoid.
 
 Run the examples in this chapter as Python files on your computer. The browser cannot start the worker threads. The exercises use small parts of the same programs that you can try separately.
 
@@ -54,6 +56,13 @@ Ready to print
 ```
 
 </Example>
+
+Step by step:
+
+1. `Thread(target=lookup, args=(42,))` creates a thread object. It only remembers what to run: the function `lookup`, with the argument `42`. Nothing runs yet.
+2. `worker.start()` begins the new thread. From this moment, two things happen at the same time: the new thread runs `lookup(42)`, and the main thread continues with the next line.
+3. `worker.join()` tells the main thread: "stop here, and wait until `worker` has finished". Without it, `Ready to print` could appear before the booking is confirmed.
+4. When `lookup` returns, the thread ends, `join` returns, and the main thread prints its message.
 
 `args` is a tuple of arguments. The comma in `(42,)` makes it a one-item tuple. The new thread calls `lookup(42)`. Meanwhile the main thread can do other work.
 

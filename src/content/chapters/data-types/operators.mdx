@@ -317,7 +317,21 @@ Too long: 24 characters
 
 </Example>
 
-Without it, you would calculate the length on a separate line before the `if`, or call `len` twice.
+Read `(length := len(message)) > 20` from the inside out:
+
+1. `len(message)` gives `24`.
+2. `length := ...` gives that value the name `length`. The whole bracket still has the value `24`, so the expression can go on.
+3. `24 > 20` is `True`, so the `if` block runs, and it can use `length`.
+
+Without it, you would write the same thing in two lines:
+
+```python
+length = len(message)
+if length > 20:
+    print(f"Too long: {length} characters")
+```
+
+Or you would call `len` twice: once in the condition and once in the message.
 
 Use it only when it removes a real repetition, and put brackets around it. In most cases, a separate line is clearer. You will see a better use for it with `while` in [Loops](/learn/control-flow/loops/).
 

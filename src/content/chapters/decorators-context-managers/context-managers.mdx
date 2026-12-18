@@ -76,7 +76,15 @@ inside orders
 
 </Example>
 
-The function pauses at `yield`, while your block runs. The value after `yield` goes to the name after `as`. There must be exactly one `yield`.
+Follow the order of events in `with section("Orders") as name:`:
+
+1. Python calls `section("Orders")`. Because of `@contextmanager`, the body does not run yet. Python only prepares it.
+2. The `with` statement starts the body. It prints `--- Orders ---` and reaches `yield title.lower()`.
+3. The function **pauses** at `yield`. The value after `yield`, `"orders"`, is given to the name after `as`, so `name` is `"orders"`.
+4. Now your indented block runs: `print("inside", name)`.
+5. When the block ends, the function continues after `yield`. The `finally` part prints `--- end ---`.
+
+So `yield` marks the place where your block runs. Everything above it is the set-up, everything below it is the clean-up. This is the same pausing that you saw in [generators](/learn/iterators-generators/generators/). There must be exactly one `yield`.
 
 ## Always use try and finally
 
@@ -197,6 +205,13 @@ False
 
 </Example>
 
+Here is how `with` uses the two methods:
+
+1. `Connection("shop")` creates a normal object. Nothing is connected yet.
+2. `with` calls `__enter__`. It marks the connection as open, prints a message, and returns `self`. That return value is what the name after `as` receives, so `connection` is the same object.
+3. The block runs, and sends the order.
+4. When the block ends, `with` calls `__exit__`. The three parameters describe an exception that happened in the block: its type, the exception object, and the traceback. Here there was no exception, so all three are `None`, and the message shows `error: None`.
+
 Use the class when the object also has other methods, or when you want to use it without `with`. In all other cases, `contextmanager` is shorter. Do not forget `return self` in `__enter__`. Without it, the name after `as` is `None`.
 
 The name `connection` still exists after the block. `with` does not create a new scope.
@@ -234,6 +249,8 @@ the program continues
 ```
 
 </Example>
+
+Read `__exit__` slowly. When `1 / 0` raises a `ZeroDivisionError`, the block stops at once, and `__exit__` receives `exc_type = ZeroDivisionError`. `issubclass(exc_type, self.error_type)` checks whether that type is the one we want to ignore, or a subclass of it. It is, so `__exit__` returns `True`, and Python forgets the exception. The program continues after the `with` block. If no exception happened, `exc_type` is `None`, and the method returns `False`.
 
 Look at the second line of the block: it is skipped. `with` does not jump back into the block. Return `True` only for errors that you really want to ignore. `return True` without a check would hide every bug.
 

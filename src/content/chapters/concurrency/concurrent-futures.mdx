@@ -27,7 +27,12 @@ For independent calls like these, start with `concurrent.futures`. It handles th
 
 ## An executor and a future
 
-An **executor** accepts calls and arranges for workers to run them. A **future** represents the result of one call. You can hold the future even while the work is still waiting to start.
+Think of a food court. You order at the counter, and you get a token straight away. The kitchen has a few cooks who take orders one after another. You do not stand at the counter while your food is being made. You keep the token, and when you need your food, you show it and collect it, waiting a little if it is not ready yet.
+
+`concurrent.futures` works the same way:
+
+- The **executor** is the counter together with the cooks. It accepts calls, and a fixed number of workers (threads or processes) run them.
+- A **future** is your token. It represents the result of one call. You get it at once, even while the work is still waiting to start, and you use it later to collect the result.
 
 <Example title="Submit a lookup and use the result later" runtime="local">
 
@@ -56,7 +61,9 @@ Finished True
 
 </Example>
 
-`submit(delivery, 42)` arranges a call to `delivery(42)`. It returns a future immediately. `result()` waits if necessary and gives you the return value. You can ask for it again without running the lookup a second time.
+`with ThreadPoolExecutor(max_workers=4) as pool:` opens the counter with four cooks: at most four calls run at the same time. `submit(delivery, 42)` places an order. Note that we pass the function and its argument separately. Writing `submit(delivery(42))` would run the lookup straight away in the main thread.
+
+So `submit(delivery, 42)` arranges a call to `delivery(42)`. It returns a future immediately. `result()` waits if necessary and gives you the return value. You can ask for it again without running the lookup a second time.
 
 A future starts **pending**. A worker takes it up and it becomes **running**. It then finishes with a value or an exception. A pending future can also be cancelled. `done()` is true for all three final outcomes.
 

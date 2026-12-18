@@ -84,8 +84,10 @@ print(list(dropwhile(lambda line: line.startswith("#"), ["# a", "# b", "x", "# c
 
 </Example>
 
-- `islice` works like `[start:stop:step]`, but without negative numbers.
-- `takewhile` stops at the first item that does not fit. `filter` would continue, and never end here.
+`numbers()` is an endless generator: 1, 2, 3, and so on for ever. That is why we need tools that take only a part of it.
+
+- `islice(numbers(), 3)` takes the first three items and stops asking. `islice(numbers(), 10, 16, 2)` skips the first ten items (1 to 10), then takes every second item until position 16. So it works like `[start:stop:step]`, but without negative numbers.
+- `takewhile(lambda n: n * n < 30, numbers())` keeps taking numbers as long as the lambda says `True`. At `6`, `6 * 6 = 36` is not less than 30, so it stops. `filter` would continue, and never end here.
 - `dropwhile` skips items at the beginning only. `# c` is kept.
 
 ## Neighbours and groups of equal size
@@ -111,7 +113,9 @@ for group in batched(["a", "b", "c", "d", "e"], 2):
 
 </Example>
 
-`pairwise`, from Python 3.10, gives each item together with the next one. It replaces `for i in range(len(x) - 1)`. `batched`, from Python 3.12, makes groups of equal size, and the last group may be smaller. It is useful for sending data to a service in portions of 100. With `strict=True` (from 3.13), an incomplete last group raises a `ValueError`.
+`pairwise(temperatures)` gives `(20, 23)`, `(23, 22)` and `(22, 27)`: each item together with the next one. The comprehension unpacks each pair into `before` and `after`, and keeps the difference. So the result is how much the temperature changed from one day to the next.
+
+`pairwise` is available from Python 3.10. It replaces `for i in range(len(x) - 1)`. `batched`, from Python 3.12, makes groups of equal size, and the last group may be smaller. It is useful for sending data to a service in portions of 100. With `strict=True` (from 3.13), an incomplete last group raises a `ValueError`.
 
 ## Grouping
 
@@ -147,6 +151,8 @@ Pune [10, 20]
 ```
 
 </Example>
+
+For each group, `groupby` gives two things: the key (`name`, the city) and an iterator over the items with that key (`group`). Inside the comprehension, `for _, amount in group` unpacks each sale tuple, ignores the city with `_`, and keeps the amount.
 
 Without sorting, `Pune` appears twice, because its sales are not next to each other. Sort with the **same key** first.
 

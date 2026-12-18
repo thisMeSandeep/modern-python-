@@ -247,6 +247,13 @@ Day(2027, 1, 1)
 
 </Example>
 
+`@classmethod` is a decorator, a line with `@` above a `def`. It changes what Python passes as the first argument. Follow `Day.from_text("2026-12-17")`:
+
+1. We call the method on the **class** `Day`, not on an object. There is no object yet.
+2. Because of `@classmethod`, Python passes the class `Day` itself as `cls`, and the text as `text`.
+3. `text.split("-")` gives `["2026", "12", "17"]`, and the three parts are unpacked into `year`, `month` and `day`.
+4. `cls(int(year), int(month), int(day))` is the same as `Day(2026, 12, 17)`. It creates a normal object through `__init__`, and the method returns it.
+
 Keep `__init__` simple, and let it take the final values. Put the conversion into a class method with a clear name. You know this style from `dict.fromkeys` and `datetime.fromisoformat`.
 
 Inside, use `cls(...)` and not `Day(...)`. If somebody later creates a subclass, `cls` is the subclass, and the method creates the right type.

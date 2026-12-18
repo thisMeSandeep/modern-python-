@@ -127,6 +127,12 @@ TypeError: Can't instantiate abstract class Push without an implementation for a
 
 </Example>
 
+Three new pieces appear here:
+
+- `class Sender(ABC):` inherits from `ABC`, a helper class from the `abc` module. It turns on the checking.
+- `@abstractmethod` above `def send` marks `send` as **required**. The method in `Sender` has only a docstring as its body, because `Sender` only says what must exist, not how it works.
+- Every subclass must now define its own `send`. `Email` does, so `Email()` works. `Push` wrote `send_message` by mistake, so `Push()` fails at once.
+
 The error now appears when the object is created, and it names the missing method. The abstract class is also documentation: here is the complete list of what a sender must do.
 
 In the chapter about inheritance, a method of the parent raised `NotImplementedError`. An abstract method is better, because the mistake is found before the first call.
@@ -217,6 +223,8 @@ Email: Hello
 ```
 
 </Example>
+
+The parts after the colons, such as `text: str` and `-> None`, are [type hints](/learn/typing/type-hints-basics/). They say which types a function expects and returns. `class Sender(Protocol):` describes a shape: "a sender is anything with a method `send` that takes a string".
 
 `Email` does not mention `Sender` at all. It fits, because it has a method `send` with the right parameters. So a protocol is duck typing in written form.
 

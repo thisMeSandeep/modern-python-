@@ -100,6 +100,10 @@ Sent P42
 
 </Example>
 
+Follow the program. The desk starts with an empty list of listeners. We add two functions to it: `message`, and `history.append`, the `append` method of the list `history`. When `dispatch("P42")` runs, the desk calls each listener with the code: `message("P42")` prints, and `history.append("P42")` stores the code. Then we remove `message`, so the second dispatch reaches only the history.
+
+The desk does not know what any listener does. It only knows that each one is something it can call with a code. That is the whole point: a new department adds itself to the list, and `dispatch` never changes.
+
 The desk can send the same event to a function and to a bound method such as `history.append`. Taking a tuple first fixes the list of recipients for this dispatch. A listener that removes itself will not make us skip the next listener.
 
 ### Several kinds of event

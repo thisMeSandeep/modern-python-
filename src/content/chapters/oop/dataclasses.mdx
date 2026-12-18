@@ -52,7 +52,24 @@ True
 
 </Example>
 
-Each line such as `name: str` defines a **field**. The decorator `@dataclass` reads the fields, and creates `__init__`, `__repr__` and `__eq__`.
+Each line such as `name: str` defines a **field**. Read it as "an attribute called `name`, which should hold a `str`". There is no `=` and no value: the value comes later, when an object is created.
+
+The decorator `@dataclass` reads the fields, and writes three methods for you. Without it, you would have to type this yourself:
+
+```python
+class Product:
+    def __init__(self, name, price):
+        self.name = name
+        self.price = price
+
+    def __repr__(self):
+        return f"Product(name={self.name!r}, price={self.price!r})"
+
+    def __eq__(self, other):
+        return (self.name, self.price) == (other.name, other.price)
+```
+
+That is why `Product("pen", 10)` works, why `print(pen)` shows the values, and why two products with the same values are equal. A normal class would print something like `<Product object at 0x...>`, and `==` would be `False`.
 
 Apart from this, it is a normal class. You can add methods and properties, and use inheritance.
 

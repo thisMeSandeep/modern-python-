@@ -112,7 +112,9 @@ print(shape.area)
 
 </Example>
 
-You write `shape.area` without brackets. If `area` were stored in `__init__`, it would be wrong after the width changes. A value that can be calculated from others should normally not be stored.
+`@property` is a [decorator](/learn/decorators-context-managers/decorators/): a line with `@` placed above a `def` that changes how the function is used. You do not need to know how decorators work yet. Here it only means: "when somebody reads `shape.area`, call this method and give them the result."
+
+So you write `shape.area` without brackets. If `area` were stored in `__init__`, it would be wrong after the width changes. A value that can be calculated from others should normally not be stored.
 
 Without a setter, a property can only be read:
 
@@ -164,11 +166,15 @@ pen = Product("pen", 10)
 pen.price = 12
 print(pen.price)
 
-for action in [lambda: setattr(pen, "price", -5), lambda: Product("ink", -1)]:
-    try:
-        action()
-    except ValueError as error:
-        print(error)
+try:
+    pen.price = -5
+except ValueError as error:
+    print(error)
+
+try:
+    Product("ink", -1)
+except ValueError as error:
+    print(error)
 ```
 
 ```text
@@ -178,6 +184,14 @@ price must not be negative, got -1
 ```
 
 </Example>
+
+This example has two methods with the same name, `price`, and that looks wrong at first. Take it piece by piece:
+
+- `@property` above the first `def price(self)` turns it into the **getter**: the method that runs when somebody **reads** `pen.price`. It returns the real value, which is stored under another name, `_price`.
+- `@price.setter` above the second `def price(self, value)` adds a **setter** to that same property: the method that runs when somebody **assigns** `pen.price = ...`. The value on the right side of `=` arrives as `value`. The name `price.setter` means "the setter of the property `price` that we just made", so the property must be defined first.
+- Both methods must have the same name, because together they form one property, `price`.
+
+So `pen.price = 12` does not store `12` directly. Python sees that `price` is a property, and calls the setter with `value = 12`. The setter checks the value, and stores it in `self._price`. `print(pen.price)` calls the getter, which returns `self._price`.
 
 The value is stored in `_price`, and the property `price` controls the access. Look at `__init__`: it assigns to `self.price`, **without** the underscore. So the check also runs for a new object, and the rule is written once.
 
