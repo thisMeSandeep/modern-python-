@@ -1,0 +1,225 @@
+items:
+  - id: what-comes-back
+    title: What comes back?
+    type: predict-the-output
+    difficulty: easy
+    prompt: Each line calls a built-in function. Think about the type of each result before you think about its value.
+    code: |
+      print(list("hi"))
+      print(set([2, 2, 1]))
+      print(list({"a": 1, "b": 2}))
+      print(sorted("cab"))
+      print(divmod(17, 5))
+      print(max([], default="none"))
+    output: |
+      ['h', 'i']
+      {1, 2}
+      ['a', 'b']
+      ['a', 'b', 'c']
+      (3, 2)
+      none
+    explanation: |
+      `list` goes through its argument item by item, so a string becomes characters and a dictionary gives its keys. `set` removes the repeated `2`. `sorted` always gives a list, even for a string. `divmod` gives the quotient and the remainder together as a tuple. `max` of an empty list would be a `ValueError`, but the `default` is used instead.
+
+  - id: price-list
+    title: Price list from two lists
+    type: implement
+    difficulty: easy
+    prompt: |
+      Write `price_list(names, prices)`. It returns a dictionary from each name to its price.
+
+      If the two lists have different lengths, the function must raise a `ValueError`, because some data is missing.
+
+      ```text
+      price_list(["pen", "bag"], [10, 900])   returns {"pen": 10, "bag": 900}
+      price_list(["pen", "bag"], [10])         raises ValueError
+      ```
+    starter: |
+      def price_list(names, prices):
+          pass
+    solution: |
+      def price_list(names, prices):
+          return dict(zip(names, prices, strict=True))
+    hints:
+      - '`zip` gives pairs, and `dict` accepts pairs.'
+      - '`zip` has an argument that makes different lengths an error.'
+    explanation: |
+      `dict(zip(names, prices))` builds the dictionary without a loop. Normal `zip` stops at the shortest list and drops the rest without a message. `strict=True` turns that silent loss into a `ValueError`.
+    tests:
+      - { name: builds the dictionary, call: 'price_list(["pen", "bag"], [10, 900])', expected: '{"pen": 10, "bag": 900}' }
+      - { name: accepts empty lists, call: 'price_list([], [])', expected: '{}' }
+      - { name: rejects different lengths, call: 'price_list(["pen", "bag"], [10])', raises: ValueError }
+
+  - id: used-up-pairs
+    title: The pairs that disappeared
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      `report` should print the number of students and then each name with its mark. It prints the count correctly, but no names. Fix it.
+    starter: |
+      def report(names, marks):
+          pairs = zip(names, marks)
+          print(len(list(pairs)), "students")
+          for name, mark in pairs:
+              print(name, mark)
+
+
+      report(["Asha", "Ravi"], [91, 78])
+    solution: |
+      def report(names, marks):
+          pairs = list(zip(names, marks))
+          print(len(pairs), "students")
+          for name, mark in pairs:
+              print(name, mark)
+
+
+      report(["Asha", "Ravi"], [91, 78])
+    hints:
+      - What kind of object does `zip` give? How many times can you go through it?
+      - Convert it to a list once, and use that list twice.
+    explanation: |
+      `zip` gives an iterator, and an iterator can be used only once. `list(pairs)` took all the pairs, so the loop found nothing. A list can be read as many times as you like. `len(zip(...))` without `list` would not work either, because an iterator has no length.
+    tests:
+      - { name: prints the count and every pair, stdout: "2 students\nAsha 91\nRavi 78\n" }
+
+  - id: safe-summary
+    title: Summary of possibly empty data
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `summary(amounts)`. It returns a tuple `(total, smallest, largest)`.
+
+      For an empty list, it must return `(0, None, None)` without an error. Do not use an `if` statement.
+
+      ```text
+      summary([120, 80, 45])   returns (245, 45, 120)
+      summary([])              returns (0, None, None)
+      ```
+    starter: |
+      def summary(amounts):
+          pass
+    solution: |
+      def summary(amounts):
+          return sum(amounts), min(amounts, default=None), max(amounts, default=None)
+    hints:
+      - '`sum([])` is already `0`.'
+      - '`min` and `max` accept a `default` for empty data.'
+    explanation: |
+      `min([])` and `max([])` raise a `ValueError`. The `default` argument gives a value for the empty case, so no `if` is needed. `sum` already starts from `0`.
+    tests:
+      - { name: summarises amounts, call: 'summary([120, 80, 45])', expected: '(245, 45, 120)' }
+      - { name: handles one amount, call: 'summary([7])', expected: '(7, 7, 7)' }
+      - { name: handles empty data, call: 'summary([])', expected: '(0, None, None)' }
+
+  - id: shift-letters
+    title: Shift the letters
+    type: implement
+    difficulty: medium
+    prompt: |
+      Write `shift(word, steps)` for a simple secret code. Each small letter from `a` to `z` moves forward by `steps` places in the alphabet. After `z`, it starts again from `a`. Other characters stay as they are.
+
+      ```text
+      shift("abc", 1)       returns "bcd"
+      shift("xyz", 3)       returns "abc"
+      shift("hi there", 2)  returns "jk vjgtg"
+      ```
+    starter: |
+      def shift(word, steps):
+          pass
+    solution: |
+      def shift(word, steps):
+          result = []
+          for char in word:
+              if "a" <= char <= "z":
+                  position = (ord(char) - ord("a") + steps) % 26
+                  char = chr(ord("a") + position)
+              result.append(char)
+          return "".join(result)
+    hints:
+      - '`ord(char) - ord("a")` gives the position of a letter, from 0 to 25.'
+      - '`% 26` brings a position after 25 back to the start. Then `chr` turns the number back into a letter.'
+    explanation: |
+      `ord` and `chr` change between characters and their code points. Working with the position from `0` to `25` makes the wrap-around a single `% 26`. Collecting the characters in a list and joining once is faster than adding strings in a loop.
+    tests:
+      - { name: shifts by one, call: 'shift("abc", 1)', expected: '"bcd"' }
+      - { name: wraps after z, call: 'shift("xyz", 3)', expected: '"abc"' }
+      - { name: keeps other characters, call: 'shift("hi there", 2)', expected: '"jk vjgtg"' }
+      - { name: shifting back undoes it, call: 'shift(shift("python", 5), -5)', expected: '"python"' }
+
+  - id: shadowed-name
+    title: The function that stopped working
+    type: fix-the-bug
+    difficulty: medium
+    prompt: |
+      This program should print the total and the unique cities. It fails with `TypeError: 'int' object is not callable`. Find the cause and fix it.
+    starter: |
+      orders = [("Pune", 250), ("Delhi", 900), ("Pune", 40)]
+
+      sum = 0
+      for city, amount in orders:
+          sum += amount
+      print(sum)
+
+      amounts = [amount for city, amount in orders]
+      print(sum(amounts) == 1190)
+      print(sorted(set(city for city, amount in orders)))
+    solution: |
+      orders = [("Pune", 250), ("Delhi", 900), ("Pune", 40)]
+
+      total = 0
+      for city, amount in orders:
+          total += amount
+      print(total)
+
+      amounts = [amount for city, amount in orders]
+      print(sum(amounts) == 1190)
+      print(sorted(set(city for city, amount in orders)))
+    hints:
+      - The error appears on a line that looks correct. Which name does that line use?
+      - A variable named like a built-in function hides that function.
+    explanation: |
+      `sum = 0` creates a variable that hides the built-in `sum`. Later, `sum(amounts)` tries to call the number `0`. Renaming the variable to `total` brings the built-in function back. The error appears far from the real mistake, which is why such names are dangerous.
+    tests:
+      - { name: prints the results, stdout: "1190\nTrue\n['Delhi', 'Pune']\n" }
+
+  - id: empty-checks
+    title: Every order is paid
+    type: predict-the-output
+    difficulty: medium
+    prompt: Remember how `any` and `all` treat empty data, and what `and` gives back.
+    code: |
+      orders = []
+      print(all(order["paid"] for order in orders))
+      print(any(order["paid"] for order in orders))
+      print(orders and all(order["paid"] for order in orders))
+      print(bool(orders) and all(order["paid"] for order in orders))
+    output: |
+      True
+      False
+      []
+      False
+    explanation: |
+      `all` of nothing is `True`, because no item is false. `any` of nothing is `False`, because no item is true. So "all orders are paid" is `True` for a day with no orders, which may be wrong for your program.
+
+      The last two lines add a check for empty data. `and` stops at the first falsy value and gives that value back, so the third line prints the empty list itself. `bool(orders)` makes the result a real `True` or `False`.
+
+  - id: choose-the-built-in
+    title: Which built-in function?
+    type: concept
+    difficulty: hard
+    prompt: |
+      Name the built-in function, with its arguments, that does each job without a loop. Say what it returns.
+
+      1. Find the longest word in `words`, or `""` if the list is empty.
+      2. Check whether at least one price in `prices` is above 1000.
+      3. Get the hours and minutes from `total_minutes`.
+      4. Get a new list of `scores` from highest to lowest, without changing `scores`.
+      5. Check whether `value` is an `int` or a `float`.
+      6. Read the attribute whose name is in the string `field` from `product`, with `None` if it is missing.
+    explanation: |
+      1. `max(words, key=len, default="")` returns the longest word. With equal lengths, it returns the first one.
+      2. `any(price > 1000 for price in prices)` returns `True` or `False`, and stops at the first expensive item.
+      3. `divmod(total_minutes, 60)` returns a tuple `(hours, minutes)`.
+      4. `sorted(scores, reverse=True)` returns a new list. `scores.sort()` would change the original and return `None`.
+      5. `isinstance(value, (int, float))` returns `True` or `False`. Note that it is also `True` for `True` and `False`, because `bool` is a kind of `int`.
+      6. `getattr(product, field, None)` returns the value or `None`.

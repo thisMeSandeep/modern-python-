@@ -15,6 +15,7 @@ concepts:
   - { id: removing-items, title: 'remove, pop and del' }
   - { id: searching-in-a-list, title: 'in, index and count' }
   - { id: sorting, title: sort and sorted }
+  - { id: reversing-copying-and-clearing, title: 'reverse, copy, clear and all list methods' }
   - { id: lists-inside-lists, title: Nested lists }
   - { id: the-cost-of-list-operations, title: Cost of operations }
 ---
@@ -202,6 +203,56 @@ print(marks)
 </Callout>
 
 Use `sorted` when you still need the original order, or when the items are not in a list. [Sorting and Searching](/learn/data-structures/sorting-and-searching/) shows how to sort by any rule.
+
+## Reversing, copying and clearing
+
+<Example title="reverse, copy and clear">
+
+```python
+marks = [67, 82, 45]
+backup = marks.copy()
+
+marks.reverse()
+print(marks, backup)
+print(backup[::-1])
+
+marks.clear()
+print(marks, backup)
+```
+
+```text
+[45, 82, 67] [67, 82, 45]
+[45, 82, 67]
+[] [67, 82, 45]
+```
+
+</Example>
+
+- `reverse` changes the list itself and gives `None`. `items[::-1]` and `reversed(items)` leave the list as it is.
+- `copy` gives a new list with the same items. Changing one list does not change the other. Inner lists are still shared, which [Shallow copies](/learn/data-structures/mutability-and-copying/#shallow-copies) explains.
+- `clear` removes every item. Other names for the same list see the empty list too. `marks = []` is different: it makes only `marks` point to a new list.
+
+These are all the methods that a list has:
+
+<Compare label="List methods">
+
+| Method               | What it does                                 | Gives back      |
+| -------------------- | -------------------------------------------- | --------------- |
+| `append(x)`          | Adds `x` at the end                          | `None`          |
+| `extend(xs)`         | Adds each item of `xs` at the end            | `None`          |
+| `insert(i, x)`       | Adds `x` before position `i`                 | `None`          |
+| `remove(x)`          | Removes the first `x`                        | `None`          |
+| `pop(i)`             | Removes the item at `i`, or the last one     | The item        |
+| `clear()`            | Removes every item                           | `None`          |
+| `index(x)`           | Finds the first position of `x`              | A number        |
+| `count(x)`           | Counts how often `x` appears                 | A number        |
+| `sort()`             | Sorts the list itself                        | `None`          |
+| `reverse()`          | Reverses the list itself                     | `None`          |
+| `copy()`             | Makes a shallow copy                         | A new list      |
+
+</Compare>
+
+The pattern is easy to remember: a method that changes the list gives `None`. Only `pop` changes the list and also gives a value. Functions such as `len`, `sum`, `min`, `max` and `sorted` are not methods, because they work with any collection. [Built-in Functions](/learn/data-structures/built-in-functions/) describes them.
 
 ## Lists inside lists
 

@@ -1,0 +1,331 @@
+---
+title: Built-in Functions
+summary: Know the built-in functions that every Python program uses, what each one returns, and the mistakes that come with them.
+runtime: browser
+outcomes:
+  - Create and convert collections with list(), tuple(), set() and dict().
+  - Use len, range, enumerate, zip, reversed and sorted correctly, and know which ones give an iterator.
+  - Summarise data with sum, min, max, any and all, including empty data.
+  - Work with numbers, characters and number bases using the built-in functions.
+  - Inspect an object with type, isinstance, dir, getattr and hasattr.
+prerequisites:
+  - data-structures/collections-and-choosing
+concepts:
+  - { id: always-available, title: What a built-in function is }
+  - { id: making-collections, title: 'list(), tuple(), set() and dict()' }
+  - { id: length-and-ranges, title: len and range }
+  - { id: going-through-items, title: 'enumerate, zip, reversed and sorted' }
+  - { id: totals-and-checks, title: 'sum, min, max, any and all' }
+  - { id: numbers-and-bases, title: 'abs, round, divmod, pow, bin and hex' }
+  - { id: characters-and-codes, title: ord and chr }
+  - { id: types-and-identity, title: 'type, isinstance, id, hash and callable' }
+  - { id: looking-inside-objects, title: 'help, dir, getattr and hasattr' }
+  - { id: built-ins-you-meet-later, title: Other built-in functions }
+---
+
+You have already used `print`, `len` and `int` many times. They are **built-in functions**: Python provides them, and they are ready in every program. This chapter collects the important ones in one place. For each one, you learn what it gives back and the mistake that people make with it most often.
+
+## Always available
+
+A built-in function needs no `import`. Python has about seventy of them, and a small group appears in almost every program. Learning this group well saves you from writing loops that one call could do.
+
+Some built-in names, such as `list`, `dict`, `int` and `str`, are really **types**. Calling a type creates a new value of that type, so people still call them built-in functions.
+
+Built-in names are not reserved words. If you write `list = [1, 2]`, your variable hides the function, and a later `list("abc")` fails. [Scope](/learn/functions/scope/#hiding-built-in-names) shows this mistake in detail. Never use `list`, `dict`, `sum`, `max`, `min`, `id`, `type` or `input` as your own names.
+
+## Making collections
+
+Each collection type is also a function that builds that collection from any **iterable**, which is anything that a `for` loop can go through.
+
+<Example title="Building collections from other values">
+
+```python
+print(list(range(4)))
+print(tuple("abc"))
+print(set([3, 1, 3, 2]))
+print(list({"pen": 10, "bag": 900}))
+
+names = ["pen", "bag"]
+prices = [10, 900]
+print(dict(zip(names, prices)))
+print(dict([("tea", 15), ("coffee", 30)]))
+print(list(), dict(), set())
+```
+
+```text
+[0, 1, 2, 3]
+('a', 'b', 'c')
+{1, 2, 3}
+['pen', 'bag']
+{'pen': 10, 'bag': 900}
+{'tea': 15, 'coffee': 30}
+[] {} set()
+```
+
+</Example>
+
+- `list(a_dict)` gives the **keys**, because a loop over a dictionary gives the keys.
+- `dict` accepts pairs, so `dict(zip(keys, values))` is the usual way to join two lists into a dictionary.
+- Without an argument, each call gives an empty collection. `set()` is the only way to write an empty set, because `{}` is an empty dictionary.
+- `list(items)` and `dict(prices)` give a new collection, but the items inside are shared. This is a **shallow copy**, explained in [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/#shallow-copies).
+
+These functions take **one** iterable and go through it item by item. So a string is split into characters, and a number is not accepted at all.
+
+<Example title="One iterable, not one item" raises="TypeError">
+
+```python
+print(sorted(set("banana")))
+print(set(["banana"]))
+print(list(42))
+```
+
+```text
+['a', 'b', 'n']
+{'banana'}
+TypeError: 'int' object is not iterable
+```
+
+</Example>
+
+To put one value into a new list, use brackets: `[42]` or `["banana"]`.
+
+`int()`, `float()`, `str()` and `bool()` convert single values. [None, Truthiness and Type Conversion](/learn/data-types/none-truthiness-conversion/#converting-values) covers them and the ways they fail.
+
+## Length and ranges
+
+`len` gives the number of items in any collection: characters in a string, keys in a dictionary, items in a set. It is fast, because every collection keeps its own size.
+
+`range(start, stop, step)` gives whole numbers from `start` up to, but not including, `stop`. [Loops](/learn/control-flow/loops/#counting-with-range) shows it in `for` loops. Outside a loop, it is useful to know that a range does not store its numbers.
+
+<Example title="A range is not a list">
+
+```python
+r = range(1, 10, 2)
+print(r)
+print(list(r))
+print(len(r))
+print(7 in r, 8 in r)
+print(list(range(5, 0, -1)))
+```
+
+```text
+range(1, 10, 2)
+[1, 3, 5, 7, 9]
+5
+True False
+[5, 4, 3, 2, 1]
+```
+
+</Example>
+
+A range calculates each number when it is needed. So `range(1_000_000_000)` takes almost no memory, and `in` and `len` on a range are calculated, not searched. To see the numbers, convert the range with `list`. To count down, use a negative step, and remember that `stop` is still left out.
+
+Use `len` for a number, not for a yes-or-no question. `if items:` is the usual way to ask whether a collection has anything in it. See [Truthy and falsy values](/learn/data-types/none-truthiness-conversion/#truthy-and-falsy-values).
+
+## Going through items
+
+[Loops](/learn/control-flow/loops/#positions-and-pairs) introduced `enumerate`, `zip` and `reversed`. They have one thing in common that surprises people: they do not give a list. They give an **iterator**, an object that produces the items one at a time.
+
+<Example title="Iterators, not lists">
+
+```python
+names = ["Asha", "Ravi"]
+
+print(list(enumerate(names, start=1)))
+print(list(zip(names, [91, 78])))
+print(list(reversed(names)))
+print(sorted("banana"))
+
+pairs = zip(names, [91, 78])
+print(list(pairs))
+print(list(pairs))
+```
+
+```text
+[(1, 'Asha'), (2, 'Ravi')]
+[('Asha', 91), ('Ravi', 78)]
+['Ravi', 'Asha']
+['a', 'a', 'a', 'b', 'n', 'n']
+[('Asha', 91), ('Ravi', 78)]
+[]
+```
+
+</Example>
+
+- `print(zip(a, b))` shows only `<zip object at 0x...>`. Wrap it in `list` to see the items.
+- An iterator can be used **once**. The second `list(pairs)` is empty, because the first one used up all the pairs. [Iterables and Iterators](/learn/iterators-generators/iterators/#used-only-once) explains why.
+- `sorted` is the exception in this group. It always gives a new **list**, from any iterable.
+- `reversed` needs a collection with an order, such as a list, string, tuple or range. `reversed` on a set or a generator is a `TypeError`. Use `sorted(items, reverse=True)` for those.
+
+## Totals and checks
+
+These five functions reduce many values to one answer.
+
+<Example title="One answer from many values">
+
+```python
+bills = [120, 80, 45]
+
+print(sum(bills), sum(bills, 100))
+print(min(4, 9, 2), max("pear", "apple"))
+print(max(bills, default=0), max([], default=0))
+print(any([]), all([]))
+print(sum([0.1] * 10))
+```
+
+```text
+245 345
+2 pear
+120 0
+False True
+1.0
+```
+
+</Example>
+
+- `sum(items, start)` adds the items to `start`, which is `0` by default.
+- `min` and `max` accept one iterable or several separate values. Strings are compared in alphabetical order, so `"pear"` is the largest.
+- With an empty iterable, `min` and `max` raise a `ValueError`. Give a `default` whenever the data can be empty. [Sorting and Searching](/learn/data-structures/sorting-and-searching/#the-best-item) shows `key=`, which chooses by any rule.
+- `any([])` is `False`: nothing is true. `all([])` is `True`: nothing is false. This rule is logical, but it surprises people. If an empty list must fail a check, test for it separately.
+- Since Python 3.12, `sum` adds floats more accurately, so ten times `0.1` gives exactly `1.0`. Older versions give `0.9999999999999999`.
+
+<Callout type="mistake" title="adding strings with sum">
+`sum(["a", "b"], "")` raises `TypeError: sum() can't sum strings [use ''.join(seq) instead]`. The message gives the fix: `"".join(parts)`.
+</Callout>
+
+`any` and `all` are most useful with a [generator expression](/learn/data-structures/comprehensions/#without-building-a-list), such as `any(order > 500 for order in orders)`. They stop as soon as the answer is known.
+
+## Numbers and bases
+
+<Example title="Small number tools">
+
+```python
+print(abs(-7), abs(-2.5))
+print(round(3.14159, 2), round(1234, -2))
+print(divmod(135, 60))
+print(pow(2, 10), pow(3, 4, 5))
+
+print(int("ff", 16), int("1010", 2))
+print(bin(10), hex(255), oct(8))
+print(f"{255:x} {10:b} {10:08b}")
+```
+
+```text
+7 2.5
+3.14 1200
+(2, 15)
+1024 1
+255 10
+0b1010 0xff 0o10
+ff 1010 00001010
+```
+
+</Example>
+
+- `abs` gives the distance from zero, without the sign.
+- `round(x, n)` keeps `n` decimal places. A negative `n` rounds to tens, hundreds and so on. [Numbers](/learn/data-types/numbers/#rounding) explains why `round(2.5)` is `2`.
+- `divmod(a, b)` gives `a // b` and `a % b` together. `divmod(135, 60)` means 135 minutes are 2 hours and 15 minutes.
+- `pow(a, b)` is the same as `a ** b`. With a third argument, `pow(a, b, m)` gives the remainder after dividing by `m`, and it is much faster than `a ** b % m` for large numbers. Cryptography code uses it.
+- `int(text, base)` reads a number written in another base. `bin`, `hex` and `oct` do the opposite, and add a prefix such as `0x`. To show a number without the prefix, use a [format specifier](/learn/data-types/strings/#formatting-values) such as `:x` or `:08b`.
+
+## Characters and codes
+
+Every character has a number in Unicode, called its **code point**. `ord` gives the number for a character, and `chr` gives the character for a number.
+
+<Example title="From character to number and back">
+
+```python
+print(ord("A"), ord("a"), chr(66))
+print(chr(ord("a") + 2))
+print(ord("₹"), chr(8377))
+```
+
+```text
+65 97 B
+c
+8377 ₹
+```
+
+</Example>
+
+You need these for simple ciphers and for checking which character is really in some text. To compare letters, you do not need them: `"a" < "c"` already compares code points.
+
+## Types and identity
+
+<Example title="Questions about an object">
+
+```python
+names = ["Asha", "Ravi"]
+
+print(type(3.0).__name__, type([]) is list)
+print(isinstance(True, int))
+print(callable(len), callable("len"))
+print(hash("pen") == hash("pen"), hash(1) == hash(1.0))
+print(id(names) == id(names))
+```
+
+```text
+float True
+True
+True False
+True True
+True
+```
+
+</Example>
+
+- `type` gives the exact type of a value. `isinstance` also accepts related types, and is the better check in normal code. [Checking the type](/learn/data-types/none-truthiness-conversion/#checking-the-type) compares the two.
+- `callable` tells you whether you can call the value with `()`. Functions, classes and some objects can be called. [Callable objects](/learn/functions/first-class-functions/#callable-objects) shows how.
+- `hash` gives the number that dictionaries and sets use to find a key quickly. Equal values have equal hashes, which is why `1` and `1.0` are the same dictionary key. A list has no hash, so `hash([1])` raises `TypeError: unhashable type: 'list'`. See [Hashable keys](/learn/data-structures/dictionaries/#what-can-be-a-key).
+- `id` gives a number that is unique to an object while it exists. It is useful only to see whether two names share one object. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/#the-same-object-or-an-equal-one) uses it.
+
+## Looking inside objects
+
+`help(x)` shows the documentation of a function, type or module. `dir(x)` lists the names of its attributes and methods. Together, they answer "what can I do with this?" without leaving Python.
+
+<Example title="Exploring a type">
+
+```python
+print([name for name in dir(str) if name.startswith("is")])
+
+names = ["Asha", "Ravi"]
+print(getattr("text", "upper")())
+print(getattr(names, "size", "no such attribute"))
+print(hasattr(names, "append"), hasattr(names, "add"))
+```
+
+```text
+['isalnum', 'isalpha', 'isascii', 'isdecimal', 'isdigit', 'isidentifier', 'islower', 'isnumeric', 'isprintable', 'isspace', 'istitle', 'isupper']
+TEXT
+no such attribute
+True False
+```
+
+</Example>
+
+`dir` also lists names that begin with two underscores, such as `__len__`. These are [special methods](/learn/oop/special-methods/), and you can skip them while exploring. That is why the example filters the list.
+
+`getattr(obj, "name")` is the same as `obj.name`, but the name is a string. This is useful when the name comes from data, such as a setting in a file. With a third argument, a missing attribute gives that default instead of an error. `hasattr` asks whether the attribute exists. `setattr` sets one by name.
+
+In normal code, write `obj.name`. Use `getattr` only when you really do not know the name while writing the program.
+
+## Built-ins you meet later
+
+Other built-in functions belong to topics later in the course. Each chapter below explains its own functions.
+
+<Compare label="More built-in functions">
+
+| Function                                    | Purpose                                         | Explained in                                                              |
+| ------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------- |
+| `print`, `input`                            | Show output and read text from the user         | [Syntax Basics](/learn/getting-started/syntax-basics/)                    |
+| `open`                                      | Read and write files                            | [Reading and Writing Files](/learn/files/reading-writing-files/)          |
+| `map`, `filter`                             | Apply a function to many items, or keep some    | [Functional Concepts in Python](/learn/functional/functional-concepts/#map-filter-or-a-comprehension) |
+| `iter`, `next`                              | Get items from an iterator one at a time        | [Iterables and Iterators](/learn/iterators-generators/iterators/#using-next-yourself)   |
+| `repr`                                      | The text form of a value for developers         | [Special (Dunder) Methods](/learn/oop/special-methods/)                            |
+| `super`                                     | Call a method of the parent class               | [Inheritance and super()](/learn/oop/inheritance/)                                    |
+| `property`, `classmethod`, `staticmethod`   | Special kinds of methods in a class             | [Attributes and Methods](/learn/oop/attributes-and-methods/)              |
+| `vars`                                      | The attributes of an object as a dictionary     | [Attributes and Methods](/learn/oop/attributes-and-methods/)              |
+
+</Compare>
+
+You may also see `eval` and `exec` in old code. They run text as Python code. Never use them with text from a user or a file, because that text can do anything your program can do. For reading data, use `int`, `float` or [json](/learn/files/json-csv-toml/) instead.

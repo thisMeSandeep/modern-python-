@@ -170,7 +170,43 @@ True
 
 Each sign also has a method with a name, such as `monday.intersection(friday)`. The methods accept any iterable, and the signs need a set on both sides. So `monday.intersection(["Ravi", "John"])` works, and `monday & ["Ravi", "John"]` is a `TypeError`.
 
-`a.isdisjoint(b)` is `True` when the two sets have nothing in common.
+<Example title="Methods with names">
+
+```python
+monday = {"Asha", "Ravi", "Meera"}
+friday = {"Ravi", "Meera", "John"}
+
+print(sorted(monday.union(friday)))
+print(sorted(monday.difference(friday)))
+print(sorted(monday.symmetric_difference(friday)))
+print({"Ravi"}.issubset(monday), monday.issuperset(["Asha"]))
+```
+
+```text
+['Asha', 'John', 'Meera', 'Ravi']
+['Asha']
+['Asha', 'John']
+True True
+```
+
+</Example>
+
+<Compare label="Signs and method names">
+
+| Sign     | Method                    | Changes the set itself            |
+| -------- | ------------------------- | --------------------------------- |
+| `a \| b` | `a.union(b)`              | `a \|= b` or `a.update(b)`        |
+| `a & b`  | `a.intersection(b)`       | `a &= b` or `a.intersection_update(b)` |
+| `a - b`  | `a.difference(b)`         | `a -= b` or `a.difference_update(b)` |
+| `a ^ b`  | `a.symmetric_difference(b)` | `a ^= b`                        |
+| `a <= b` | `a.issubset(b)`           |                                   |
+| `a >= b` | `a.issuperset(b)`         |                                   |
+
+</Compare>
+
+The forms in the last column change `a` and give `None`. The others give a new set.
+
+`a.isdisjoint(b)` is `True` when the two sets have nothing in common. `pop` removes and gives an item, but you cannot choose which one, because a set has no order. `clear` removes every item, and `copy` gives a new set.
 
 ## frozenset
 

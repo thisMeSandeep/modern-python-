@@ -15,6 +15,8 @@ concepts:
   - { id: from-loop-to-comprehension, title: List comprehensions }
   - { id: filtering-items, title: Conditions }
   - { id: dictionary-and-set-comprehensions, title: Dict and set comprehensions }
+  - { id: with-zip-and-enumerate, title: Comprehensions with zip and enumerate }
+  - { id: calculating-once, title: The walrus operator in a comprehension }
   - { id: two-loops-in-one-comprehension, title: Nested comprehensions }
   - { id: names-stay-inside, title: Scope of the loop name }
   - { id: without-building-a-list, title: Generator expressions }
@@ -144,6 +146,59 @@ True
 When you exchange keys and values, as in `by_price`, be careful with equal values. Two products with the same price would become one entry, and the last one wins.
 
 There is no tuple comprehension. `(x for x in items)` is something else, as you will see below.
+
+## With zip and enumerate
+
+The `for` part of a comprehension can unpack, as a normal loop can. So [zip and enumerate](/learn/control-flow/loops/#positions-and-pairs) work inside a comprehension too.
+
+<Example title="Pairs and positions">
+
+```python
+names = ["Asha", "Ravi", "Meera"]
+marks = [91, 78, 85]
+
+print({name: mark for name, mark in zip(names, marks)})
+print([f"{rank}. {name}" for rank, name in enumerate(names, start=1)])
+print({name: len(name) for name in names})
+```
+
+```text
+{'Asha': 91, 'Ravi': 78, 'Meera': 85}
+['1. Asha', '2. Ravi', '3. Meera']
+{'Asha': 4, 'Ravi': 4, 'Meera': 5}
+```
+
+</Example>
+
+For the first dictionary, `dict(zip(names, marks))` is shorter. Use a comprehension when you also change the keys or values, or filter them.
+
+## Calculating once
+
+Sometimes the filter and the result need the same calculated value. Written plainly, the calculation runs twice for every item.
+
+<Example title="The same call twice, or once">
+
+```python
+def price_with_tax(price):
+    return round(price * 1.18)
+
+
+prices = [100, 250, 40, 900]
+
+print([price_with_tax(p) for p in prices if price_with_tax(p) > 200])
+print([taxed for p in prices if (taxed := price_with_tax(p)) > 200])
+```
+
+```text
+[295, 1062]
+[295, 1062]
+```
+
+</Example>
+
+The [walrus operator](/learn/data-types/operators/#the-walrus-operator) `:=` stores the value in `taxed` while the condition checks it. The result can then use `taxed` without calling the function again. This matters when the calculation is slow, such as a database query. Unlike the loop name, `taxed` still exists after the comprehension, with the last value it received.
+
+The walrus operator makes a comprehension harder to read. If the calculation is cheap, calling it twice is fine. If the line becomes long, use a loop.
 
 ## Two loops in one comprehension
 

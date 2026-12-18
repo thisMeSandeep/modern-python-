@@ -1,6 +1,6 @@
 # Implementation Plan
 
-The code is simple. Most of the work is writing 87 good chapters. So we get one chapter fully working first, then build the site around it, then write the rest.
+The code is simple. Most of the work is writing 88 good chapters. So we get one chapter fully working first, then build the site around it, then write the rest.
 
 Related documents: `GOAL.md` (what we want), `CURRICULUM.md` (what we teach), `TECH-STACK.md` (what we build with).
 
@@ -73,12 +73,12 @@ Write the chapters in curriculum order.
 - It has 6 to 10 exercises, ordered from easy to hard, with hints, solutions and explanations
 - `pnpm validate:content` passes
 
-**Batch A: Sections 1 to 8 (34 chapters)**
+**Batch A: Sections 1 to 8 (35 chapters)**
 - [x] First three chapters, then a review of tone and depth before continuing
 - [x] 1. Getting Started (4)
 - [x] 2. Variables, Data Types and Operators (5)
 - [x] 3. Control Flow (3)
-- [x] 4. Built-in Data Structures (8)
+- [x] 4. Built-in Data Structures (9, including 4.9 Built-in Functions, added later)
 - [x] 5. Functions and Scope (5)
 - [x] 6. Exception Handling (3)
 - [x] 7. File Handling (3)
@@ -103,7 +103,7 @@ Write the chapters in curriculum order.
 
 Write the section capstone together with the last chapter of each section. Section 20 has no capstone.
 
-**Done when:** All 87 chapters meet the checklist above and no placeholder content remains.
+**Done when:** All 88 chapters meet the checklist above and no placeholder content remains.
 
 ## Phase 4: Release
 

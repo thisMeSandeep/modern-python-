@@ -15,6 +15,7 @@ concepts:
   - { id: looping-over-a-dictionary, title: 'keys, values and items' }
   - { id: counting-and-grouping, title: Counting and grouping }
   - { id: removing-and-merging, title: 'pop, update and merging' }
+  - { id: more-dictionary-methods, title: 'fromkeys, popitem, clear, copy and all dict methods' }
   - { id: what-can-be-a-key, title: Hashable keys }
   - { id: nested-dictionaries, title: Nested dictionaries }
   - { id: changing-size-during-a-loop, title: Changing a dictionary during a loop }
@@ -210,6 +211,59 @@ True not set
 - `del settings["size"]` also removes a key, without giving the value.
 - `a | b` creates a **new** dictionary. If both have the same key, the right side wins. So write the defaults first, and the user's own values second.
 - `update` changes the dictionary itself.
+
+## More dictionary methods
+
+<Example title="fromkeys, popitem, copy and clear">
+
+```python
+stock = dict.fromkeys(["pen", "bag", "cap"], 0)
+print(stock)
+print(list(stock.keys()))
+
+stock["pen"] = 5
+print(stock.popitem())
+print(stock)
+
+saved = stock.copy()
+stock.clear()
+print(stock, saved)
+```
+
+```text
+{'pen': 0, 'bag': 0, 'cap': 0}
+['pen', 'bag', 'cap']
+('cap', 0)
+{'pen': 5, 'bag': 0}
+{} {'pen': 5, 'bag': 0}
+```
+
+</Example>
+
+- `dict.fromkeys(keys, value)` creates a dictionary in which every key has the same starting value.
+- `popitem` removes the **last** added entry and gives it as a pair. It is useful when you process entries one by one until the dictionary is empty.
+- `copy` gives a new dictionary. As with lists, the values inside are shared.
+- `clear` empties the dictionary for every name that refers to it.
+
+<Callout type="mistake" title="fromkeys with a list">
+`dict.fromkeys(["a", "b"], [])` does not give each key its own list. All keys share **one** list, so appending to `d["a"]` also changes `d["b"]`. For a separate list per key, use a comprehension, `{key: [] for key in keys}`, or a `defaultdict`.
+</Callout>
+
+<Compare label="Dictionary methods">
+
+| Method                  | What it does                                         |
+| ----------------------- | ---------------------------------------------------- |
+| `get(k, default)`       | The value of `k`, or `default` if it is missing      |
+| `setdefault(k, default)` | The value of `k`, after storing `default` if missing |
+| `keys()`, `values()`, `items()` | Views of the keys, values or pairs           |
+| `update(other)`         | Adds or replaces entries from `other`                |
+| `pop(k, default)`       | Removes `k` and gives its value                      |
+| `popitem()`             | Removes the last added entry and gives the pair      |
+| `clear()`               | Removes every entry                                  |
+| `copy()`                | Makes a shallow copy                                 |
+| `dict.fromkeys(keys, v)` | A new dictionary with each key set to `v`           |
+
+</Compare>
 
 ## What can be a key
 

@@ -46,6 +46,21 @@ print(product)
 
 Indexes, slices, `in`, `len` and loops work as they do for a list. But there is no `append` or `remove`, and you cannot replace an item.
 
+A tuple has only two methods, because it cannot change: `count` and `index`.
+
+<Example title="The two tuple methods">
+
+```python
+answers = ("yes", "no", "yes", "yes")
+print(answers.count("yes"), answers.index("no"))
+```
+
+```text
+3 1
+```
+
+</Example>
+
 <Example title="A tuple cannot change" raises="TypeError">
 
 ```python

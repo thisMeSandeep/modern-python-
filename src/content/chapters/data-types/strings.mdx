@@ -15,6 +15,7 @@ concepts:
   - { id: strings-cannot-be-changed, title: Immutability }
   - { id: searching-and-cleaning, title: String methods }
   - { id: splitting-and-joining, title: split() and join() }
+  - { id: more-string-methods, title: 'Case, checks, partition and alignment' }
   - { id: formatting-values, title: f-strings and format specifiers }
   - { id: special-characters-and-raw-strings, title: Escapes and raw strings }
   - { id: text-and-bytes, title: 'Unicode, str and bytes' }
@@ -231,6 +232,116 @@ too many spaces
 ### Building a long string
 
 To build a string from many parts, collect the parts in a list and join them once at the end. `text += part` in a long loop may create a new string every time, and the program can become very slow. For a few parts, `+` or an f-string is fine.
+
+## More string methods
+
+Strings have more than forty methods. You do not need to learn all of them, but you should know that these exist. Each one gives a new string, or a value such as `True`, and never changes the original.
+
+### Changing the case
+
+<Example title="Case methods">
+
+```python
+name = "asha RAO"
+print(name.title(), name.capitalize(), name.swapcase())
+
+print("Straße".lower(), "Straße".casefold())
+print("Straße".casefold() == "STRASSE".casefold())
+```
+
+```text
+Asha Rao Asha rao ASHA rao
+straße strasse
+True
+```
+
+</Example>
+
+- `title` starts each word with a capital letter. `capitalize` does this only for the first character, and makes the rest small.
+- `casefold` is a stronger `lower` for comparing text without caring about case. For English text the two give the same result. For some other languages, such as German, only `casefold` is correct.
+
+`title` treats an apostrophe as the end of a word, so `"asha's shop".title()` gives `Asha'S Shop`. Do not use it for names that users will see without checking such cases.
+
+### Checking the characters
+
+The `is` methods ask a question about every character. They return `False` for an empty string.
+
+<Example title="What kind of text is this?">
+
+```python
+print("Pune".isalpha(), "Pune 2".isalnum(), "A12".isalnum(), "   ".isspace())
+print("42".isdigit(), "-42".isdigit(), "4.2".isdigit(), "".isalpha())
+```
+
+```text
+True False True True
+True False False False
+```
+
+</Example>
+
+- `isalpha`: only letters. `isalnum`: only letters and digits. A space is neither, so `"Pune 2".isalnum()` is `False`.
+- `isspace`: only white space, such as spaces, tabs and line breaks.
+- `isdigit` does not accept a minus sign or a decimal point. To check whether text is a number, try the conversion instead. See [Conversions that fail](/learn/data-types/none-truthiness-conversion/#conversions-that-fail).
+
+You may also see `isdecimal` and `isnumeric`. They differ from `isdigit` only for unusual characters, such as `²` or `½`. For normal input, `isdigit` is enough.
+
+### Splitting from the right and at the first match
+
+<Example title="rsplit, partition and splitlines">
+
+```python
+path = "reports/2026/march.csv"
+print(path.split("/", 1))
+print(path.rsplit("/", 1))
+print(path.rfind("/"))
+
+print("key = value = x".partition(" = "))
+print("no separator".partition("="))
+
+text = "line one\nline two\r\nline three\n"
+print(text.splitlines())
+print(text.split("\n"))
+```
+
+```text
+['reports', '2026/march.csv']
+['reports/2026', 'march.csv']
+12
+('key', ' = ', 'value = x')
+('no separator', '', '')
+['line one', 'line two', 'line three']
+['line one', 'line two\r', 'line three', '']
+```
+
+</Example>
+
+- The second argument of `split` is the largest number of cuts. `rsplit` cuts from the right, which is useful for the last part of a path or a file name. For real file paths, prefer [pathlib](/learn/files/paths-and-filesystem/).
+- `rfind` searches from the right. `find` and `rfind` give `-1` when nothing is found. `index` and `rindex` do the same search, but raise a `ValueError` instead.
+- `partition` always gives three parts: before, separator, after. It cuts only at the first match, and never fails. If the separator is missing, the last two parts are empty. This makes it safer than `split` with unpacking for lines such as `key = value`.
+- `splitlines` splits at every kind of line break, including the Windows `\r\n`, and does not give an empty last item. Use it for text, and `split("\n")` only when you need exactly that.
+
+`lstrip` and `rstrip` work like `strip`, but only at the left or the right end. Like `strip`, they take a set of characters, not a word.
+
+### Aligning text
+
+<Example title="Padding to a width">
+
+```python
+print("Tea".ljust(8, ".") + "15")
+print("Total".center(11, "-"))
+print("42".rjust(5), "42".zfill(5), "-42".zfill(5))
+```
+
+```text
+Tea.....15
+---Total---
+   42 00042 -0042
+```
+
+</Example>
+
+`ljust`, `rjust` and `center` fill the text up to a width, with spaces or with a character that you choose. `zfill` fills with zeros and keeps the minus sign in front. In an f-string, `f"{text:<8}"` and `f"{number:05}"` do the same job, and are more common in new code.
 
 ## Formatting values
 

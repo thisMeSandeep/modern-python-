@@ -38,7 +38,7 @@ Local chapters are never dropped. They are written in full with static examples 
 | 1 | Getting Started | Beginner | 4 |
 | 2 | Variables, Data Types and Operators | Beginner | 5 |
 | 3 | Control Flow | Beginner | 3 |
-| 4 | Built-in Data Structures | Beginner | 8 |
+| 4 | Built-in Data Structures | Beginner | 9 |
 | 5 | Functions and Scope | Beginner | 5 |
 | 6 | Exception Handling | Beginner | 3 |
 | 7 | File Handling | Beginner | 3 |
@@ -57,7 +57,7 @@ Local chapters are never dropped. They are written in full with static examples 
 | 20 | Popular Third-Party Libraries | Intermediate | 1 |
 | 21 | Interview Preparation | All levels | 6 |
 
-Total: 21 sections and 87 chapters.
+Total: 21 sections and 88 chapters.
 
 **Suggested paths for different learners**
 
@@ -116,7 +116,7 @@ Sections 1 to 21 appear in teaching order. The "needs" lines in each chapter let
 - **Needs:** 2.1.
 
 ### 2.3 Strings · `strings` · Browser
-- **Concepts:** Creating strings; indexing and slicing; immutability; common methods (`split`, `join`, `strip`, `replace`, `startswith`, `find`); f-strings and format specifiers; raw and multi-line strings; `str` vs `bytes`; Unicode and `encode`/`decode` basics.
+- **Concepts:** Creating strings; indexing and slicing; immutability; common methods (`split`, `join`, `strip`, `replace`, `startswith`, `find`); case, `is...` checks, `rsplit`, `partition`, `splitlines` and alignment methods; f-strings and format specifiers; raw and multi-line strings; `str` vs `bytes`; Unicode and `encode`/`decode` basics.
 - **Quirks:** Strings cannot be changed in place; `+=` in loops; slicing never raises `IndexError`.
 - **Outcome:** Clean, search and format text correctly.
 - **Needs:** 2.1.
@@ -167,31 +167,31 @@ Sections 1 to 21 appear in teaching order. The "needs" lines in each chapter let
 *Level: Beginner. Goal: Use lists, tuples, dicts and sets confidently and know how objects are shared.*
 
 ### 4.1 Lists · `lists` · Browser
-- **Concepts:** Creating, indexing, slicing; `append`, `extend`, `insert`, `pop`, `remove`; `in`, `len`, `sort` vs `sorted`; nested lists; list multiplication.
+- **Concepts:** Creating, indexing, slicing; `append`, `extend`, `insert`, `pop`, `remove`, `clear`, `index`, `count`, `reverse`, `copy` (all list methods); `in`, `len`, `sort` vs `sorted`; nested lists; list multiplication.
 - **Quirks:** `[[0]*3]*3` shares rows; modifying a list during iteration; `sort()` returns `None`.
 - **Outcome:** Use lists correctly and know their cost (`insert(0, x)` is O(n)).
 - **Needs:** 3.2.
 
 ### 4.2 Tuples and Unpacking · `tuples-and-unpacking` · Browser
-- **Concepts:** Tuples as fixed records; single-item tuples; unpacking, starred unpacking (`a, *rest = ...`); swapping; returning multiple values; list vs tuple comparison.
+- **Concepts:** Tuples as fixed records; single-item tuples; unpacking, starred unpacking (`a, *rest = ...`); swapping; returning multiple values; `count` and `index`; list vs tuple comparison.
 - **Quirks:** A tuple of lists is not deeply immutable.
 - **Outcome:** Decide between list and tuple and use unpacking fluently.
 - **Needs:** 4.1.
 
 ### 4.3 Dictionaries · `dictionaries` · Browser
-- **Concepts:** Key-value mapping; `get`, `setdefault`, `items`, `update`, `pop`; merge with `|`; insertion order (guaranteed since 3.7); hashable keys; iterating; dict views; nested dicts.
+- **Concepts:** Key-value mapping; `get`, `setdefault`, `items`, `update`, `pop`, `popitem`, `clear`, `copy`, `fromkeys` (all dict methods); merge with `|`; insertion order (guaranteed since 3.7); hashable keys; iterating; dict views; nested dicts.
 - **Quirks:** `KeyError`; changing a dict while iterating; unhashable keys.
 - **Outcome:** Model and look up data by key; count and group items.
 - **Needs:** 4.2.
 
 ### 4.4 Sets and Frozensets · `sets` · Browser
-- **Concepts:** Uniqueness, membership speed, union, intersection, difference; `frozenset`; removing duplicates; set vs list for membership.
+- **Concepts:** Uniqueness, membership speed, union, intersection, difference, with operators and method names (including the in-place forms); `frozenset`; removing duplicates; set vs list for membership.
 - **Quirks:** `{}` is an empty dict, not a set; sets are unordered.
 - **Outcome:** Use sets for fast lookup and set algebra.
 - **Needs:** 4.3.
 
 ### 4.5 Comprehensions · `comprehensions` · Browser
-- **Concepts:** List, dict and set comprehensions; conditions; nested comprehensions; readability limits; generator expression preview (full in 10.2).
+- **Concepts:** List, dict and set comprehensions; conditions; with `zip` and `enumerate`; the walrus operator in a comprehension; nested comprehensions; readability limits; generator expression preview (full in 10.2).
 - **Quirks:** Comprehension variables do not leak; a long nested comprehension is worse than a loop.
 - **Outcome:** Transform and filter collections in a readable way.
 - **Needs:** 4.1 to 4.4.
@@ -212,6 +212,12 @@ Sections 1 to 21 appear in teaching order. The "needs" lines in each chapter let
 - **Concepts:** `Counter`, `defaultdict`, `deque`, `namedtuple`, `ChainMap` (short); time complexity of common operations; decision guide: list vs tuple vs set vs dict vs deque.
 - **Outcome:** Pick the right structure for a task and justify it.
 - **Needs:** 4.1 to 4.7.
+
+### 4.9 Built-in Functions · `built-in-functions` · Browser
+- **Concepts:** What a built-in is; `list()`, `tuple()`, `set()`, `dict()` from iterables; `len` and `range` objects; `enumerate`, `zip`, `reversed`, `sorted` and which give iterators; `sum`, `min`, `max`, `any`, `all` and empty data; `abs`, `round`, `divmod`, `pow`, `int(text, base)`, `bin`, `hex`, `oct`; `ord`, `chr`; `type`, `isinstance`, `id`, `hash`, `callable`; `help`, `dir`, `getattr`, `hasattr`, `setattr`; a map of the built-ins owned by later chapters; why `eval` and `exec` are unsafe.
+- **Quirks:** An iterator from `zip` is used once; `list(42)` fails but `list("ab")` splits; `any([])` is `False` and `all([])` is `True`; `sum` cannot add strings; shadowing a built-in name.
+- **Outcome:** Reach for the right built-in instead of writing a loop, and predict what it returns.
+- **Needs:** 4.1 to 4.8.
 
 **Section capstone:** Word-frequency counter, inventory manager (nested dicts), duplicate finder, a shared-reference bug hunt, and "choose the structure" scenarios.
 
@@ -732,6 +738,7 @@ Each topic has one owner chapter. Other chapters link to the owner and add only 
 | Mutable default arguments | 5.2 | 21.2 links |
 | Late binding in closures | 11.1 | 21.2 links |
 | Generators and lazy evaluation | 10.2 | 4.5 previews; 16.3 links |
+| Overview of built-in functions | 4.9 | Owner chapters (2.5, 3.2, 4.7, 10.1, 12.1) give the depth; 4.9 links to them |
 | `lru_cache` and `cache` | 12.2 | 5.5 previews; 16.2 and 21.4 link |
 | Composition vs inheritance | 17.2 | 9.3 links |
 | `Protocol` | 13.2 | 9.8 introduces |
@@ -763,7 +770,7 @@ Pattern matching; walrus operator; f-string formatting; `decimal` and `fractions
 ### 5.5 Review Questions to Settle Before Content Writing
 
 1. **Update GOAL.md?** `GOAL.md` still asks for regular expressions, testing and debugging, logging, and project structure and professional workflow. Either update `GOAL.md` to match this curriculum, or keep it as the original brief and treat this document as the decision.
-2. **Chapter count:** 87 chapters. If time is limited, the lowest-priority chapters are 8.3, 14.2, 16.4, 17.3 and 17.4. They can be written in a second phase without breaking the learning path.
+2. **Chapter count:** 88 chapters. If time is limited, the lowest-priority chapters are 8.3, 14.2, 16.4, 17.3 and 17.4. They can be written in a second phase without breaking the learning path.
 3. **Baseline Python version:** 3.12 is the proposed baseline. It must be compatible with the Pyodide version we ship. Check this when the runtime is chosen (step 6).
 4. **Browser-run limits:** Threads, processes, real networking and most tooling cannot run in Pyodide. Standard input and the Stop button also depend on how the worker is built (for example, whether `SharedArrayBuffer` is available on the chosen static host). This is a step 6 decision.
 

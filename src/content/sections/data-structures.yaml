@@ -12,3 +12,4 @@ chapters:
   - { slug: mutability-and-copying, title: "Mutability, Identity and Copying" }
   - { slug: sorting-and-searching, title: "Sorting and Searching" }
   - { slug: collections-and-choosing, title: "The collections Module and Choosing a Structure" }
+  - { slug: built-in-functions, title: "Built-in Functions" }
