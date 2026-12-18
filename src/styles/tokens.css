@@ -11,12 +11,14 @@
   --accent: light-dark(#486640, #8bb087);
   --on-accent: light-dark(#fafaf8, #141412);
   --warn: light-dark(#8a5a12, #d9ab5f);
+  --scrollbar: light-dark(#d6d5cf, #383836);
 
   /* Code blocks are dark in both themes. */
   --code-bg: #24292f;
   --code-raised: #2d333b;
   --code-sunken: #1d2126;
   --code-border: #3b424b;
+  --code-scrollbar: #444c56;
   --code-text: #e1e4e8;
   --code-muted: #9aa4af;
   --code-keyword: #f97583;

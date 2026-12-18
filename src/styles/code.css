@@ -13,6 +13,7 @@ pre,
   --astro-code-token-function: var(--code-function);
   --astro-code-token-punctuation: var(--code-text);
   --astro-code-token-link: var(--code-string);
+  scrollbar-color: var(--code-scrollbar) transparent;
 }
 pre {
   margin: var(--space-3) 0;

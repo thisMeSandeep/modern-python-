@@ -3,10 +3,36 @@
 *::after {
   box-sizing: border-box;
 }
+/* For browsers without scrollbar-color. */
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-clip: content-box;
+  }
+  pre::-webkit-scrollbar-thumb,
+  .editor ::-webkit-scrollbar-thumb,
+  .console ::-webkit-scrollbar-thumb {
+    background-color: var(--code-scrollbar);
+  }
+}
 [hidden] {
   display: none !important;
 }
+/* Thin, light scrollbars. scrollbar-color is inherited; scrollbar-width is not. */
+* {
+  scrollbar-width: thin;
+}
 html {
+  scrollbar-color: var(--scrollbar) transparent;
   scroll-padding-top: calc(var(--header-height) + var(--space-4));
   -webkit-text-size-adjust: 100%;
   /* Thinner, crisper text on macOS. It has no effect on other systems. */
