@@ -1,4 +1,4 @@
-import { bookmarks, chapterToContinue, completed, reading, recentIds } from '../lib/learner';
+import { bookmarks, completed } from '../lib/learner';
 
 export interface ChapterInfo {
   id: string;
@@ -14,31 +14,10 @@ export default function Dashboard({ chapters }: { chapters: ChapterInfo[] }) {
 
   const done = find(completed.value);
   const saved = find(bookmarks.value);
-  const visited = find(recentIds(reading.value));
-  if (!done.length && !saved.length && !visited.length) return null;
-
-  const nextId = chapterToContinue([...byId.keys()], reading.value, completed.value);
-  const next = nextId ? byId.get(nextId) : undefined;
-  const place = nextId ? reading.value[nextId] : undefined;
-  const recent = visited.filter((chapter) => chapter !== next).slice(0, 4);
+  if (!done.length && !saved.length) return null;
 
   return (
     <section class="dashboard" aria-label="Your learning">
-      {next && (
-        <div>
-          <h2 class="label">{place ? 'Continue learning' : 'Next chapter'}</h2>
-          <a
-            class="dashboard-title"
-            href={place?.heading ? `${next.href}#${place.heading}` : next.href}
-          >
-            {next.title}
-          </a>
-          <p>
-            Chapter {next.number}
-            {place && `, ${place.read}% read`}
-          </p>
-        </div>
-      )}
       <div>
         <h2 class="label">Progress</h2>
         <progress value={done.length} max={chapters.length} aria-label="Chapters completed" />
@@ -48,7 +27,6 @@ export default function Dashboard({ chapters }: { chapters: ChapterInfo[] }) {
         </p>
       </div>
       <ChapterList title="Bookmarks" chapters={saved} />
-      <ChapterList title="Recent" chapters={recent} />
     </section>
   );
 }

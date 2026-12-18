@@ -296,8 +296,6 @@ Implement features that make learning and navigation convenient:
 - Chapter completion tracking.
 - Section and overall curriculum progress.
 - Bookmarked chapters.
-- Recently visited chapters.
-- Resume learning from the last visited chapter.
 - Copyable code blocks.
 - Expandable hints and solutions.
 - Keyboard-accessible navigation.

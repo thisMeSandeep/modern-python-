@@ -54,7 +54,7 @@ The code is written. Ticked items work in a browser. Tick the others after tryin
 **Learning features**
 - [x] Chapter completion, kept separate from reading progress
 - [x] Section and overall progress
-- [x] Bookmarks, recent chapters and resume
+- [x] Bookmarks (recent chapters and resume were removed on purpose)
 - [x] Copy buttons, and links to headings and concepts
 - [x] Pagefind search dialog
 

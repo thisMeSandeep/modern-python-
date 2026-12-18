@@ -1,10 +1,14 @@
 ---
+import PythonMark from './PythonMark.astro';
 import XLink from './XLink.astro';
 ---
 
 <footer class="site-footer">
   <div class="site-footer-inner">
-    <span>All Python code runs in your own browser.</span>
+    <a class="brand" href="/" aria-label="Modern Python, home">
+      <PythonMark />
+      <span>Modern Python</span>
+    </a>
     <XLink showName />
   </div>
 </footer>

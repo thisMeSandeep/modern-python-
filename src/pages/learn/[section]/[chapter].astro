@@ -178,13 +178,7 @@ const structuredData = [
 
 <script>
   import { effect } from '@preact/signals';
-  import {
-    bookmarks,
-    completed,
-    recordReading,
-    toggleBookmark,
-    toggleCompleted,
-  } from '../../../lib/learner';
+  import { bookmarks, completed, toggleBookmark, toggleCompleted } from '../../../lib/learner';
 
   const article = document.querySelector<HTMLElement>('[data-chapter]')!;
   const id = article.dataset.chapter!;
@@ -201,7 +195,7 @@ const structuredData = [
     complete.querySelector('span')!.textContent = done ? 'Completed' : 'Mark as completed';
   });
 
-  // Reading position: the bar in the header, the current heading, and the saved place.
+  // Reading position: the bar in the header and the current heading. Nothing is saved.
   const bar = document.querySelector<HTMLElement>('[data-reading-progress]')!;
   bar.hidden = false;
   const links = new Map(
@@ -211,8 +205,6 @@ const structuredData = [
     ]),
   );
   const targets = [...links.keys()].flatMap((name) => document.getElementById(name) ?? []);
-  let heading: string | undefined;
-  let saving: ReturnType<typeof setTimeout> | undefined;
 
   const measure = () => {
     const distance = article.offsetTop + article.offsetHeight - innerHeight;
@@ -220,28 +212,13 @@ const structuredData = [
   };
   const draw = () => {
     bar.style.transform = `scaleX(${measure()})`;
-    heading = targets.findLast((item) => item.getBoundingClientRect().top < 140)?.id;
+    const heading = targets.findLast((item) => item.getBoundingClientRect().top < 140)?.id;
     for (const [name, link] of links) {
       if (name === heading) link.setAttribute('aria-current', 'true');
       else link.removeAttribute('aria-current');
     }
   };
-  const savePlace = () => {
-    clearTimeout(saving);
-    saving = undefined;
-    recordReading(id, { read: measure() * 100, heading });
-  };
-  addEventListener(
-    'scroll',
-    () => {
-      draw();
-      saving ??= setTimeout(savePlace, 1000);
-    },
-    { passive: true },
-  );
+  addEventListener('scroll', draw, { passive: true });
   addEventListener('resize', draw);
-  addEventListener('pagehide', () => saving && savePlace());
   draw();
-  // Records the visit. The saved place changes only when the learner scrolls.
-  recordReading(id);
 </script>
