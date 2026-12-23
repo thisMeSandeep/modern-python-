@@ -21,13 +21,17 @@ concepts:
 
 import WaitTimes from '~/components/diagrams/WaitTimes.astro';
 
-A travel site asks three bus operators for the fare from Pune to Mumbai. Each operator takes about a second to reply. Must the passenger wait three seconds?
+The programs in earlier chapters perform one operation at a time. Each statement finishes before the next one begins, which makes a program easy to follow but can leave the computer idle. A travel site that requests a fare from each of three bus operators, and waits a second for each reply, takes about three seconds in total. During almost all of that time, it does nothing except wait.
+
+Python provides three main ways to organise such work differently: threads, processes and asynchronous tasks. They are not interchangeable. A choice that makes one program several times faster can leave another unchanged or make it slower. The deciding factor is what limits the program's speed, so this chapter begins there. It then explains how each model works and which kind of work it suits. The following chapters cover each model in detail.
 
 ## Where the time goes
 
-For most of that second, your computer has very little to do. The request has gone out and the reply is yet to come. **I/O** means input and output. A program that spends most of its time waiting for a file, a network or another device is **I/O-bound**.
+A program can be slow for two quite different reasons. It may be waiting for something outside the processor, or it may be keeping the processor busy.
 
-Now suppose the site has all the fares and needs to compare lakhs of possible routes. If the processor spends most of its time doing the calculations, this part is **CPU-bound**. The CPU is the part of the computer that executes instructions.
+**I/O** stands for input and output, and refers to communication with files, networks, databases and other devices. These are slow compared with the processor. When a program sends a request to a bus operator, it cannot continue with that fare until the reply arrives, and a faster processor would not make the reply arrive sooner. Work that spends most of its time in this way is **I/O-bound**.
+
+The **CPU** is the part of the computer that executes instructions. If the travel site has received its fares and must now compare lakhs of possible routes, the processor is occupied throughout. Work whose speed is limited by calculation is **CPU-bound**.
 
 <Example title="The calculation after the replies arrive">
 
@@ -45,19 +49,23 @@ print(best)
 
 </Example>
 
-Finding the minimum is work for the CPU. With just three fares, it is so little work that a simple expression is enough. The slow part here is getting the fares.
+Selecting the lowest fare is a calculation, so it uses the CPU. With three fares, it finishes in far less than a thousandth of a second, whereas obtaining the fares takes about a second each. Making the calculation faster would have no noticeable effect on the passenger. The improvement has to come from the waiting.
 
-When you are unsure, time the parts separately. [Measuring Performance](/learn/performance/measuring-performance/) shows how.
+A real program usually contains both kinds of work, and intuition about which one dominates is often wrong. Time the parts separately before choosing a solution. [Measuring Performance](/learn/performance/measuring-performance/) describes how to do this.
 
 ## Concurrency and parallelism
 
-**Concurrency** means that two or more jobs are in progress during the same period. We can send the second request while the first operator is preparing a reply. Even one person with one computer can do this.
+Two terms describe ways of handling several pieces of work, and they are often confused.
 
-**Parallelism** means that two or more pieces of work are actually running at the same instant. For example, two processor cores can each calculate the cost of a different route. A **core** is a part of the CPU that can execute instructions independently.
+**Concurrency** means that several tasks are in progress during the same period. A task may have started and be waiting for a reply while another one advances. Nothing in this definition requires two instructions to be executed at the same moment. A single thread can handle many concurrent tasks by switching between them.
+
+**Parallelism** means that several operations are being executed at the same instant. This requires hardware capable of doing so, such as a processor with multiple **cores**, each of which can execute instructions independently.
+
+The difference determines what can be gained. Concurrency makes use of time that would otherwise be spent waiting, so it helps with I/O-bound work even on a single core. A CPU-bound calculation contains no idle time to use. It becomes faster only if parts of it run in parallel.
 
 <WaitTimes />
 
-In the second case in the picture, all three requests are in progress together. A single thread can send them one by one and deal with the replies as they arrive.
+In the second arrangement in the diagram, all three requests are in progress together. A single thread could achieve this by sending the requests one after another and then handling each reply as it arrives.
 
 <Example title="How long does the passenger wait?">
 
@@ -74,20 +82,21 @@ Together 1200
 
 </Example>
 
-This is an estimate. It assumes we can send all the requests immediately and that the operators take the same time to reply under either arrangement. Real requests also take time to send and process.
+When the requests are made in sequence, the waiting times are added. When they overlap, the total is determined by the longest one. This is an estimate, and it assumes that sending a request takes no time and that the operators respond equally quickly when they are contacted together. Real measurements will be somewhat higher, but the relationship between the sum and the maximum explains where the improvement comes from.
 
 <Callout type="mistake" title="starting work too early">
-If the second request needs a booking number from the first reply, the requests depend on each other. The second one has to wait. Look for independent work first.
+Only independent tasks can overlap in this way. If the second request needs a booking number returned by the first, it cannot be sent until the first reply has arrived. Identify which operations depend on each other before trying to run them concurrently.
 </Callout>
 
 ## Threads and processes
 
-A **process** is a running instance of a program. Each process normally has its own memory. A **thread** is one sequence of instructions within a process. A Python program starts with a main thread.
+The operating system provides two units for organising the execution of programs. A **process** is a running instance of a program. It normally has its own memory, separate from that of every other process. A **thread** is a sequence of instructions being executed within a process. Every process begins with one thread, called the main thread in Python, and can create more.
 
-- Two threads in one process can see the same list. While one thread waits for a reply, another can send the next request. You must take care when both change the list.
-- Two processes can run Python calculations on different cores. Each process can have its own list. To combine the results, you must arrange to pass them back.
+The most important difference between them is memory. All the threads of a process share the same memory, so they can access the same Python objects. Passing data between them is easy, since one thread can append to a list and another can read it. The danger is equally clear: two threads can modify the same object at overlapping times and interfere with each other.
 
-Here is a first example with threads. `sleep` stands for the time each operator takes to reply. Run this on your computer, where Python can start real threads.
+Separate processes do not share ordinary Python objects. A list in one process is unaffected by anything that happens in another. This isolation prevents many errors, but input data and results must be transferred explicitly, which takes additional time.
+
+The following example uses threads for the three fare requests. The call to `sleep` represents the time an operator takes to reply. The example must be run on your computer, because the browser cannot start additional threads.
 
 <Example title="Three workers for three fares" runtime="local">
 
@@ -113,27 +122,27 @@ print(fares)
 
 </Example>
 
-A **worker** is a thread or process that takes up a job. This pool has room for three workers. It can use the time one worker spends waiting to make progress on another request. [concurrent.futures](/learn/concurrency/concurrent-futures/) explains how the pool gives the results back.
+A thread or process that is available to carry out tasks is called a **worker**. The pool in this example contains three. While one worker is waiting in `sleep`, the others can proceed with their own requests, so the three waits overlap. The results nevertheless appear in the order of the inputs, a property of `pool.map` that is explained in [concurrent.futures](/learn/concurrency/concurrent-futures/).
 
 ## The global interpreter lock
 
-Why do we need processes for calculations if a computer can run several threads?
+Since threads can run on different cores, you might expect them to accelerate calculations as well as waiting. In the usual build of CPython they generally do not, because of a mechanism called the **Global Interpreter Lock**, or **GIL**.
 
-In an ordinary build of CPython, a **lock** called the **Global Interpreter Lock**, or **GIL**, allows only one thread at a time to execute Python code in the same interpreter. It helps CPython protect its own data, including the [reference counts](/learn/memory/object-model/) of objects.
+A lock is an object that only one thread can hold at a time. In CPython, a thread must hold the GIL to execute Python code. If a process has four threads ready to run Python code, one of them runs and the other three wait. The lock exists because CPython's internal data has to remain consistent. The [reference count](/learn/memory/object-model/#reference-counting) of an object, for example, would become incorrect if two threads updated it simultaneously without protection. A single lock for the whole interpreter provides this protection in a simple way that adds little cost to programs with one thread.
 
-During many blocking I/O operations, CPython releases the GIL. Another thread can then run Python code. A thread waiting for a network reply is a good example. Some libraries written in C also release the GIL while doing calculations.
+The effect depends on the type of work. A thread that is waiting for a network reply does not need to execute Python code, so CPython releases the GIL during most blocking I/O operations. Other threads can then run, which is why threads work well for I/O-bound tasks. Some libraries written in C also release the GIL during long calculations.
 
-For a long loop written in Python, two threads usually take turns. Giving each thread half the loop can even make it slower. Two separate processes each have their own interpreter and can do both halves in parallel.
+A loop written in Python needs the GIL continuously. If two threads each perform half of such a loop, they take turns instead of running together. The total work is the same, with the additional cost of switching, so the program may even become slower. Two processes behave differently. Each has its own interpreter and its own GIL, so they can execute Python code in parallel on separate cores.
 
 <Callout type="mistake" title="depending on the GIL">
-A thread can check that a seat is free and another thread can book it before the first one finishes. The GIL gives you no guarantee that the whole booking happens in one step. [Threading](/learn/concurrency/threading/) shows how to protect such a change.
+The GIL protects the interpreter's internal data, not the logic of your program. CPython can switch threads between two steps that you regard as one operation. One thread may check that a seat is available, and another may book it before the first can do so. [Threading](/learn/concurrency/threading/) shows how to protect such a sequence.
 </Callout>
 
 ## Free-threaded Python
 
-There is also a **free-threaded build** of CPython. It was experimental in Python 3.13 and became supported in Python 3.14. It is still a separate choice when you install Python. The usual build still has the GIL.
+The GIL is a feature of CPython's implementation and not a rule of the Python language. CPython is also available as a **free-threaded build**, in which the GIL can be disabled and other mechanisms protect the interpreter's data. This build was experimental in Python 3.13 and became officially supported in Python 3.14. It remains optional and must be selected at installation. The standard build still uses the GIL.
 
-On CPython 3.13 or later, you can ask two different questions.
+There are two separate things to check: whether the interpreter was built with this support, and whether the GIL is currently enabled. On CPython 3.13 or later, the following program reports both.
 
 <Example title="Checking the build and the running interpreter" runtime="local">
 
@@ -152,13 +161,17 @@ GIL enabled True
 
 </Example>
 
-This is the result for an ordinary installation. In a free-threaded build, the GIL can still be enabled, for example when you import an extension that needs it. With the GIL disabled, threads can run Python code in parallel. You still need to protect shared data. Measure your own program before you change the way you run it.
+This output comes from a standard installation. The two values are not always opposites, because a free-threaded build can enable the GIL while running, for example after importing an extension module that does not declare support for free threading.
+
+When the GIL is disabled, threads can execute Python code in parallel, which makes them an option for CPU-bound work. Two cautions apply. Programs with shared data need the same explicit protection as before. Performance also depends on the program and the libraries it uses, so measure your own workload before relying on this build.
 
 ## One thread and many tasks
 
-The third choice is `asyncio`. A task can hand control back to Python while it waits. Python can then run another task in the same thread.
+The third model handles many waiting operations without creating a thread for each. With `asyncio`, a program is divided into **tasks** that run in a single thread. A task runs until it reaches a point where it has to wait, and there it gives control back to a component called the event loop, which then resumes another task that is ready.
 
-Try the fare example here. The playground already has the machinery to run asynchronous code. You will write each part yourself in [asyncio Fundamentals](/learn/concurrency/asyncio-fundamentals/).
+This approach is called **cooperative**, because switching depends on the tasks themselves. The operating system may interrupt a thread at almost any point, whereas an asynchronous task gives up control only at points marked in its code.
+
+The example below repeats the fare requests in this form and runs in the browser. Its syntax is explained in [asyncio Fundamentals](/learn/concurrency/asyncio-fundamentals/). For now, concentrate on the order in which the work proceeds.
 
 <Example title="The same three fares in the browser">
 
@@ -181,9 +194,13 @@ print(fares)
 
 </Example>
 
-`await asyncio.sleep(0.1)` lets the other tasks run during the wait. A normal function that waits for a reply and holds up its thread would hold up all three tasks here. You need a library that supports asynchronous calls.
+The expression `await asyncio.sleep(0.1)` marks the point at which a task gives up control. The first task starts its wait, the second runs until its own wait, and then the third does the same. All three waits overlap, and the whole operation takes about a tenth of a second.
+
+Cooperation has an important requirement. If a task calls an ordinary function that blocks, such as `time.sleep`, the single thread is occupied and no other task can advance. Programs based on `asyncio` therefore need libraries that provide asynchronous versions of their operations.
 
 ## Choosing a model
+
+The preceding sections lead to a small number of questions. Does the program mainly wait or mainly calculate? Can the pieces of work proceed independently? Which libraries does it have to use, and how much data must be transferred between workers? The table shows a reasonable starting point for common combinations.
 
 <Compare label="Where to start">
 
@@ -196,6 +213,6 @@ print(fares)
 
 </Compare>
 
-Start with the simplest version that works. Then ask what spends time waiting, what can run independently and how much data must move between workers.
+The first row should not be ignored. Creating workers and coordinating them takes time and makes a program harder to understand and debug. A sequential program that is fast enough is the better program. Introduce concurrency when a measurement shows that waiting or calculation is a real problem.
 
-For the travel site, ask the operators concurrently, put a limit on the number of requests and use the ordinary `min` expression on the replies. Different parts of the same program often need different choices.
+A single application can also use different models for different parts. The travel site would benefit from requesting its fares concurrently, with a limit on the number of simultaneous requests so that the operators' services are not overloaded. Once the replies have arrived, an ordinary `min` expression is sufficient to compare them.

@@ -19,11 +19,15 @@ concepts:
   - { id: list-or-tuple, title: List or tuple }
 ---
 
-Some values belong together: the latitude and longitude of a place, or the name and price of a product. A **tuple** groups them into one value. Like a string, it cannot change after it is created.
+A tuple is an ordered collection of objects, like a list, but it cannot be modified after it has been created. At first this may seem to make it merely a less capable list. In practice, tuples serve a different purpose. A list usually represents a collection of similar things whose number may change. A tuple usually represents **one** thing that consists of a fixed number of parts.
+
+The location of a place is a good example. It consists of a latitude and a longitude, in that order. Adding a third number would not produce a longer location, and exchanging the two would describe a different place. A tuple expresses this fixed structure.
+
+This chapter introduces tuples together with **unpacking**, the operation that assigns the parts of a collection to separate names. You have already used it in loops and assignments, and it is the most convenient way to work with tuples.
 
 ## A fixed record
 
-Write the values with commas between them, usually in round brackets.
+A tuple is written as a sequence of elements separated by commas, normally enclosed in parentheses. The elements may have different types, because each position has a meaning of its own.
 
 <Example title="A place on the map">
 
@@ -44,9 +48,7 @@ print(product)
 
 </Example>
 
-Indexes, slices, `in`, `len` and loops work as they do for a list. But there is no `append` or `remove`, and you cannot replace an item.
-
-A tuple has only two methods, because it cannot change: `count` and `index`.
+Indexing, slicing, `in`, `len` and loops work as they do for lists. The operations that would modify the collection, such as `append` and `remove`, do not exist. Only two methods are available, and both examine the elements without changing them. The method `count` returns the number of occurrences of a value, and `index` returns the position of the first one.
 
 <Example title="The two tuple methods">
 
@@ -61,6 +63,8 @@ print(answers.count("yes"), answers.index("no"))
 
 </Example>
 
+An attempt to replace an element raises an exception.
+
 <Example title="A tuple cannot change" raises="TypeError">
 
 ```python
@@ -74,11 +78,11 @@ TypeError: 'tuple' object does not support item assignment
 
 </Example>
 
-This is an advantage. If you give a tuple to another part of the program, nobody can change it by accident. For the same reason, a tuple can be a key in a [dictionary](/learn/data-structures/dictionaries/), and a list cannot.
+This restriction is useful in several ways. When a tuple is passed to another part of a program, that part cannot replace or remove its elements. The tuple also informs the reader that the collection is complete. In addition, a tuple can be used as a [dictionary key](/learn/data-structures/dictionaries/#what-can-be-a-key), provided that its elements are themselves suitable, whereas a list cannot.
 
 ## One-item and empty tuples
 
-The **comma** makes the tuple, not the brackets. This surprises everyone once.
+Parentheses are also used to group calculations, as in `(2 + 3) * 4`. This leads to an ambiguity when there is only one element. Python resolves it with a simple rule: the comma creates the tuple, and the parentheses only enclose it.
 
 <Example title="The comma decides">
 
@@ -100,15 +104,15 @@ tuple
 
 </Example>
 
-`(5)` is only the number 5 in brackets. A tuple with one item needs a comma: `(5,)`.
+The expression `(5)` is the integer 5 in unnecessary parentheses. A tuple with one element needs a trailing comma, as in `(5,)`. The empty tuple is the only one that is written without a comma. The last two lines show that parentheses can be omitted when the meaning is clear, because `point = 3, 4` also creates a tuple.
 
 <Callout type="mistake" title="a comma at the end of a line">
-`price = 100,` creates a tuple, `(100,)`. Such a comma often remains after copying a line from a list. If a number suddenly behaves like a tuple, look for it.
+Because the comma creates the tuple, `price = 100,` binds `price` to `(100,)` and not to 100. Such a comma often remains after a line has been copied from a list. If a number unexpectedly behaves like a tuple, look for it.
 </Callout>
 
 ## Unpacking
 
-**Unpacking** assigns each item to its own name.
+An element of a tuple can be accessed by index, but an expression such as `product[1]` does not explain what the element represents. **Unpacking** assigns each element to a name in a single statement. The names on the left-hand side correspond to the elements in order.
 
 <Example title="Names in place of indexes">
 
@@ -130,11 +134,11 @@ Ravi paid 400
 
 </Example>
 
-`name` and `price` explain themselves, and `product[0]` and `product[1]` do not. Unpacking works with every iterable, not only with tuples.
+After the first assignment, `name`, `price` and `in_stock` refer to the three elements. In the loop, each element of `orders` is a tuple with two parts, and it is unpacked at the beginning of every iteration. The names `customer` and `amount` make the body of the loop easy to understand.
 
-You have already used it: `enumerate` and `zip` give tuples, and the [swap](/learn/data-types/variables-and-names/#swapping-two-values) `a, b = b, a` creates a tuple and unpacks it.
+Unpacking explains several constructs from earlier chapters. The functions `enumerate` and `zip` supply tuples, which the loop unpacks. The [swap](/learn/data-types/variables-and-names/#swapping-two-values) `a, b = b, a` creates a tuple on the right-hand side and unpacks it on the left. The operation works with any iterable, including lists and strings.
 
-The number of names must match the number of items.
+The number of names must agree with the number of elements. Otherwise Python cannot determine which name should receive which element, and it raises a `ValueError`.
 
 <Example title="Too many items" raises="ValueError">
 
@@ -148,9 +152,9 @@ ValueError: too many values to unpack (expected 2, got 3)
 
 </Example>
 
-If you do not need a value, use the name `_`: `name, price, _ = product`.
+If an element is not needed, a name is still required for its position. By convention, `_` is used for this purpose: `name, price, _ = product`.
 
-Unpacking can also follow a nested structure. The brackets on the left have the same shape as the data:
+The names can also be arranged in a nested structure that corresponds to the structure of the data.
 
 <Example title="Nested values">
 
@@ -166,9 +170,11 @@ Pune 73.86
 
 </Example>
 
+The tuple `trip` has two elements, of which the second is a tuple with two numbers. The parentheses on the left-hand side indicate that this second element should be unpacked further.
+
 ## Unpacking with a star
 
-A name with a star takes **all the remaining** items, as a list.
+The requirement of an exact match is inconvenient when the length is not fixed. A program may need the best score and "all the others", however many there are. A name with a star receives all the elements that are not assigned to the other names.
 
 <Example title="First, last and the rest">
 
@@ -193,9 +199,9 @@ only []
 
 </Example>
 
-Only one name can have a star. It always gets a list, which can be empty.
+In the first assignment, `best` receives the first element and `others` receives the rest. In the second, Python assigns the first and last elements to the names without a star, and `middle` receives everything between them. The name with the star is always bound to a list, even if the original collection is a tuple. When no elements remain for it, the list is empty, as `tail` shows. Only one starred name is allowed at each level, since the division would otherwise be ambiguous.
 
-A star also works in the other direction. It puts the items of a collection into a new one:
+The star has a second, related use. Inside the brackets of a new collection, it inserts all the elements of an existing one.
 
 <Example title="Joining collections">
 
@@ -211,9 +217,11 @@ print([*morning, "lunch", *evening])
 
 </Example>
 
+Without the stars, the result would contain the list `morning` and the tuple `evening` as single elements. With them, the individual elements are inserted, and the sources may be of different types.
+
 ## Several results from a function
 
-A function can return a tuple, so it can give back more than one value. [Defining Functions](/learn/functions/defining-functions/) covers `def` and `return`. Here is the idea:
+A function call returns exactly one object. When a calculation has two results that belong together, the function can return them as a tuple, and the caller can unpack it immediately. [Defining Functions](/learn/functions/defining-functions/) introduces functions in detail.
 
 <Example title="Two results">
 
@@ -232,11 +240,13 @@ print(low, high)
 
 </Example>
 
-Two or three values are fine. If there are more, the order is difficult to remember. Then use a structure with names, such as a [dataclass](/learn/oop/dataclasses/).
+The expression `min(numbers), max(numbers)` contains a comma, so it creates a tuple with two elements. The call returns this tuple, and the assignment unpacks it into `low` and `high`. The caller must know the order of the results, so choose an order that is easy to remember and mention it in the documentation of the function.
+
+With two or three values, this works well. If there are more, it becomes difficult to remember which position holds which value. In that case, a structure with named fields, such as a [dataclass](/learn/oop/dataclasses/), is preferable.
 
 ## A tuple with a list inside
 
-A tuple cannot replace its items. But if an item is itself mutable, that item can still change.
+The immutability of a tuple is often misunderstood. A tuple holds references to its elements, and it is these references that cannot be changed. The objects to which they refer are not affected by the rule. If one of them is mutable, it can still be modified.
 
 <Example title="The list inside can change">
 
@@ -252,9 +262,13 @@ print(student)
 
 </Example>
 
-The tuple still refers to the same two objects. One of them, the list, has new content. If you need data that really cannot change, use only immutable items, for example a tuple inside the tuple: `("Asha", (80, 75))`.
+The expression `student[1]` returns the list, and `append` modifies that list. The tuple itself has not changed. It still has two elements, and they are the same two objects as before. The state of the second object is different.
+
+If a record must not change at all, every part of it has to be immutable. Here, a tuple could be used in place of the list: `("Asha", (80, 75))`.
 
 ## List or tuple
+
+The two types support many of the same operations, so the choice between them is mainly a question of meaning.
 
 <Compare label="List and tuple">
 
@@ -264,10 +278,10 @@ The tuple still refers to the same two objects. One of them, the list, has new c
 | Typical content        | Many items of the same kind    | A few values with different meanings |
 | Number of items        | Often unknown                  | Fixed                               |
 | Meaning of the position | Only the order                | Each position has its own meaning   |
-| Key of a dictionary    | Not possible                   | Possible, if all items are immutable |
+| Key of a dictionary    | Not possible                   | Possible if all items are hashable |
 
 </Compare>
 
-Ask this question: if you add one more item, is it still the same kind of thing? A list of cities with one more city is a list of cities. A point with one more number is not the same kind of point. So use a list for the cities, and a tuple for the point.
+A practical test is to imagine adding one more element. A list of cities with one more city is still a list of cities, so a list is appropriate. A geographical location with one more number is no longer the same kind of object, so a tuple is appropriate.
 
-A tuple also uses a little less memory, but this is rarely a reason to choose it.
+A tuple has one weakness as a record, which is that its elements are identified only by position. Unpacking provides names at the point of use, but the names are not part of the data. The next chapter introduces the dictionary, in which every value is stored under a name.

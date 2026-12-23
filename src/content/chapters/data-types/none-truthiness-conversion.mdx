@@ -19,11 +19,13 @@ concepts:
   - { id: checking-the-type, title: isinstance and type }
 ---
 
-"The discount is zero" and "nobody has entered a discount yet" are two different facts. A program that confuses them gives wrong results without any error. This chapter shows how Python represents a missing value, and how to check for it correctly.
+A program frequently has to work with information that is incomplete or in the wrong form. A delivery date may not be known yet. A user may leave a field empty. A quantity may arrive as text when a number is required. This chapter covers the tools for these situations: the object `None`, the rules that decide which values count as true, and the functions that convert one type to another.
+
+These topics share a common difficulty. Several different values can appear to mean "nothing": `None`, the number 0 and an empty string. They are not interchangeable. A discount of zero means that the full price should be charged, whereas a missing discount may mean that it still has to be looked up. A program that treats them alike can produce wrong results without any error message.
 
 ## None means no value
 
-`None` is a special object that means "there is no value here". Its type is `NoneType`, and only one `None` exists in a program.
+`None` is a special object that represents the absence of a value. It is the only object of its type, `NoneType`. Assigning it to a variable records explicitly that there is no value at present.
 
 <Example title="A value that is not known yet">
 
@@ -40,7 +42,9 @@ True
 
 </Example>
 
-You also receive `None` when a function has no result to give. `print` is one example: it shows text on the screen, but it does not give a value back.
+The variable `delivery_date` exists and can be used. It is simply bound to `None`. This is different from a variable that has never been assigned, which would raise a `NameError`.
+
+`None` also appears without being written in the program. Every function call in Python returns an object, and a function that has nothing useful to return gives back `None`. The function `print` is an example. Displaying text is an effect of the call, and it is separate from the value that the call returns.
 
 <Example title="print gives None">
 
@@ -56,21 +60,21 @@ None
 
 </Example>
 
-To check for `None`, use `is None` or `is not None`. Since there is only one `None`, the identity check is always correct. `== None` usually works too, but some objects define their own meaning for `==`, so it is not reliable.
+The first line displays `Hello` and then binds `result` to the return value of `print`, which is `None`. If `None` appears unexpectedly in the output of a program, the cause is often a function that performs an action but does not return the value you expected.
 
-`None` is not the same as `0`, `False` or `""`. Those are real values.
+To test for `None`, use `is None` or `is not None`. Because there is only one such object, a test of identity is exact. The comparison `== None` usually gives the same result, but a type can define its own meaning for `==`, so it is less reliable.
 
 ## Truthy and falsy values
 
-`if` does not need a real boolean. Python accepts any value in a condition, and decides whether it counts as true or false. Such values are called **truthy** and **falsy**.
+The condition of an `if` statement does not have to be a Boolean. Python accepts any object and decides whether to treat it as true or false. A value that is treated as true is called **truthy**, and one that is treated as false is called **falsy**.
 
-Only a few values are falsy:
+The rule is easy to remember, because falsy values all represent nothing or emptiness in some way:
 
 - `False` and `None`
-- zero of any number type: `0`, `0.0`
-- everything empty: `""`, `[]`, `{}`, `()`
+- zero of any numeric type, such as `0` and `0.0`
+- empty strings and collections: `""`, `[]`, `{}` and `()`
 
-Almost everything else is truthy. `bool` shows how Python sees a value.
+Almost all other values are truthy. The function `bool` performs the same test as a condition and shows the result.
 
 <Example title="How Python sees a value">
 
@@ -86,9 +90,9 @@ True True True True
 
 </Example>
 
-Look at the second line again. One space is not an empty string. A list with one zero is not an empty list. `"False"` is ordinary text with five letters, so it is truthy.
+The second line contains the cases that are most often misjudged. The number −1 is not zero. A string containing a single space is not empty, and a list containing a zero has one element. The string `"False"` contains five letters, and Python does not consider what the word means.
 
-This makes short conditions possible. For a collection or text, `if items:` is the usual way to ask "is there anything in it?"
+This behaviour allows conditions to be written concisely. For a string or a collection, `if items:` is the conventional way to ask whether it contains anything.
 
 <Example title="Is the cart empty?">
 
@@ -107,11 +111,11 @@ Your cart is empty
 
 </Example>
 
-You do not need `if len(cart) > 0:` or `if is_active == True:`. Write `if cart:` and `if is_active:`.
+The list is empty and therefore falsy, so the `else` part is executed. The longer forms `if len(cart) > 0:` and `if is_active == True:` also work, but `if cart:` and `if is_active:` express the same questions more directly.
 
 ## When zero is a real value
 
-The short form is dangerous when `0` or an empty string is a valid value. In this program, the teacher has entered zero marks.
+A test of truthiness combines several questions into one. It does not distinguish between a value that is missing and a value that is present but happens to be zero or empty. The next program is intended to report whether marks have been entered. The student has received zero.
 
 <Example title="Zero marks are treated as missing">
 
@@ -130,7 +134,7 @@ Marks have not been entered
 
 </Example>
 
-The message is wrong, because `not marks` is true for `0` as well as for `None`. Ask exactly what you mean:
+The message is incorrect. The marks were entered, but `not marks` is true for 0 as well as for `None`. The condition should ask precisely what the program needs to know, which is whether the value is absent.
 
 <Example title="Checking for a missing value">
 
@@ -149,6 +153,8 @@ Marks: 0
 
 </Example>
 
+The variable refers to 0, which is not `None`, so the marks are displayed. If they had not been entered, the program would store `None`, and the first message would appear. The two situations now have two different representations.
+
 <Compare label="Which check to use">
 
 | Question                              | Check               |
@@ -159,9 +165,11 @@ Marks: 0
 
 </Compare>
 
+Before writing `if not x:`, consider whether 0 or an empty string could be a legitimate value of `x`. If so, state the condition explicitly.
+
 ## Default values with or
 
-`or` gives its first truthy operand. So it can replace an empty value with a default.
+The previous chapter explained that `or` returns one of its operands. If the left operand is truthy, that operand is returned. Otherwise the right one is. This provides a short way to substitute a default value.
 
 <Example title="A default name">
 
@@ -177,7 +185,9 @@ Welcome, Guest
 
 </Example>
 
-This is fine here, because an empty name is never valid. It has the same risk as before: it replaces **every** falsy value.
+The user entered nothing, so `typed_name` is an empty string. It is falsy, and the expression returns `"Guest"`. This is appropriate here, because an empty name is not acceptable in any case.
+
+The technique has the same weakness as the test in the previous section. It replaces **every** falsy value, including those that are valid.
 
 <Example title="The wrong default">
 
@@ -193,7 +203,7 @@ print(volume)
 
 </Example>
 
-The user chose silence, and the program plays at 50. When `0` is valid, check for `None`. Python can write this in one line, called a **conditional expression**:
+The user chose a volume of 0, which means silence. The expression treats this choice as though no choice had been made and sets the volume to 50. When 0 or an empty string is a valid value, the program must test for `None`. A **conditional expression** does this in one line.
 
 <Example title="The correct default">
 
@@ -209,11 +219,11 @@ print(volume)
 
 </Example>
 
-Read it as "50 if nothing was chosen, otherwise the chosen volume". [Conditionals](/learn/control-flow/conditionals/) explains this form.
+The expression has the form `value if condition else other_value`. Python evaluates the condition first and then only one of the two alternatives. It can be read as "50 if no volume was chosen, otherwise the chosen volume". [Conditionals](/learn/control-flow/conditionals/#choosing-a-value) discusses this form further.
 
 ## Converting values
 
-To convert a value, call the type that you want.
+Operations depend on types, so a value sometimes has to be converted before it can be used. Text from `input` must become a number before it can take part in arithmetic, and a number must become text before it can be joined to a string. The names of the types also serve as conversion functions: `int`, `float`, `str` and `bool`.
 
 <Example title="Common conversions">
 
@@ -237,19 +247,19 @@ print(int(True))
 
 </Example>
 
-- `int` and `float` ignore spaces around the number.
-- `int(3.9)` cuts off the decimal part. It does not round. Use `round` for that.
-- A conversion creates a new value. The original does not change.
+A conversion returns a new value and does not affect the original. If `text` refers to `"42"`, then calling `int(text)` returns the integer 42, but `text` still refers to the string. To use the result later, assign it to a name.
 
-Python converts by itself in very few cases. It changes an `int` to a `float` in `2 + 0.5`, and it takes any value in an `if`. It never changes text to a number for you.
+Two of these results deserve attention. The functions `int` and `float` ignore spaces around the number, which is convenient for text typed by a user. When `int` converts a float, it discards the fractional part and does not round, so `int(3.9)` is 3. Use `round` if you want the nearest integer.
+
+Python performs very few conversions automatically. In `2 + 0.5`, the integer is converted to a float, and any value can be used as a condition. Python does not convert text to a number unless you request it. This strictness is helpful, because an automatic guess might conceal a mistake.
 
 <Callout type="mistake" title="converting text with bool">
-`bool("no")` and `bool("False")` are both `True`, because the text is not empty. To read a yes-or-no answer, compare the text: `wants_bill = answer.strip().lower() == "yes"`.
+The function `bool` tests only whether a string is empty. `bool("no")` and `bool("False")` are therefore both `True`. To interpret a yes-or-no answer, compare the text itself: `wants_bill = answer.strip().lower() == "yes"`.
 </Callout>
 
 ## Conversions that fail
 
-If the text is not a suitable number, you get a `ValueError`.
+A conversion from text succeeds only if the text represents a value of the requested type. Otherwise, Python raises a `ValueError`.
 
 <Example title="Not a whole number" raises="ValueError">
 
@@ -265,19 +275,19 @@ ValueError: invalid literal for int() with base 10: '3.7'
 
 </Example>
 
-`int` accepts the **number** `3.7`, but not the **text** `"3.7"`. If you want to cut off the decimals, convert twice: `int(float("3.7"))`.
+The text `"3.7"` is a valid representation of a float but not of an integer. This may seem inconsistent, since `int(3.7)` is allowed. The two operations are different. Converting the **number** 3.7 discards its fractional part, whereas converting **text** requires it to have the form of an integer. If you do want to discard the decimals, perform both conversions: `int(float("3.7"))`.
 
-These also fail:
+Other common causes of failure are:
 
-- `int("")`: the user pressed Enter without typing. This is a `ValueError`.
-- `int("1,200")`: a comma is not part of a number in Python. Remove it first with `replace(",", "")`.
-- `int(None)`: this is a `TypeError`, because `None` is not text or a number at all.
+- `int("")`, which occurs when a user presses Enter without typing anything, raises a `ValueError`.
+- `int("1,200")` raises a `ValueError`, because a comma is not part of a number in Python. Remove it first with `replace(",", "")`.
+- `int(None)` raises a `TypeError`, because `None` is neither text nor a number.
 
-For simple input, you can check first with `text.isdigit()`. But it gives `False` for `-5` and `3.7`. The usual way is to try the conversion and deal with the error, which you will learn in [Handling Exceptions](/learn/exceptions/try-except/).
+For simple input, `text.isdigit()` can be used to test the text in advance, but it returns `False` for `-5` and `3.7`. The more general solution is to attempt the conversion and handle the exception if it fails, as [Handling Exceptions](/learn/exceptions/try-except/) explains.
 
 ## Checking the type
 
-`isinstance(value, type)` tells you whether a value has a type. You can give several types in brackets.
+A program may need to determine the type of a value it has received. The function `isinstance` accepts an object and a type, and returns `True` if the object is an instance of that type. The second argument can also be a tuple of types, in which case the object may be an instance of any of them.
 
 <Example title="Checking a type">
 
@@ -298,6 +308,6 @@ False
 
 </Example>
 
-`bool` is a special kind of `int`, so `isinstance(True, int)` is `True`. `type(x) == int` accepts only the exact type. In normal programs, prefer `isinstance`, because it also accepts such related types. [Inheritance and super()](/learn/oop/inheritance/) explains the relation.
+The last two lines show the difference between `isinstance` and a direct comparison of types. In Python, `bool` is defined as a specialised kind of `int`, which is called a **subclass**. A Boolean is therefore considered an instance of `int` as well, and `isinstance` takes this relationship into account. The comparison `type(True) == int` accepts only an exact match. In ordinary programs, `isinstance` is preferable, because code that works with a type normally works with its subclasses too. [Inheritance and super()](/learn/oop/inheritance/) explains the relationship.
 
-Use type checks rarely. A program full of them is usually a sign that the data should have been converted earlier. Convert input once, when it enters the program, and after that you know what you have.
+Type checks should be needed only occasionally. If they appear in many places, the program is probably uncertain about the form of its own data. Convert input once, at the point where it enters the program. The rest of the code can then rely on the type it expects.

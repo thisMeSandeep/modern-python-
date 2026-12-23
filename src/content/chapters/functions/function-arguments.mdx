@@ -25,13 +25,15 @@ concepts:
 import CollectArguments from '~/components/diagrams/CollectArguments.astro';
 import SharedDefault from '~/components/diagrams/SharedDefault.astro';
 
-A function call such as `send_email("asha@example.com", True, False)` works, but nobody can tell what `True` and `False` mean without opening the function. Python gives you several ways to pass arguments, and choosing well makes the call explain itself.
+A function is defined once and called in many places, often by people who have never seen its body. What they see is the **signature**: the name of the function and the list of its parameters. A well-designed signature makes calls easy to write and easy to read. A poor one leads to mistakes that Python cannot detect, such as exchanging the source and the destination of a journey.
 
-Two words are used throughout this chapter. A **parameter** is a name in the function definition. An **argument** is the value you pass when you call the function.
+Python offers considerable flexibility in how arguments are passed. They can be identified by position or by name, they can be optional, and their number can vary. This chapter explains each of these possibilities and the rules that connect them. It also examines a well-known problem with default values, which follows directly from the way Python handles mutable objects.
+
+Two terms must be kept apart. A **parameter** is a name in the definition of a function. An **argument** is the value supplied in a call.
 
 ## Positional and keyword arguments
 
-A **positional argument** is matched by its position. A **keyword argument** is matched by its name, so its position does not matter.
+When a function is called, Python has to determine which argument belongs to which parameter. A **positional argument** is matched by its position: the first argument belongs to the first parameter, and so on. A **keyword argument** is written with the name of the parameter, as in `source="Pune"`, and its position is irrelevant.
 
 <Example title="The same function, called in three ways">
 
@@ -53,9 +55,11 @@ Asha: Pune to Delhi
 
 </Example>
 
-In the third call, `"Asha"` is matched first by position, and the other two are matched by name.
+All three calls produce the same result. In the second, the keyword arguments are in a different order from the parameters, but the names determine where each value belongs. The third call combines both forms. The passenger is matched by position, and the two cities by name.
 
-In a call, positional arguments must come before keyword arguments. Also, each parameter can receive only one value. Here, `"Pune"` already goes to `source` by position, so passing `source` again is an error.
+The keyword form has an advantage that goes beyond flexibility. In the first call, a reader has to know the definition to be certain which city is the destination. In the second, the call itself provides the answer.
+
+Two rules apply when the forms are combined. Positional arguments must be written before keyword arguments, and each parameter can receive only one value.
 
 <Example title="One parameter, two values" raises="TypeError">
 
@@ -73,13 +77,15 @@ TypeError: book_ticket() got multiple values for argument 'source'
 
 </Example>
 
+Here `"Pune"` is the second positional argument and is therefore assigned to `source`. The keyword argument attempts to assign a second value to the same parameter, and Python raises a `TypeError`.
+
 <Callout type="tip">
-Use positional arguments when the meaning is clear from the function name, as in `len(names)`. Use keyword arguments for numbers, `True`, `False` and `None`, because these values do not explain themselves.
+Use positional arguments when their meaning is obvious from the function, as in `len(names)`. Use keyword arguments for numbers, `True`, `False` and `None`, because these values do not indicate what they represent.
 </Callout>
 
 ## Default values
 
-A parameter with a **default value** is optional. Python uses the default only when the caller does not pass that argument.
+Some parameters have a value that is suitable for most calls. A **default value** makes such a parameter optional. It is written after the parameter name in the definition and is used whenever the caller does not supply that argument.
 
 <Example title="An optional parameter">
 
@@ -101,11 +107,13 @@ print(price_with_tax(1000, rate=0))
 
 </Example>
 
-Parameters without a default must come before parameters with one. `def price_with_tax(rate=18, price)` is a `SyntaxError`, because Python could not tell which parameter a single argument belongs to.
+The first call omits the rate, so the default of 18 applies. The other calls replace it, by position or by name. The value 0 is a valid argument like any other and is not mistaken for a missing one.
+
+Parameters without a default must come before parameters with one. Otherwise it would be unclear which parameter a positional argument belongs to. (Keyword-only parameters, introduced later in this chapter, are an exception, since they are always identified by name.)
 
 ### Defaults are evaluated once
 
-Python evaluates a default value **when it runs the `def` statement**, not each time you call the function. It then stores that one value with the function.
+The default value in a definition can be any expression. An important question is when this expression is evaluated. Python evaluates it **when the `def` statement is executed**, and not each time the function is called. The resulting object is stored with the function and used for every call that needs it.
 
 <Example title="The default does not follow the variable">
 
@@ -127,13 +135,13 @@ print(tax(1000))
 
 </Example>
 
-The default was fixed at `18` when `tax` was defined. Changing the variable later has no effect on it.
+When the function was defined, the variable `rate` had the value 18, and this value became the default. The later assignment rebinds the variable `rate`, but the default stored with the function still refers to 18.
 
-For numbers and strings, this rarely causes trouble. For lists, dictionaries and sets, it causes one of the best-known bugs in Python.
+For numbers and strings, this rule seldom causes difficulties. For mutable objects, its consequences are serious enough to deserve a section of their own.
 
 ## Mutable default arguments
 
-This function should create a new list when the caller does not pass one.
+Suppose a function adds an item to a shopping cart, and a caller who does not supply a cart should receive a new one. An empty list appears to be the natural default.
 
 <Example title="The list is shared between calls">
 
@@ -154,11 +162,11 @@ print(add_item("book"))
 
 </Example>
 
-The second call returns an item from the first call. There is only **one** default list, created when `def` ran. Every call without a `cart` argument uses that same list, and `append` changes it in place. This is the shared reference behaviour from [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/), hidden inside a function signature.
+The second call should have returned a cart with one book. It also contains the pen from the first call. The reason is a combination of two facts. The expression `[]` was evaluated only once, when the function was defined, so there is only **one** default list. The method `append` modifies that list in place. Every call that omits the cart therefore adds to the same object. This is the aliasing described in [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/#two-names-for-one-object), except that one of the references is hidden in the function.
 
 <SharedDefault />
 
-The fix is to use `None` as the default, and create the list inside the function. The function body runs on every call, so every call gets a new list.
+The solution is to create the list in the body of the function, which is executed for every call. The default must then be a value that indicates that no cart was supplied, and `None` is the conventional choice.
 
 <Example title="The fix: use None as the default">
 
@@ -183,18 +191,19 @@ print(add_item("book", ["eraser"]))
 
 </Example>
 
+When the argument is omitted, `cart` is `None`, and the assignment binds it to a new list. The first two calls are now independent of each other. In the third call, the caller supplies a list, so the condition is false and the item is added to that list.
+
 <Callout type="mistake" title="writing if not cart">
-Check with `if cart is None`, not `if not cart`. An empty list is also falsy. If the caller passes their own empty list, `if not cart` replaces it with a new one, and the caller's list is never updated.
+Use the condition `if cart is None` and not `if not cart`. An empty list is falsy too. If a caller passes an empty list of their own, `if not cart` would replace it with a new one, and the caller's list would never receive the item.
 </Callout>
 
-The same rule applies to any default that should be fresh for each call. For example, `def log(message, time=datetime.now())` saves the time when the function was defined, and repeats it in every call.
+The same principle applies to every default that should be determined anew for each call. In `def log(message, time=datetime.now())`, the time is recorded when the function is defined and then repeated in every message.
 
 ## Variable arguments
 
-Sometimes you do not know how many arguments a caller will pass. `print` is an example: it accepts any number of values.
+Some functions accept any number of arguments. The function `print` is an example, as it can display one value or twenty. A definition can achieve this by placing a star before a parameter name.
 
-- `*args` collects extra **positional** arguments into a **tuple**.
-- `**kwargs` collects extra **keyword** arguments into a **dictionary**.
+A parameter with one star, conventionally called `*args`, collects all remaining **positional** arguments into a **tuple**. A parameter with two stars, conventionally called `**kwargs`, collects all remaining **keyword** arguments into a **dictionary**.
 
 <Example title="Collecting extra arguments">
 
@@ -217,9 +226,11 @@ show()
 
 </Example>
 
+In the first call, the two numbers become the elements of `args`, and the two keyword arguments become the entries of `kwargs`. In the second, no arguments are supplied, and both collections are empty.
+
 <CollectArguments />
 
-The stars do the work. The names `args` and `kwargs` are only a convention, so use a better name when you have one.
+The behaviour is determined by the stars and not by the names. `args` and `kwargs` are only conventions, and a more descriptive name is preferable where one exists.
 
 <Example title="Practical uses">
 
@@ -247,18 +258,17 @@ print(create_user("Ravi", city="Kochi", age=31))
 
 </Example>
 
+The function `average` accepts any number of values and handles the case in which there are none. The function `create_user` requires a name and accepts any further details. In its body, the notation `**details` inserts the entries of the dictionary into the new one.
+
 ### When not to use them
 
-`**kwargs` accepts every name, including a wrong one. If `create_user` receives `ctiy="Kochi"`, it stores the spelling mistake without any error. When you know the options, write them as normal parameters. Python then reports a wrong name, and your editor can suggest the correct one.
+The flexibility of `**kwargs` has a disadvantage. It accepts every name, including one that was typed incorrectly. If `create_user` receives `ctiy="Kochi"`, the misspelled key is stored without any warning. When the possible options are known, write them as ordinary parameters. Python then rejects unknown names, and your editor can suggest the correct ones.
 
-Also, if the values are already in a list, accept a list. `average(*numbers)` is convenient for a few separate values, but `average(numbers)` is clearer for a collection.
+A variable number of arguments is also unnecessary if the values are usually in a collection already. In that case, let the function accept a list, so that callers write `average(numbers)` and not `average(*numbers)`.
 
 ## Unpacking in a call
 
-In a definition, the stars **collect** arguments. In a call, they do the opposite: they **spread** a collection into separate arguments.
-
-- `*` spreads a list, tuple or any other iterable into positional arguments.
-- `**` spreads a dictionary into keyword arguments. The keys must be strings.
+The stars also have a meaning in a **call**, where they perform the opposite operation. In a definition they collect separate arguments into a collection. In a call they distribute the elements of a collection as separate arguments. One star does this for any iterable and produces positional arguments. Two stars do it for a dictionary and produce keyword arguments, for which the keys must be strings.
 
 <Example title="Spreading a list and a dictionary">
 
@@ -281,7 +291,9 @@ localhost:5432, timeout 30
 
 </Example>
 
-Collecting and spreading are often used together, to pass all arguments on to another function. You will see this pattern again in [Decorators](/learn/decorators-context-managers/decorators/).
+The call `connect(*address)` is equivalent to `connect("localhost", 5432)`. In the second call, `**options` adds the keyword argument `timeout=30`. This is convenient when the arguments come from a configuration and are already stored in a collection.
+
+The two uses are often combined to pass arguments from one function to another without knowing what they are.
 
 <Example title="Passing arguments through">
 
@@ -306,9 +318,11 @@ total returned 180
 
 </Example>
 
+The function `call_and_print` collects all the arguments that follow the first and passes them on unchanged. It therefore works with any function, regardless of its signature. This pattern is the basis of most [decorators](/learn/decorators-context-managers/decorators/).
+
 ## Keyword-only parameters
 
-Parameters written after a single `*` are **keyword-only**. The caller must use their names.
+The author of a function can require that certain arguments be passed by name. Parameters written after a single `*` in the definition are **keyword-only**.
 
 <Example title="Forcing a clear call" raises="TypeError">
 
@@ -328,15 +342,15 @@ TypeError: delete_files() takes 1 positional argument but 2 were given
 
 </Example>
 
-The second call is rejected. This is useful here, because `delete_files("temp", True)` does not say what is `True`, and a wrong guess could delete files.
+The first call is accepted, and its meaning is evident. The second is rejected. This is desirable, because `delete_files("temp", True)` does not indicate which option is being activated. A reader might assume that it is the test mode, when in fact it would be recursive deletion. For an operation that removes files, such a misunderstanding could be costly.
 
-Parameters after `*args` are also keyword-only, because `*args` takes all the remaining positional arguments. This is how `print(*values, sep=" ", end="\n")` works.
+Parameters after `*args` are keyword-only as well, because `*args` receives all the remaining positional arguments. The function `print` uses this arrangement for its options `sep` and `end`.
 
-A keyword-only parameter does not need a default value. Without one, the caller must pass it.
+A keyword-only parameter may have a default value but does not need one. Without a default, the caller must supply the argument by name.
 
 ## Positional-only parameters
 
-Parameters written before a single `/` are **positional-only**. The caller cannot use their names.
+The reverse restriction is also possible. Parameters written before a single `/` are **positional-only**, and the caller cannot use their names.
 
 <Example title="Names that the caller cannot use" raises="TypeError">
 
@@ -356,14 +370,13 @@ TypeError: square() got some positional-only arguments passed as keyword argumen
 
 </Example>
 
-You will read this more often than you write it. Many built-in functions work this way, so `help(len)` shows `len(obj, /)`. It is useful in two cases:
+You are more likely to encounter this in documentation than to use it yourself. Many built-in functions are defined in this way, and `help(len)` displays the signature `len(obj, /)`.
 
-- The name has no meaning for the caller, and you want to be free to rename it later.
-- The function also takes `**kwargs`, and a keyword should be allowed to have the same name as a parameter.
+The restriction is useful in two situations. In the first, the name of the parameter has no significance for the caller, and the author wants to be able to change it later without affecting existing calls. In the second, the function also accepts `**kwargs`, and a keyword argument should be allowed to have the same name as one of the parameters.
 
 ## Parameter order
 
-When a function uses several kinds of parameters, they must follow this order.
+All of these kinds can be combined in one signature, in which case they must appear in a fixed order. The following function has no practical purpose but shows how arguments are distributed.
 
 <Example title="All kinds of parameters together">
 
@@ -383,6 +396,8 @@ example(1, 2, 30, 40, 50, d=4, f=6)
 
 </Example>
 
+Python assigns the arguments step by step. In the second call, the first three positional arguments are assigned to `a`, `b` and `c`. The remaining two, 40 and 50, are collected in `args`. The keyword argument `d` is assigned to the parameter of that name. No parameter is called `f`, so it is placed in `kwargs`. The parameter `e` has not received a value, and its default is used.
+
 <Compare label="Kinds of parameters, in order">
 
 | Part of the signature | Kind                     | How the caller passes it |
@@ -395,17 +410,19 @@ example(1, 2, 30, 40, 50, d=4, f=6)
 
 </Compare>
 
-You do not need to memorise this for daily work. Real functions rarely use more than two or three kinds.
+You do not need to memorise this order. Most functions use only two or three of these kinds, and Python reports an error if a definition arranges them incorrectly.
 
 ## Designing a good signature
 
-A signature is the part of your function that other people use. These habits prevent most mistakes:
+These features are tools for making calls clear and safe. Several principles help to use them well.
 
-- **Put required and important parameters first.** Give optional ones a sensible default.
-- **Make on/off options keyword-only.** `export(data, compress=True)` is clear, and `export(data, True)` is not.
-- **Keep the list short.** More than four or five parameters often means that the function does too many things, or that some values belong together in one object.
-- **Choose safe defaults.** In `delete_files`, `dry_run=True` means that nothing is deleted unless the caller asks for it.
-- **Add new parameters at the end, with a default,** or make them keyword-only. Existing calls then continue to work.
+Begin with the parameters that are required and most important, and provide sensible defaults for the rest. Options that are switched on or off should be keyword-only, because `export(data, compress=True)` explains itself and `export(data, True)` does not.
+
+Limit the number of parameters. If a function needs more than four or five, it may be performing several tasks, or some of the values may belong together in one object.
+
+Choose defaults that cannot cause harm. In `delete_files`, the default `dry_run=True` ensures that nothing is deleted unless the caller explicitly requests it.
+
+Finally, consider the calls that already exist. A new parameter should be added at the end with a default value, or as a keyword-only parameter with a default, so that these calls continue to work.
 
 <Example title="Before and after">
 
@@ -430,4 +447,4 @@ print(make_report(sales, totals=True, limit=50))
 
 </Example>
 
-Both functions do the same work, but only the second call can be understood without reading the definition.
+Both functions perform the same task. The first call can be understood only by looking up the definition. The second states its options by name and omits the one that is not needed.

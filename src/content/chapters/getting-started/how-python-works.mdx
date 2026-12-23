@@ -19,26 +19,23 @@ concepts:
 
 import RunProgram from '~/components/diagrams/RunProgram.astro';
 
-You type a few lines, press Run, and text appears on the screen. It feels as if the computer simply understood you. It did not. A computer's processor understands only very small numeric instructions, and Python code is not one of them.
+A Python program is a text file containing instructions. The processor in your computer cannot execute that text directly, because it understands only its own numeric machine instructions. Another program, also called Python, reads your instructions and carries them out.
 
-So something sits in between: another program, also called Python, which reads your code and carries it out for you. In this chapter we will look at what that program does, step by step. You do not need this to write your first lines of code, but once you know it, error messages stop looking random, and many later topics make more sense.
+This chapter describes what that program does between the moment you press **Run** and the moment the output appears. A general understanding of the process is useful from the beginning. It explains, for example, why one mistake prevents a program from producing any output at all, while another allows several lines to be printed before the program stops.
 
 ## What Python is used for
 
-Python is a **general-purpose** programming language. This means that it is not made for only one kind of work. Common uses are:
+Python is a **general-purpose** programming language, which means that it was not designed for one particular kind of work. It is used to automate repeated tasks such as renaming files and preparing reports, to write the part of a website that runs on a server, and to build command-line tools for other developers. It is also the most widely used language for data analysis and machine learning.
 
-- **Automation:** renaming files, preparing reports, and other repeated tasks.
-- **Web back ends:** the part of a website that runs on the server.
-- **Data analysis and machine learning:** Python is the most common choice here.
-- **Tools for developers:** command-line programs, build scripts and tests.
+Two characteristics account for much of this popularity. Python code is relatively short and readable, so a program can often be understood without much additional explanation. There is also a very large collection of libraries. A **library** is code written by other people that you can use in your own programs, so common problems such as reading a spreadsheet do not have to be solved from the beginning.
 
-Two things make Python popular. The code is short and easy to read, and there is a library for almost every task. A **library** is code that other people have written and that you can use in your program.
-
-Python is not the best choice for everything. It is slower than languages such as C++ or Rust for heavy calculations in pure Python code. It is also rarely used for mobile apps, or for the part of a website that runs in the browser.
+Python is not the best choice for every task. Long calculations written purely in Python run more slowly than the same calculations in languages such as C++ or Rust. It is also rarely used for mobile applications, or for the part of a website that runs inside the browser.
 
 ## Your first program
 
-Press **Run** to run this program.
+The simplest useful program displays something on the screen. In Python, this is done with `print`, a built-in **function**. A function is a named operation that you can request by writing its name followed by parentheses. The value you want it to work with, called an **argument**, is placed inside the parentheses.
+
+The program below calls `print` twice. The first argument is a **string**, which is the technical term for a piece of text. Strings are written inside quotation marks. The second argument is a calculation, in which `*` means multiplication. Press **Run** to see the result.
 
 <Example title="Your first program">
 
@@ -54,21 +51,15 @@ Namaste, Python!
 
 </Example>
 
-`print` shows a value on the screen. Text must be inside quotes. A calculation such as `365 * 24` has no quotes, so Python works it out first and then shows the result. The `*` sign means multiply.
+Python executes the lines from top to bottom. In the first line, the quotation marks tell Python to treat the characters as text, so they are displayed exactly as written. The second line has no quotation marks. Python therefore evaluates `365 * 24` first, obtains 8760, and passes that number to `print`. If you wrote `print("365 * 24")`, the quotation marks would make it text, and the characters `365 * 24` would be displayed without any calculation.
 
-Python runs the lines from top to bottom, one after the other.
+You can change every example on this site. Press the pencil to edit the code, and then press **Run** again. Try replacing the text in the first line with your own name. If a program does not end, press **Stop**. To write a program from the beginning, use the [playground](/playground/), which saves your code in your browser.
 
-You can change every example on this site:
-
-- Press the pencil to edit the code, and then press **Run** again. Try your own name in the first line.
-- Press **Stop** if a program does not end.
-- Use the [playground](/playground/) to write a program of your own. It saves your code in your browser.
-
-The first run takes a few seconds, because your browser has to download Python. After that, programs start quickly. You cannot damage anything by making a mistake, so experiment freely.
+The first run takes a few seconds, because the browser has to download Python. Later runs start quickly. A mistake in your code cannot damage your computer, so experiment freely.
 
 ### Giving a name to a value
 
-The examples in this chapter use one more idea. `price = 40` gives the name `price` to the value `40`. You can then use the name in place of the value.
+Most programs need to use a value more than once. The line `price = 40` associates the name `price` with the value 40, and the name can then be written wherever the value is needed. A name used in this way is called a **variable**.
 
 <Example title="Using names">
 
@@ -84,20 +75,19 @@ print(price * quantity)
 
 </Example>
 
-Such a name is called a **variable**. [Variables and Names](/learn/data-types/variables-and-names/) explains it fully.
+When Python evaluates `price * quantity`, it looks up the value associated with each name and multiplies 40 by 3. This is enough to follow the examples in this section. [Variables and Names](/learn/data-types/variables-and-names/) explains the behaviour of variables in detail.
 
 ## From source code to output
 
-The text that you write is called **source code**. You usually save it in a file whose name ends with `.py`, such as `app.py`. When you run `python app.py`, two things happen:
+The text you write is called **source code**. It is usually saved in a file whose name ends in `.py`, such as `app.py`. When you run such a file, Python processes it in two stages.
 
-1. **Compile.** Python reads the whole file and translates it into **bytecode**. Bytecode is a list of small, simple instructions. It is made for Python, not for people.
-2. **Run.** A part of Python called the **virtual machine** carries out the bytecode, one instruction at a time.
+In the first stage, Python reads the entire file, checks that its structure follows the rules of the language, and translates it into **bytecode**. Bytecode is a sequence of small, simple instructions. It is designed for Python itself and not for people or for the processor. Translating code from one form into another is called **compilation**.
+
+In the second stage, a component of Python called the **virtual machine** executes the bytecode, one instruction after another. The name indicates that it behaves like a processor but is implemented in software. Your program produces its output during this stage.
 
 <RunProgram />
 
-Think of a recipe that is first rewritten as very small steps, such as "pick up the spoon" and "turn on the gas". A cook then follows the steps in order. The rewriting is the compile step, and the cook is the virtual machine.
-
-You can see that these are two separate steps. In the next program, the second line has a mistake: the closing bracket is missing. The first line is correct, but it does not run.
+The separation between the stages has a visible effect. Since the whole file must be compiled before execution begins, an error in its structure prevents every line from running, including the lines that are correct. In the following program, the closing parenthesis is missing from the second line.
 
 <Example title="A mistake found before the program runs" raises="SyntaxError">
 
@@ -112,9 +102,9 @@ SyntaxError: '(' was never closed
 
 </Example>
 
-Python could not translate the file, so it never reached the second step. Nothing was printed.
+The first call to `print` is valid, but nothing is displayed. Compilation failed, so execution never started. An error of this kind is called a **syntax error**.
 
-Now compare it with this program. The grammar is correct, but the name `totl` does not exist.
+The next program has a different problem. Its structure is correct, but the third line refers to a name that does not exist, because `total` has been misspelled.
 
 <Example title="A mistake found while the program runs" raises="NameError">
 
@@ -131,50 +121,47 @@ NameError: name 'totl' is not defined. Did you mean: 'total'?
 
 </Example>
 
-This time `Starting` is printed. Python found the problem only when it reached the third line. [Reading Error Messages](/learn/getting-started/reading-errors/) covers both kinds of errors.
+This time `Starting` is displayed. The compiler had no reason to reject the file, since `totl` is a valid way to write a name. Python can determine whether the name refers to anything only when it executes the line that uses it. By then, the earlier lines have already run. [Reading Error Messages](/learn/getting-started/reading-errors/) examines both kinds of error.
 
 <Callout type="note" title="the __pycache__ folder">
-When a program uses code from other files, Python saves the bytecode of those files in a folder named `__pycache__`. The next start is then faster. You can delete this folder safely, because Python creates it again.
+When one Python file uses code from another, Python may save the bytecode of the second file in a folder named `__pycache__`. If the source has not changed, the next run can use the saved bytecode and avoid compiling it again. You can delete this folder safely, because Python recreates it when necessary.
 </Callout>
 
 ## Compiler and interpreter
 
-You will often read that Python is an interpreted language. These two words describe two ways to run source code:
+Python is usually described as an interpreted language, which may seem inconsistent with the compilation stage described above. The two terms refer to different ways of processing a program. A **compiler** translates a program into another form. An **interpreter** executes a program's instructions itself.
 
-- A **compiler** translates the code into another form before it runs.
-- An **interpreter** carries out the code itself, step by step.
-
-Python uses both. It compiles your code to bytecode, and then its virtual machine interprets the bytecode. People call Python interpreted because you never start the compile step yourself.
+Python does both. It compiles source code into bytecode, and its virtual machine then interprets the bytecode. It is called interpreted because the compilation happens automatically and its result cannot be run without Python. In a language such as C, the programmer runs the compiler as a separate step and obtains machine code that the processor can execute directly.
 
 <Compare label="C and Python compared">
 
 |                     | C                                  | Python                                  |
 | ------------------- | ---------------------------------- | --------------------------------------- |
 | Compiled to         | Machine code for one kind of computer | Bytecode for the Python virtual machine |
-| When                | You start it yourself, before running | Automatically, at each run              |
+| When                | You start it yourself, before running | Automatically when needed              |
 | To run the program  | The compiled file is enough        | Python must be installed                |
 | Speed of plain code | Fast                               | Slower                                  |
 | After a change      | Compile again, then run            | Just run again                          |
 
 </Compare>
 
-The slower speed matters less than it seems. Most programs spend their time waiting for a file, a database or the network. For heavy calculations, Python programs use libraries such as NumPy, whose main parts are written in C.
+The difference in speed follows from this design. The processor executes machine code directly, whereas each bytecode instruction must first be handled by the virtual machine. In many programs this matters less than it might appear, because they spend most of their time waiting for files, databases or networks. For heavy calculations, Python programs use libraries such as NumPy, whose most demanding parts are written in C.
 
 <Callout type="mistake" title="thinking that compiled means checked">
-The compile step checks only the grammar of your code. It does not find a wrong name, or a calculation with the wrong type of value. You see those errors only when that line runs.
+Successful compilation shows only that the structure of the program is valid. It does not detect a misspelled name or a calculation with an unsuitable type of value. Python reports these errors when it executes the line concerned, so a mistake in a line that rarely runs can remain unnoticed for a long time.
 </Callout>
 
 ## CPython and other implementations
 
-Python is a language, which means a set of rules. A program that follows these rules and runs your code is called an **implementation**. There is more than one:
+The word "Python" refers to two things: a language and a program that runs it. The language is a set of rules that define what valid code looks like and what it means. A program that follows these rules and executes Python code is called an **implementation** of the language.
 
-- **CPython** is the standard one, written mainly in C. It is what you get from python.org. When people say "Python", they almost always mean CPython.
-- **PyPy** can run long calculations much faster, because it translates busy parts of a program into machine code while it runs. Some libraries do not work well with it.
-- **MicroPython** is a small version for tiny computers, such as the ones inside electronic devices.
+The standard implementation is **CPython**, which is written mainly in C. It is the version available from python.org, and it is almost always what people mean when they say that they have installed Python. The compilation into bytecode described above is how CPython works. The language rules do not require it.
 
-This site uses **Pyodide**. It is CPython, prepared in a form that a web browser can run. Your code stays on your device, and no server runs it.
+Other implementations exist for special purposes. **PyPy** can run long calculations considerably faster, because it translates frequently used parts of a program into machine code during execution, although some libraries do not work well with it. **MicroPython** is a small implementation for the tiny computers found inside electronic devices.
 
-A program can ask which implementation is running it.
+This site uses **Pyodide**, which is CPython adapted to run inside a web browser. Your code is executed on your own device and is not sent to a server.
+
+A program can find out which implementation is running it.
 
 <Example title="Which Python is this?">
 
@@ -192,17 +179,17 @@ cpython
 
 </Example>
 
-`import sys` loads a module that knows about Python itself. [Modules and Imports](/learn/modules/modules-and-imports/) explains `import`.
+The line `import sys` makes the module `sys` available, which contains information about the running Python system. [Modules and Imports](/learn/modules/modules-and-imports/) explains how `import` works.
 
-Use CPython unless you have a clear reason to choose another one. This course describes CPython, with Python 3.12 or newer.
+Use CPython unless you have a specific reason to choose another implementation. This course describes CPython, version 3.12 or newer.
 
 ## REPL and scripts
 
-There are two ways to give code to Python.
+There are two common ways to give code to Python, and each suits a different purpose.
 
-A **script** is a file that Python runs from the first line to the last. The examples on this site work like scripts.
+A **script** is a file that Python executes from beginning to end. The examples on this site behave like scripts.
 
-The **REPL** is a conversation with Python. You type one line, Python runs it at once and shows the result, and then waits for the next line. The letters stand for read, evaluate, print and loop. A REPL session looks like this. You type the text after `>>>`, and Python answers below it.
+The **REPL** is an interactive session in which you enter one instruction at a time. The letters stand for read, evaluate, print and loop: Python reads what you typed, evaluates it, prints the result, and waits for the next instruction. In the session below, the text after `>>>` was typed by the user, and the other lines are Python's responses.
 
 ```text
 >>> 365 * 24
@@ -212,7 +199,9 @@ The **REPL** is a conversation with Python. You type one line, Python runs it at
 120
 ```
 
-The REPL shows the value of each line without `print`. A script does not.
+The REPL displays the result of a calculation even though `print` was not used. The assignment `price = 40` produces no output, because it associates a name with a value and has no result of its own to display.
+
+A script does not display results automatically. A calculation written on its own line is evaluated, and its result is then discarded.
 
 <Example title="A script shows only what you print">
 
@@ -227,16 +216,18 @@ print(365 * 7)
 
 </Example>
 
-Python did calculate `365 * 24`, but nobody asked it to show the result. Forgetting `print` is a very common mistake when you move code from the REPL to a file.
+Python calculated `365 * 24`, but nothing in the program asked for the result to be shown. This difference often causes confusion when code that worked in the REPL is moved into a file and appears to do nothing. In a script, use `print` for every result you want to see.
 
 <Compare label="REPL and script compared">
 
 |                     | REPL                              | Script                               |
 | ------------------- | --------------------------------- | ------------------------------------ |
-| Shows results       | After every line                  | Only with `print`                    |
+| Shows results       | For expressions with a non-None result                  | When code explicitly produces output                    |
 | Keeps your code     | No, the work is lost when you close it | Yes, in a file                  |
 | Good for            | Trying one small thing            | Anything you want to run again       |
 
 </Compare>
 
-You need Python on your own computer to use the REPL. The next chapter, [Installing Python and Running Programs](/learn/getting-started/installing-python/), shows how. If you want to continue in the browser, you can come back to it later.
+The two are often used together. The REPL is convenient for checking how a single operation behaves, and the script is where the finished program is kept.
+
+To use the REPL, you need Python on your own computer. The next chapter, [Installing Python and Running Programs](/learn/getting-started/installing-python/), explains how to install it. If you prefer to continue in the browser, you can return to that chapter later.

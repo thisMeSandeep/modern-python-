@@ -18,11 +18,13 @@ concepts:
   - { id: what-a-consumer-receives, title: "Declared ranges and lock files" }
 ---
 
-You use pytest to check a release comparison tool. A colleague wants to run the command without installing a test runner. Someone else wants colour in the terminal. The three installations can share one project description.
+A project contains a command that compares software versions. Those who use the command need the library `packaging`. Some of them would like coloured output, which requires a further library. The developers of the project additionally need a tool that runs the tests. If everything were combined in a single list, every user would have to install the test tool.
+
+The file `pyproject.toml` describes a project in a standard format that is understood by pip, uv and many other tools. It contains the name and version of the project, its various kinds of dependency, the commands it provides, and the settings of development tools. This chapter examines a complete example and explains the parts.
 
 ## A complete project file
 
-Create a directory called `release-desk` and save this file as `pyproject.toml` at its top level. The [next chapter](/learn/environment-packaging/building-and-publishing/) supplies the README and source files before we install it.
+Create a directory called `release-desk`, and save the following file in it as `pyproject.toml`. The source files and the README are added in the [next chapter](/learn/environment-packaging/building-and-publishing/), so the project cannot be installed yet.
 
 ```toml
 [project]
@@ -59,7 +61,9 @@ python_version = "3.14"
 strict = true
 ```
 
-[TOML](/learn/files/json-csv-toml/) groups settings into tables. Each heading starts a table. The keys that follow belong to it until the next heading. Keep `dependencies` under `[project]`. Moving it below a different heading changes its meaning.
+The file is written in [TOML](/learn/files/json-csv-toml/), a format in which settings are organised in tables. A heading in square brackets begins a table, and the entries below belong to it until the next heading. The position of an entry is therefore significant. If `dependencies` were moved below another heading, it would no longer be recognised as part of `[project]`.
+
+The table `[project]` contains the **metadata**, the information that describes the project itself.
 
 <Compare label="Project metadata">
 
@@ -74,9 +78,9 @@ strict = true
 
 </Compare>
 
-The project requires Python 3.14 or later. A local `.python-version` can request one interpreter within that range. Only promise versions you intend to test.
+The entry `requires-python` is a promise to users, and installers refuse to install the project on an older version. The file `.python-version`, by contrast, only determines which interpreter is used for local development. State only versions with which the project has been tested.
 
-To inspect the actual file, run `python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['name'])"` from its directory. The shorter examples below each read a small extract.
+Since TOML can be read with the standard library, the contents can be examined in a program. The following command, executed in the project directory, displays the name from the actual file: `python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['name'])"`. The examples in this chapter contain short extracts, so that they can be run independently.
 
 <Example title="Inspect the project table" runtime="local">
 
@@ -101,13 +105,15 @@ release-desk 0.1.0
 
 </Example>
 
+The function `tomllib.loads` returns nested dictionaries. Each table corresponds to a dictionary, and the version numbers are ordinary strings.
+
 ## Three kinds of dependency
 
-Ask who needs a package and when.
+The example contains three separate places for dependencies. To choose the correct one, consider who needs the package and for what purpose.
 
-1. Every user compares versions, so `packaging` belongs in `project.dependencies`.
-2. A user who requests coloured output needs `rich`. The `colour` **extra** gives users a named set of optional dependencies. Import Rich only on the code path that uses it.
-3. Contributors run the tests. The `test` **dependency group** holds pytest. The `dev` group includes that group and two more tools.
+1. **Required** by every user. The command cannot compare versions without `packaging`, so the library belongs in `project.dependencies`.
+2. **Optional** for users who want an additional feature. Coloured output requires `rich`. An **extra** gives a name to a set of such dependencies, in this case `colour`. The program should import the library only when the feature is used.
+3. Required only for **development**. The library `pytest` runs the tests and is of no use to users. It belongs in a **dependency group**. The group `dev` includes the group `test` and adds two further tools.
 
 <Example title="Find the requirements for an extra" runtime="local">
 
@@ -136,9 +142,11 @@ print(data["dependency-groups"]["test"])
 
 </Example>
 
-Extras travel in the distribution metadata. [PEP 735](https://peps.python.org/pep-0735/) groups stay in the source project. Installing a wheel cannot request the project's `test` group as an extra.
+An installation with the extra `colour` contains the required and the optional dependencies. The group `test` is in a different table and has no influence on this.
 
-After adding the source files, try these alternatives from the project root.
+There is an essential difference between extras and groups. Extras are part of the published package, so users can request them with `release-desk[colour]`. Dependency groups, defined in [PEP 735](https://peps.python.org/pep-0735/), remain in the source project and are not visible to those who install the package.
+
+After the source files have been added in the next chapter, the following commands show the effect of the different combinations:
 
 ```bash
 uv sync --no-dev
@@ -147,11 +155,11 @@ uv sync --no-dev --group test
 uv sync
 ```
 
-uv includes the `dev` group by default. The third command installs the test group without the rest of the development tools. Each sync can remove previously selected extras or groups. To add another test dependency and update the lock file together, use `uv add --group test pytest-cov`.
+By default, uv installs the group `dev`, and the option `--no-dev` excludes it. The third command installs the test tool without the other development tools. Each command adapts the environment to the current selection and may therefore remove packages that were installed by the previous one. A further test tool is added with a command such as `uv add --group test pytest-cov`, which also updates the lock file.
 
 ## Install a command
 
-The entry `release-desk = "release_desk:main"` gives the installed command a name. The part before the colon is an importable module. The part after it is a callable that the installer-generated command invokes without arguments.
+After installation, users should be able to start the program by entering `release-desk`, without knowing where its files are stored. The table `[project.scripts]` defines such commands. The entry consists of the name of the command and its target, in the form `module:function`.
 
 <Example title="Read a command target" runtime="local">
 
@@ -175,28 +183,36 @@ main
 
 </Example>
 
-Write `main` without parentheses in the file. The function can read [command-line arguments](/learn/stdlib/system-and-cli/) and return an integer exit code. Reinstall or sync after changing a command name so the installer can recreate the script.
+The part before the colon is the module that is imported, and the part after it is the function that is called. During installation, a small program with the name `release-desk` is created in the environment. It imports the module, calls the function without arguments, and uses the return value as the [exit code](/learn/stdlib/system-and-cli/#reporting-success-or-failure). The function itself reads the arguments of the command, normally with `argparse`.
+
+The name of the function is written without parentheses. If the name of a command is changed, the project has to be installed or synchronised again, because the small program is created only during installation.
 
 ## How the project is built
 
-A **build frontend** such as `build` reads `[build-system]`. It normally creates a temporary environment and installs the packages listed in `requires`. It then calls the **backend**, the code named by `build-backend`, to make the distribution files.
+Before a project can be distributed, the source files have to be converted into an installable package. Two components are involved. The **build frontend** is the tool that the developer calls, such as `build` or `uv`. The **build backend** performs the actual work. The table `[build-system]` states which backend the project uses.
 
-Hatchling is needed to build this project. The installed comparison command uses `packaging`. Adding Hatchling to the runtime dependencies would make every user install a build tool unnecessarily.
+The entry `requires` lists the packages that are needed for the build, and `build-backend` names the module that the frontend calls. The frontend normally creates a temporary environment, installs the required packages in it, and starts the backend there.
+
+These packages are separate from the dependencies of the program. Hatchling is needed to build the project but not to run the command. If it were listed under `project.dependencies`, every user would have to install it unnecessarily.
 
 ## Configure development tools
 
-Each tool defines its own settings under `[tool]`.
+Many tools read their settings from `pyproject.toml` as well, so that they do not each require a file of their own. Their settings are in tables whose names begin with `tool`.
 
-- Ruff uses `target-version` when checking Python syntax and `line-length` when formatting.
-- pytest looks in `tests` when run without an explicit test path under the usual project settings.
-- mypy checks types for the selected Python version. Its strict mode enables a set of additional checks.
+- The tool Ruff checks and formats code. The entry `target-version` determines the Python version to which its rules refer, and `line-length` the maximum length of a line.
+- The test tool pytest searches for tests in the directory `tests` if no other is specified.
+- The type checker mypy checks the program for the given Python version. The entry `strict` enables [additional checks](/learn/typing/static-type-checking/#settings).
 
-Writing a tool table does not install that tool. Here the `dev` group supplies the commands. A misspelt key can be valid TOML and still fail when a tool reads it.
+Settings alone do not install a tool. In this example, the group `dev` is responsible for that. Mistakes in these tables are also easy to overlook. TOML permits any names, so a misspelled entry is syntactically correct. Whether it is reported depends on the tool.
 
 ## What a consumer receives
 
-A **library** shares an environment with other people's code. Declare the range your code actually supports. An unnecessary exact pin can prevent someone from installing two compatible libraries together. Add an upper bound when you know later releases break compatibility.
+A project has two descriptions of its dependencies, the ranges in `pyproject.toml` and the exact versions in the lock file. Which of them is relevant depends on the kind of project.
 
-An **application** usually controls its whole deployment. Commit a lock file and use `uv sync --locked` to install the tested selection. Libraries can also lock their own development environment. A person installing the library's wheel resolves the published requirements in their own environment.
+A **library** is installed together with many others in an environment that it does not control. It should therefore permit all versions with which it actually works. If a library required exactly `packaging==25.0`, it could not be installed together with another that needs a different version. An upper limit is justified if later versions are known to be incompatible.
 
-For example, a lock may select `packaging==25.0` while the wheel allows `packaging>=24`. Both statements can be true at the same time. The [packaging guide](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) covers other metadata such as authors and project links.
+An **application** is usually installed in an environment of its own. In this case, it is important that exactly the tested versions are used. Store the lock file with the project, and install it with `uv sync --locked`.
+
+A library may also have a lock file, so that all its developers work with the same versions. It is not used by those who install the library. The lock file may specify `packaging==25.0`, while the published package permits `packaging>=24`. This is not a contradiction. The first describes a particular tested combination, and the second describes what is permitted.
+
+The [packaging guide](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/) describes further metadata, such as authors and links.

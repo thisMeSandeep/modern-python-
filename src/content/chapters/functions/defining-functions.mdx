@@ -21,11 +21,13 @@ concepts:
   - { id: side-effects, title: Side effects }
 ---
 
-You have used many functions: `print`, `len`, `sorted`. Now you will write your own. A **function** is a piece of code with a name. You write it once and use it many times.
+As programs grow, the same calculation is needed in several places, and the main steps become difficult to recognise among the details. Functions address both problems. A **function** is a named block of code that performs a particular task. Once it has been defined, it can be executed as often as necessary, with different input each time.
+
+You have used functions such as `print`, `len` and `sorted` since the first chapter, without knowing how they work internally. That is precisely their value. The name tells you what the function does, and you can rely on it without considering the details. This chapter explains how to define functions of your own that offer the same convenience to anyone who uses them.
 
 ## Why functions matter
 
-This program calculates a price with tax in three places.
+Consider a program that calculates a price including tax in three places.
 
 ```python
 pen_total = 10 * 5 * 1.18
@@ -33,13 +35,15 @@ bag_total = 900 * 1 * 1.18
 cap_total = 200 * 2 * 1.18
 ```
 
-If the tax changes, you must find and edit every line. If you forget one, the program is wrong, and nobody gets an error. With a function, the rule is in one place. Functions help in three ways:
+The same rule, multiplying by 1.18, is written three times. If the tax rate changes, each occurrence has to be found and corrected. If one is overlooked, the program continues to run and produces an incorrect result.
 
-- **No repetition.** A change or a correction is made once.
-- **Easier reading.** `price_with_tax(900)` says what happens, and the reader can ignore how.
-- **Easier checking.** You can try a small function alone, with simple values.
+With a function, the rule is written once, and a change to it takes effect everywhere. There are two further benefits. A call such as `price_with_tax(900)` states what is being calculated, so the reader does not have to interpret the arithmetic. A small function can also be tested separately with simple values, which is much easier than testing a complete program.
 
 ## Defining and calling
+
+A function is created by a `def` statement. It contains the name of the function, a list of **parameters** in parentheses, a colon, and an indented block called the **body**. Parameters are names that represent the input. Their values are not known when the function is written. They are supplied each time the function is used.
+
+Using a function is known as **calling** it. A call consists of the function's name followed by parentheses that contain the actual values, which are called **arguments**.
 
 <Example title="A function with two parameters">
 
@@ -59,25 +63,19 @@ print(round(line_total(900, 1), 2))
 
 </Example>
 
-- `def` starts the definition. After it come the name, the brackets and a colon.
-- `price` and `quantity` are **parameters**: names for the values that the function will receive.
-- The indented block is the **body**.
-- `line_total(10, 5)` is a **call**. The values `10` and `5` are the **arguments**.
+The definition and the calls are separate events. When Python executes the `def` statement, it creates the function and binds the name `line_total` to it. The body is not executed at this point. It runs only when the function is called, and it runs again for each call. A function must therefore have been defined before a call to it is executed.
 
-Let us follow what happens on the line `line_total(10, 5)`, step by step:
+Consider the expression `round(line_total(10, 5), 2)`. Python has to evaluate the inner call first:
 
-1. Python sees the name `line_total` followed by brackets, so it calls the function.
-2. It matches the arguments to the parameters in order: `price` becomes `10`, and `quantity` becomes `5`. It is as if the function started with `price = 10` and `quantity = 5`.
-3. It runs the body. `price * quantity * 1.18` gives `59.0`.
-4. `return` sends `59.0` back. The whole call `line_total(10, 5)` is now replaced by that value, so the line becomes `print(round(59.0, 2))`.
+1. The parameters are bound to the arguments in order, so `price` refers to 10 and `quantity` refers to 5.
+2. The body is executed, and the expression after `return` evaluates to 59.0.
+3. The function ends, and this value takes the place of the call. The remaining expression is `round(59.0, 2)`.
 
-The second call does the same with `900` and `1`. The parameters get new values for each call, and nothing is kept from the last one.
+The second call goes through the same steps with 900 and 1. The parameters belong to an individual call, so the values of the first have no influence on the second.
 
-Python does not run the body when it reads the definition. It runs the body each time you call the function. For this reason, a function must be defined before the line that calls it runs.
+Names of functions follow the same conventions as names of variables: lowercase letters with underscores between the words. Since a function usually performs an action, its name often begins with a verb, as in `send_email`. Alternatively, it describes the result, as in `line_total` or `is_valid`.
 
-Names of functions follow the same style as variables: small letters with underscores. Since a function does something, start the name with a verb, or say what it gives back: `send_email`, `line_total`, `is_valid`.
-
-If the number of arguments is wrong, Python tells you which one is missing:
+The number of arguments must correspond to the number of parameters. If an argument is missing, the error message names the parameter concerned.
 
 <Example title="A missing argument" raises="TypeError">
 
@@ -95,11 +93,11 @@ TypeError: line_total() missing 1 required positional argument: 'quantity'
 
 </Example>
 
-[Arguments in Depth](/learn/functions/function-arguments/) covers default values, keyword arguments and more.
+[Arguments in Depth](/learn/functions/function-arguments/) explains how to make parameters optional and how to pass arguments by name.
 
 ## Returning a value
 
-`return` does two things. It gives a value back to the caller, and it **ends** the function.
+The `return` statement has two effects. It determines the value of the function call, and it **ends** the execution of the function immediately. Any statements that follow it in the body are not executed for that call.
 
 <Example title="Leaving at the first match">
 
@@ -122,11 +120,11 @@ none
 
 </Example>
 
-At `"coffee"`, the function ends. The loop stops, and `"biscuit"` is never checked. The last line runs only if no word was long enough.
+In the first call, the loop reaches `"coffee"`, which has more than five letters. The `return` statement ends the function, and with it the loop, so `"biscuit"` is never examined. In the second call, no word satisfies the condition. The loop runs to its end, and the final `return` supplies a different result.
 
-The call is an expression, and its value is what was returned. So you can assign it, print it or use it in a calculation.
+A call is an expression, and its value is whatever the function returned. It can therefore be assigned to a name, passed to another function or used in a calculation.
 
-To return several values, separate them with commas. The function then gives a tuple, which the caller can unpack.
+A function returns one object. If two results are needed, they can be returned together as a tuple, which the caller can [unpack](/learn/data-structures/tuples-and-unpacking/#several-results-from-a-function).
 
 <Example title="Two results">
 
@@ -147,9 +145,11 @@ print(share, left_over)
 
 </Example>
 
+The expression `share, left_over` after `return` creates a tuple, and the assignment outside the function distributes its elements to two names. The names inside and outside the function happen to be the same, but they are separate variables, as the chapter on [scope](/learn/functions/scope/) explains.
+
 ## Printing is not returning
 
-This is the most common confusion about functions. Look at these two:
+Beginners often confuse displaying a value with returning it, because both seem to produce a result when a function is tested. They are entirely different. The function `print` sends text to the screen for a person to read. The statement `return` passes an object to the code that called the function, so that the program can continue to work with it.
 
 <Example title="Two functions that look the same">
 
@@ -174,19 +174,17 @@ None 5
 
 </Example>
 
-`add_and_print` shows `5` on the screen, but gives nothing back, so `first` is `None`. `add` shows nothing, but gives `5` to the program.
+The first call displays 5. The function then reaches the end of its body without a `return` statement, and in this case Python returns `None`. The name `first` is therefore bound to `None`, and the sum is no longer available to the program. The second function displays nothing but returns the sum, which `second` refers to.
 
-A person can read printed text. The program cannot use it. If you need the result for another calculation, you must return it. A good habit is: functions that calculate should **return**, and the main part of the program should **print**.
+A function that returns its result is more useful than one that prints it. The caller can display the value, add it to another, store it in a file or compare it with an expected result. A function that prints has already made this decision.
 
 <Callout type="mistake" title="forgetting return">
-A calculation on its own line, such as `price * 1.18`, does nothing with its result. If a function surprises you with `None`, or you see a `TypeError` with `NoneType`, look for a missing `return`. Check every branch of an `if`, because one of them may have no `return`.
+A calculation on a line of its own, such as `price * 1.18`, is evaluated and its result is discarded. If a function unexpectedly returns `None`, or an error message mentions `NoneType`, look for a missing `return`. Examine every branch of an `if` statement, because one of them may end without returning a value.
 </Callout>
 
 ## Functions without a result
 
-A function without `return` gives `None`. This is correct for a function whose purpose is an action, such as showing a menu or saving a file.
-
-A `return` without a value ends such a function early:
+Returning `None` is not always a mistake. Some functions exist to perform an action, such as displaying a menu or saving a file, and have no meaningful result. They do not need a `return` statement. They can, however, use `return` without a value to end early.
 
 <Example title="Nothing to do">
 
@@ -211,9 +209,11 @@ The list is empty
 
 </Example>
 
+In the first call, the list is empty. The function displays a message and ends, and the loop is not reached. This is an example of the [guard clause](/learn/control-flow/conditionals/#guard-clauses) described earlier. In the second call, the condition is false, and the function continues to the end of its body.
+
 ## Documenting a function
 
-A string in the first line of the body is called a **docstring**. `help` and code editors show it to everyone who uses the function.
+A person who uses a function needs to know what it expects and what it returns, without having to read its body. This information can be placed in a **docstring**, a string written as the first statement of the body. Python stores it with the function, and tools such as `help` and code editors display it.
 
 <Example title="A docstring">
 
@@ -234,15 +234,15 @@ Return the body mass index, rounded to one decimal place.
 
 </Example>
 
-Use three double quotes, even for one line. Say **what** the function does or returns, not how it works inside. Mention units, special cases and errors if the caller must know them. For a longer text, write one line, then an empty line, and then the details.
+By convention, a docstring is enclosed in three double quotation marks, even if it occupies only one line. It should describe **what** the function does or returns and not how it works internally. Mention units, special cases and possible exceptions if the caller needs to know them. In this example, the parameter names already indicate that the weight is in kilograms and the height in metres. A longer docstring begins with a one-line summary, followed by an empty line and the details.
 
-A tiny function with a clear name may not need a docstring.
+Very small functions with descriptive names may not need a docstring.
 
-You will often see **type hints** in function definitions, such as `def bmi(weight_kg: float, height_m: float) -> float:`. They tell people and tools which types are expected. Python does not check them when the program runs. [Type Hint Basics](/learn/typing/type-hints-basics/) explains them.
+You will also encounter **type hints** in function definitions, as in `def bmi(weight_kg: float, height_m: float) -> float:`. They inform readers and tools about the expected types. Python does not check them when the program runs. [Type Hint Basics](/learn/typing/type-hints-basics/) explains them.
 
 ## One task for each function
 
-A function should do one thing that you can describe in one short sentence. If you need "and" in the sentence, it may be two functions.
+A function is easiest to understand if it performs one task. A practical test is to describe it in a short sentence. If the description requires the word "and", as in "reads the order and calculates the total", the function may be better divided into two.
 
 <Example title="Three small functions">
 
@@ -271,15 +271,15 @@ print(format_report(orders))
 
 </Example>
 
-Each function can be understood alone, checked alone, and used again in another program. The last three lines tell the whole story of the program.
+The first function interprets a line of text, the second calculates a total, and the third produces a text for display. Each can be understood and tested without the others. If the format of the input changes, only `parse_order` has to be modified. The last three lines describe the whole process on a more general level, and the details can be found in the functions when they are needed.
 
-There is no fixed limit for the length of a function. If you must scroll to read it, or if you add comments such as `# step 2: calculate`, it is time to divide it. Do not go too far in the other direction. A function that only hides one simple line, and is used once, makes the reader jump around without any benefit.
+There is no fixed limit for the length of a function. A function that does not fit on the screen, or that contains comments such as `# step 2: calculate`, is probably performing several tasks. The opposite extreme is also possible. A function that contains a single simple line and is used only once forces the reader to look in two places without any benefit.
 
 ## Side effects
 
-A **side effect** is anything that a function does besides returning a value: printing, writing a file, changing a list that it received, or changing a global variable.
+The primary purpose of most functions is to calculate and return a value. Anything else that a function does and that can be observed outside it is called a **side effect**. Examples are displaying text, writing a file, modifying a list received as an argument and changing a global variable.
 
-A function without side effects is called **pure**. It always gives the same result for the same arguments. Such functions are the easiest to check and to trust.
+A function without side effects whose result depends only on its arguments is called a **pure function**. For the same arguments, it always returns the same result, and calling it changes nothing else.
 
 <Example title="With and without a side effect">
 
@@ -306,6 +306,6 @@ print(original)
 
 </Example>
 
-Programs need side effects, because a program that never shows or saves anything is useless. But keep them in a few places. Put the calculations into pure functions, and do the reading and printing around them.
+The function `with_tax` creates a new list, and `original` remains unchanged. The function `add_tax_in_place` assigns to the positions of the list it received. As [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/#passing-objects-to-functions) explained, the parameter refers to the caller's list, so the caller's data is modified. (To keep the numbers simple, both functions double the price.)
 
-A function that changes its argument should normally return `None`, as `list.sort` does. This tells the caller that the original has changed.
+Side effects are necessary, because a program that neither displays nor stores anything would be of no use. They do make a function harder to test and to reason about, however. A good arrangement is to perform calculations in pure functions and to confine reading, displaying and saving to a small part of the program. If a function deliberately modifies its argument, follow the convention of `list.sort` and return `None`, so that the caller does not mistake it for a function that creates a new object.

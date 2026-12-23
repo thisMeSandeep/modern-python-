@@ -23,21 +23,23 @@ concepts:
   - { id: what-the-interviewer-wants-to-hear, title: Giving the answer }
 ---
 
-"What does this program print?" is a popular interview question, because the code is short and the discussion can be long. You do not need to learn hundreds of puzzles. Almost all of them use one of seven rules. This chapter repeats the rules, and the practice contains the puzzles.
+The question "What does this program print?" is popular in interviews, because the code is short and the answer shows how well a candidate understands the language. It is not necessary to learn hundreds of such puzzles. Most of them are based on a small number of rules that have been explained in earlier chapters.
+
+This chapter first describes a method for tracing a program and then summarises the seven groups of rules that occur most often. The exercises contain the puzzles themselves.
 
 ## How to trace a puzzle
 
-Read such a program slowly, like the interpreter:
+Surprising results usually arise because a reader assumes what a program does and does not follow it precisely. Read the program slowly, in the same order as the interpreter:
 
-1. Go through the **definitions** first. A `def` runs nothing from its body, but its decorators and default values are evaluated.
-2. Write down each name, and the **object** to which it refers. If two names refer to the same object, draw one object with two arrows.
-3. For each line, ask: does it **change an object**, or does it give a name a **new object**?
-4. Think about the type before the value. Is the result a list, an iterator or `None`?
-5. Say what you think while you do this. The way to the answer counts more than the answer.
+1. Begin with the **definitions**. A `def` statement does not execute the body of the function, but its decorators and default values are evaluated.
+2. Write down each name and the **object** to which it refers. If two names refer to the same object, draw one object with two arrows.
+3. For each line, determine whether it **mutates an object** or binds a name to a **different object**.
+4. Determine the type before the value. The result may be a list, an iterator or `None`.
+5. Explain your reasoning while you do this. An interviewer is usually more interested in the reasoning than in the result.
 
 ## One object with several names
 
-Copying does not happen by itself. This is the reason for most puzzles.
+An assignment does not copy an object, and neither does passing an argument to a function. Many puzzles are based on this rule.
 
 <Example title="Change or replace?">
 
@@ -58,12 +60,16 @@ print(change(basket), basket)
 
 </Example>
 
-`append` changes the caller's list. The next line gives the local name a new list, and the caller does not notice. The same rule explains `+=` on lists, `[[0] * 3] * 2`, and [shallow copies](/learn/data-structures/mutability-and-copying/).
+The parameter `items` and the variable `basket` initially refer to the same list. The method `append` mutates this list, so the change is visible to the caller. The next line binds the local name `items` to a new list. This has no effect on `basket`.
+
+The same rule explains the behaviour of `+=` with lists, of `[[0] * 3] * 2`, which contains the same inner list twice, and of [shallow copies](/learn/data-structures/mutability-and-copying/).
 
 ## When is it evaluated?
 
+A second group of puzzles depends on the time at which an expression is evaluated. There are three important cases:
+
 - **At the definition, once:** default values and decorators.
-- **At the call:** the body of a function, and all the outer names that it reads.
+- **At the call:** the body of a function, including all the outer names that it reads.
 - **At the first `next`:** the body of a [generator](/learn/iterators-generators/generators/).
 
 <Example title="Two different moments">
@@ -86,23 +92,29 @@ print(show())
 
 </Example>
 
-This explains [mutable defaults](/learn/functions/function-arguments/), which are created only once, and [late binding](/learn/decorators-context-managers/closures/), where all functions from a loop see the last value.
+The default value of `early` was determined when the function was defined, and at that time `number` was 1. The name `number` in the body is looked up only during the call, when its value is 2.
+
+This also explains two well-known mistakes. A [mutable default value](/learn/functions/function-arguments/) is created only once and shared by all calls. With [late binding](/learn/decorators-context-managers/closures/), all the functions created in a loop see the last value of the loop variable.
 
 ## Where does the name live?
 
-- A name that is **assigned** anywhere in a function is local in the whole function.
-- A comprehension has its own scope. A `for` loop and an `if` do not.
+The third group concerns the scope in which a name is valid. Three rules are sufficient for most puzzles:
+
+- A name that is **assigned** anywhere in a function is local in the whole function, unless it is declared with `global` or `nonlocal`.
+- A comprehension has its own scope. A `for` loop and an `if` statement do not.
 - The name after `except ... as` is deleted at the end of the block.
 
 Review: [Scope and Namespaces](/learn/functions/scope/)
 
 ## Used only once
 
-`zip`, `map`, `filter`, `enumerate`, files and generators are iterators. After the first pass, they are empty, without an error. Watch for a second `list(...)`, for `sum` after `max`, and for `in`, which also takes items away.
+The results of `zip`, `map`, `filter` and `enumerate`, as well as open files and generators, are iterators. After they have been read completely, they supply no further items, and Python does not report an error. Look for a second call of `list(...)`, for `sum` after `max`, and for the operator `in`, which also consumes items from an iterator.
 
 Review: [Iterables and Iterators](/learn/iterators-generators/iterators/)
 
 ## Operators with surprises
+
+The following results are correct according to the rules of the language but contradict the expectations of many readers.
 
 <Compare label="Operators that often appear in puzzles">
 
@@ -118,23 +130,25 @@ Review: [Iterables and Iterators](/learn/iterators-generators/iterators/)
 
 </Compare>
 
-**`is` with numbers.** CPython stores small integers only once, so `is` may be true for them, and false for larger ones. The result can even depend on how the code is run. The right answer in an interview is: "I do not rely on this. For values, I use `==`."
+A special case is **`is` with numbers**. CPython stores small integers only once, so a comparison with `is` may be true for them and false for larger ones. The result can even depend on how the code is executed. It is a detail of the implementation and not a rule of the language. A good answer in an interview is: "I do not rely on this. To compare values, I use `==`."
 
 ## Class or object?
 
-Reading `self.x` looks first in the object, then in its class, and then in the base classes. Assigning to `self.x` always writes into the **object**. So `self.items.append(...)` changes a shared list of the class, while `self.count += 1` creates a new attribute in the object.
+When `self.x` is read, Python normally looks first in the object, then in its class, and then in the base classes. An assignment to `self.x` normally creates or changes an attribute of the **object**. This difference explains two results that seem contradictory. The call `self.items.append(...)` modifies a list that is stored in the class and shared by all objects. The statement `self.count += 1` reads the value from the class but stores the new value in the object.
 
-`super()` goes to the next class in the MRO of the object, and not always to the parent that you see in the code.
+A further source of surprises is `super()`. It refers to the next class in the MRO of the object, which is not always the parent that is visible in the code.
 
 Review: [Attributes and Methods](/learn/oop/attributes-and-methods/), [Inheritance and super()](/learn/oop/inheritance/)
 
 ## The way out of a block
 
-- `else` after a **loop** runs if there was no `break`.
-- `else` after a **`try`** runs if the block reached its end without an exception, and without a `return`.
-- `finally` always runs. The value of an earlier `return` has already been fixed.
+The last group concerns the order in which blocks are executed:
 
-One puzzle is famous, but you should never write it:
+- `else` after a **loop** is executed if the loop was not ended by `break`.
+- `else` after a **`try`** block is executed if the block reached its end without an exception and without a `return`.
+- `finally` is executed in every case. If a `return` was reached before, its value has already been determined.
+
+The following puzzle is well known, but such code should never be written:
 
 ```python
 def broken():
@@ -144,12 +158,12 @@ def broken():
         return "finally wins"
 ```
 
-The call gives `'finally wins'`, and the `ValueError` disappears without a trace. From Python 3.14, the compiler shows a `SyntaxWarning` for a `return` in `finally`.
+The call returns `'finally wins'`, and the `ValueError` disappears without any indication. The `return` in the `finally` block replaces the exception. Since Python 3.14, the compiler displays a `SyntaxWarning` for this.
 
 Review: [try, except, else and finally](/learn/exceptions/try-except/)
 
 ## What the interviewer wants to hear
 
-Give three sentences: the **output**, the **rule**, and the **better code**. For example: "It prints both items, because the default list is created only once, at the definition. I would use `None` as the default, and create the list in the body."
+A complete answer names the **output**, the **rule** and a **better version** of the code. For example: "It prints both items, because the default list is created only once, when the function is defined. I would use `None` as the default and create the list in the body."
 
-If your prediction is wrong, do not worry. Run the program, look for the line where your picture was wrong, and correct the picture. The puzzles below are sorted from easy to hard.
+If a prediction is wrong, run the program, and find the first line at which your expectation differed from the actual behaviour. Then correct the underlying assumption, since the same misunderstanding would affect other programs too. The puzzles below are arranged from easy to hard.

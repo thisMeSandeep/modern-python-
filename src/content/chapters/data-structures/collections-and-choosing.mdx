@@ -20,11 +20,13 @@ concepts:
   - { id: choosing-a-structure, title: Decision guide }
 ---
 
-Lists, tuples, dictionaries and sets cover most needs. The `collections` module in the standard library adds a few special versions of them. They remove the code that you would otherwise write again and again. The end of this chapter helps you choose between all of them.
+Lists, tuples, dictionaries and sets are sufficient for most programs. Certain tasks, however, occur so often that using a general structure for them leads to the same additional code every time. When a dictionary is used for counting, the first occurrence of each key needs special treatment. When a list is used as a queue, removing the first element is slow.
+
+The standard library module `collections` contains types that are designed for these situations. The first part of this chapter introduces the most useful ones. The second part compares the costs of operations and offers guidance for the more general question of which structure to choose.
 
 ## Counting with Counter
 
-`Counter` counts the items of any iterable.
+Counting how often each value occurs is one of the most common operations on data. A `Counter` is a specialised dictionary for this purpose. Its keys are the values being counted, and the associated values are the counts. It can be created directly from any iterable.
 
 <Example title="Votes">
 
@@ -49,16 +51,13 @@ Counter({'red': 3, 'blue': 2, 'green': 1})
 
 </Example>
 
-A `Counter` is a dictionary with extra features:
+One expression replaces the loop with `counts.get(colour, 0) + 1` from the chapter on [dictionaries](/learn/data-structures/dictionaries/#counting-and-grouping). A colour that has not occurred has a count of 0, so reading it does not raise a `KeyError` and does not add an entry.
 
-- A missing key gives `0`, not a `KeyError`.
-- `most_common(n)` gives the `n` most frequent items.
-- `update` adds to the counts. For a normal dictionary, `update` replaces the values.
-- `a + b` adds two counters, and `a - b` subtracts and keeps only the positive results.
+The method `most_common` returns the most frequent items with their counts, in descending order, and `total` returns the sum of all counts. The method `update` behaves differently from that of an ordinary dictionary. It **adds** to the existing counts and does not replace them. Two counters can also be combined with `+`, or subtracted with `-`, which retains only positive results.
 
 ## Grouping with defaultdict
 
-A `defaultdict` creates a missing value by itself. You give it a function that makes the first value, such as `list`, `set` or `int`.
+Grouping requires a separate collection for each key, and that collection must exist before the first item can be added to it. A `defaultdict` creates it automatically. It is a dictionary that receives a function when it is created. Whenever a missing key is accessed with square brackets, it calls this function, stores the returned value under the key, and returns it.
 
 <Example title="Names by city">
 
@@ -80,15 +79,19 @@ print(dict(by_city))
 
 </Example>
 
-When `by_city["Pune"]` is read for the first time, the key does not exist. The `defaultdict` calls `list()`, stores the new empty list, and gives it to you.
+The argument `list` is the type itself, without parentheses. When `by_city["Pune"]` is accessed for the first time, the `defaultdict` calls `list()`, which returns a new empty list. The name is then appended to it. For the second person from Pune, the key already exists, and the same list is used again.
+
+Other functions serve other purposes. A `defaultdict(int)` begins every count at 0, and a `defaultdict(set)` collects distinct values for each key.
 
 <Callout type="mistake" title="reading creates the key">
-With a `defaultdict`, even a simple check such as `if by_city["Goa"]:` adds the key `Goa`. Use `"Goa" in by_city` or `by_city.get("Goa")`, which add nothing. When the grouping is finished, `dict(by_city)` gives a normal dictionary.
+In a `defaultdict`, access with square brackets adds a missing key, even if the program only intended to read. A test such as `if by_city["Goa"]:` therefore creates an empty entry for Goa. Use `"Goa" in by_city` or `by_city.get("Goa")`, which do not add anything. When the grouping is complete, `dict(by_city)` converts the result to an ordinary dictionary.
 </Callout>
 
 ## Queues with deque
 
-A **deque** (say "deck") is a list that is fast at **both** ends. A normal list is slow at the beginning, as [Lists](/learn/data-structures/lists/#the-cost-of-list-operations) explains.
+A queue processes items in the order in which they arrive: new items are added at the end, and the oldest is removed from the beginning. With a list, the second operation is inefficient, because all the remaining elements have to be moved, as [Lists](/learn/data-structures/lists/#the-cost-of-list-operations) explained.
+
+A `deque`, pronounced "deck" and short for double-ended queue, is designed so that elements can be added and removed efficiently at **both** ends.
 
 <Example title="First come, first served">
 
@@ -114,13 +117,15 @@ deque(['Ravi', 'Meera'])
 
 </Example>
 
-With `maxlen`, the deque removes the oldest item when it is full. This is an easy way to keep the last few items, such as the last pages or the last lines of a file.
+The method `popleft` removes and returns the first element, and `appendleft` adds one at the beginning. The familiar methods `append` and `pop` work at the right end.
 
-The limitation: `queue[50_000]` in the middle of a long deque is slow. Use a list if you need items by position.
+The second part of the example uses `maxlen` to limit the length. When the deque is full, adding an element at one end removes one from the other. This provides a simple way to keep a history of the most recent items.
+
+The advantage at the ends is balanced by a disadvantage in the middle. Access by position is slow in a long deque, so use a list if elements have to be read by index.
 
 ## Records with namedtuple
 
-A `namedtuple` is a tuple whose positions also have names.
+A tuple identifies its elements only by position. A `namedtuple` adds names for these positions, while the object remains a tuple in every other respect.
 
 <Example title="Names in place of positions">
 
@@ -143,11 +148,13 @@ Point(x=10, y=4)
 
 </Example>
 
-It works everywhere a tuple works, including unpacking and dictionary keys. You will see it in older code and in results from the standard library. For new code of your own, a [dataclass](/learn/oop/dataclasses/) is usually better, because it supports default values, types and methods in a clearer way.
+The call `namedtuple("Point", ["x", "y"])` creates a new type with the given name and fields. An object of this type can be accessed by name, as in `p.x`, or by position, as in `p[1]`. It can also be unpacked. The method `_replace` returns a new object with some fields changed, since the original is immutable.
+
+Named tuples are found in many existing libraries. For new code that defines its own records, a [dataclass](/learn/oop/dataclasses/) is usually more flexible. It has named fields too, and it supports default values and methods without implying that the order of the fields is important.
 
 ## Several dictionaries as one
 
-`ChainMap` searches in several dictionaries, one after another, without copying them. The first one that has the key wins.
+Settings often come from several sources, with a clear priority: a user's choice takes precedence over the default. A `ChainMap` presents several dictionaries as one. When a key is looked up, it searches them in order and returns the first value it finds.
 
 <Example title="User settings and defaults">
 
@@ -170,16 +177,16 @@ dark 14
 
 </Example>
 
-It shows later changes, because it does not copy. If you do not need this, `defaults | user` is simpler.
+The key `"theme"` is found in `user`, so the default is not consulted. The key `"size"` is found only in `defaults`. The dictionaries are not copied, so the later change to `defaults["size"]` is visible through the `ChainMap`. If this connection is not needed, the merged dictionary `defaults | user` is simpler.
 
 ## The cost of common operations
 
-How does the time grow when the data grows? Programmers describe this with **big O** notation:
+A structure should be chosen according to the operations that a program performs most often. To compare them, we need a way to describe how the cost of an operation depends on the amount of data. **Big O notation** serves this purpose. It does not state how many seconds an operation takes. It describes how the work grows when the number of elements, `n`, increases.
 
-- **O(1)**: the time stays about the same, for ten items or for ten million.
-- **O(log n)**: the time grows very slowly. Twice the data needs only one more step.
-- **O(n)**: twice the data needs twice the time.
-- **O(n log n)**: a little more than O(n). Sorting costs this.
+- **O(1)**, or constant: the work does not depend on the number of elements.
+- **O(log n)**, or logarithmic: doubling the number of elements adds about one step. Binary search is an example.
+- **O(n)**, or linear: doubling the number of elements doubles the work.
+- **O(n log n)**: slightly more than linear. Sorting belongs to this category.
 
 <Compare label="Average cost of common operations">
 
@@ -194,21 +201,23 @@ How does the time grow when the data grows? Programmers describe this with **big
 
 </Compare>
 
-A tuple has the same costs as a list for reading. These costs matter when the data is large, or when the operation is inside a loop. An O(n) check inside a loop over n items gives n × n steps: for 100,000 items, that is ten billion.
+A tuple has the same costs as a list for reading.
 
-For small data, choose the structure that makes the code clearest. [Writing Faster Python](/learn/performance/faster-python/#one-set-for-the-whole-report) measures the difference between a list and a set for 10,000 orders.
+These differences have little importance for small collections. They become significant when the data is large, and particularly when an operation is repeated inside a loop. If a loop over n elements contains a membership test that is itself O(n), the total work is proportional to n × n. For 100,000 elements, that amounts to ten thousand million steps. With a set, it would be about 100,000.
+
+When a collection is small, choose the structure that makes the code clearest. [Writing Faster Python](/learn/performance/faster-python/#one-set-for-the-whole-report) measures the difference between a list and a set for 10,000 orders.
 
 ## Choosing a structure
 
-Ask these questions in order:
+The preceding chapters have introduced many structures, but the choice can usually be reduced to a few questions, considered in this order:
 
-1. **Do you look up values by a name, code or other key?** Use a `dict`. For counting, use a `Counter`. For grouping, use a `defaultdict`.
-2. **Do you only ask whether something is present, or compare groups?** Use a `set`.
-3. **Do a few values with different meanings belong together?** Use a `tuple`, or a dataclass if there are more than two or three.
-4. **Do you add at one end and take from the other?** Use a `deque`.
-5. **Otherwise**, use a `list`.
+1. **Are values looked up by a name, a code or another key?** Use a `dict`. For counting, use a `Counter`, and for grouping, a `defaultdict`.
+2. **Is it important only whether something is present, or are groups compared?** Use a `set`.
+3. **Do a few values with different meanings form a unit?** Use a `tuple`, or a dataclass if there are more than two or three.
+4. **Are elements added at one end and removed from the other?** Use a `deque`.
+5. **In all other cases**, use a `list`.
 
-You can combine them. Many real programs use a dictionary of lists, or a list of dictionaries. It is also normal to have the same data in two structures: a list for the order, and a set of the same items for fast checks.
+Structures can also be combined. A dictionary of lists and a list of dictionaries are both very common. Sometimes it is worthwhile to store the same data in two structures, so that each provides what the other lacks. The following function removes duplicates while preserving the order.
 
 <Example title="Order and fast checks together">
 
@@ -232,4 +241,6 @@ print(unique_in_order(["b", "a", "b", "c", "a"]))
 
 </Example>
 
-If you notice that your code searches through a list again and again, or that you must remember what position 3 means, the structure does not fit the task. Changing the structure often makes the code shorter **and** faster.
+The list `result` records the order, and the set `seen` allows a fast test of whether an item has already occurred. With the list alone, every test would have to search through all the previous results. With the set alone, the order would be lost.
+
+The code itself often shows that a structure does not suit its task. Typical signs are repeated searches through a list, or a comment explaining what position 3 means. Changing the structure in such a case frequently makes a program both shorter and faster.

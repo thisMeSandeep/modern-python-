@@ -23,11 +23,13 @@ concepts:
   - { id: when-a-loop-is-better, title: Readability limits }
 ---
 
-Many loops do the same three things: create an empty list, change each item, and append the result. A **comprehension** says this in one line. The reader sees at once what the new list contains.
+One pattern has appeared repeatedly in the preceding chapters: create an empty list, loop over a collection, and append a value for each item. It is used to transform data, to select some of it, or both. The pattern works, but the intention is spread over several lines, and a reader has to examine the whole loop to discover that its only purpose is to build a list.
+
+A **comprehension** expresses this pattern as a single expression. It states what the new collection should contain and leaves the mechanics of creating and filling it to Python. Comprehensions are used very widely in Python code, so you need to be able to read them even if you prefer to write loops at first.
 
 ## From loop to comprehension
 
-These two programs create the same list.
+The example below performs the same calculation twice, first with a loop and then with a **list comprehension**. For simplicity, the calculation only doubles each price.
 
 <Example title="A loop and a comprehension">
 
@@ -50,7 +52,7 @@ print(with_tax)
 
 </Example>
 
-Both give the same list, but the second one is a single line. Let us take it apart and match each piece with the loop above it.
+The comprehension contains the same elements as the loop, but in a different arrangement:
 
 ```python
 with_tax = [price * 2 for price in prices]
@@ -59,15 +61,11 @@ with_tax = [price * 2 for price in prices]
 #           keep      as before
 ```
 
-- The square brackets `[ ]` say "build a new list". They replace `with_tax = []`.
-- `for price in prices` is exactly the `for` line of the loop, without the colon. It goes through the list and gives each item the name `price`.
-- `price * 2`, at the front, is what goes into the new list for each item. It replaces `with_tax.append(price * 2)`.
+The square brackets indicate that a new list is being created. They take the place of the initial `with_tax = []`. The part `for price in prices` has the same meaning as the first line of the loop. The expression at the beginning, `price * 2`, is evaluated once for each item, and its value becomes an element of the new list. It takes the place of the call to `append`.
 
-So the general form is `[expression for name in iterable]`. The odd part for beginners is the order: the result is written **first**, before the loop that produces it. A good way to read it is to start from the `for`: "for each price in prices, keep price times two". Then read the front part as "what goes in".
+The general form is `[expression for name in iterable]`. Beginners are often confused by the fact that the expression comes first, although it can be evaluated only after the loop has supplied an item. It is helpful to begin reading at the word `for`: "for each price in prices, include price times two".
 
-Why have a second way to write the same loop? Because the loop needs four lines, and the reader has to read all four to find out that it only builds a list. The comprehension says it in one place: "a new list, made of `price * 2` for each price".
-
-The source can be any iterable, and the expression can call functions and methods:
+The iterable does not have to be a list, and the expression can be of any kind, including one that calls methods.
 
 <Example title="Cleaning a list of names">
 
@@ -87,19 +85,19 @@ print(squares)
 
 </Example>
 
-A comprehension always creates a **new** list. The source does not change.
+Each string is stripped and then converted to title case. The list `raw` is not modified, because the comprehension creates a new list, and the string methods return new strings. The second comprehension uses a `range` as its source.
 
 ## Filtering items
 
-An `if` at the end keeps only the items for which the condition is true.
+A comprehension can also select items. A condition is written after the iterable, beginning with `if`. Only the items for which it is true are included in the result.
 
-The `if` part works like an `if` inside the loop. This comprehension:
+The comprehension
 
 ```python
 passed = [mark for mark in marks if mark >= 35]
 ```
 
-is a short way of writing:
+is equivalent to this loop:
 
 ```python
 passed = []
@@ -107,8 +105,6 @@ for mark in marks:
     if mark >= 35:
         passed.append(mark)
 ```
-
-Each mark is checked. Only the marks for which `mark >= 35` is true reach the front part and go into the new list.
 
 <Example title="Only some items">
 
@@ -124,11 +120,13 @@ print(passed)
 
 </Example>
 
-This is the safe way to "remove" items from a list, because nothing changes during the loop.
+Here the expression is simply `mark`, so the selected items are included without modification. If the condition is false, the expression is not evaluated for that item.
+
+This is also the recommended way to "remove" items from a list. As [Loops](/learn/control-flow/loops/#changing-a-list-during-a-loop) explained, removing them from a list during iteration leads to errors. A comprehension avoids the problem, because it reads one list and builds another.
 
 ### Two different uses of if
 
-An `if` at the end **filters**. An `if` with `else` at the beginning **chooses a value** for every item. It is the [conditional expression](/learn/control-flow/conditionals/#choosing-a-value) that you already know.
+The keyword `if` can appear in two positions in a comprehension, with different meanings. At the end, it is a **filter** and decides whether an item is included. At the beginning, together with `else`, it is a [conditional expression](/learn/control-flow/conditionals/#choosing-a-value) and decides **which value** is included.
 
 <Example title="Filter or choose">
 
@@ -146,11 +144,11 @@ print(["pass" if mark >= 35 else "fail" for mark in marks])
 
 </Example>
 
-The first list can be shorter than the source. The second always has the same length. An `else` at the end, after the filter, is a `SyntaxError`.
+The first list has fewer elements than the source, because one mark did not satisfy the condition. The second has the same number, because every mark produces either `"pass"` or `"fail"`. A filter cannot have an `else`, since an item is either included or not. Writing one at the end is a `SyntaxError`.
 
 ## Dictionary and set comprehensions
 
-With curly brackets and `key: value`, you get a dictionary. With curly brackets and one expression, you get a set.
+The same notation can create other collections. With curly brackets and a `key: value` pair, the result is a dictionary. With curly brackets and a single expression, it is a set.
 
 <Example title="Other collections">
 
@@ -175,13 +173,13 @@ True
 
 </Example>
 
-When you exchange keys and values, as in `by_price`, be careful with equal values. Two products with the same price would become one entry, and the last one wins.
+The first comprehension iterates over the pairs of the dictionary and includes only the inexpensive products. The second exchanges keys and values, which allows a product to be found by its price. This works reliably only if the values are unique. If two products had the same price, the later one would replace the earlier one, because a dictionary cannot contain the same key twice. The third comprehension collects the different word lengths, and the set removes the duplicate.
 
-There is no tuple comprehension. `(x for x in items)` is something else, as you will see below.
+There is no tuple comprehension. An expression such as `(x for x in items)` looks like one but creates a generator, which is described later in this chapter.
 
 ## With zip and enumerate
 
-The `for` part of a comprehension can unpack, as a normal loop can. So [zip and enumerate](/learn/control-flow/loops/#positions-and-pairs) work inside a comprehension too.
+The `for` part of a comprehension follows the same rules as an ordinary loop. It can therefore unpack several names, and it can be combined with [zip and enumerate](/learn/control-flow/loops/#positions-and-pairs).
 
 <Example title="Pairs and positions">
 
@@ -202,11 +200,11 @@ print({name: len(name) for name in names})
 
 </Example>
 
-For the first dictionary, `dict(zip(names, marks))` is shorter. Use a comprehension when you also change the keys or values, or filter them.
+The first comprehension combines two lists into a dictionary, in which each name is associated with the mark at the same position. Since it includes the pairs without changing them, the shorter `dict(zip(names, marks))` gives the same result. The comprehension is worthwhile when the keys or values are transformed or filtered at the same time. The second example adds a rank to each name, and the third calculates a value from every key.
 
 ## Calculating once
 
-Sometimes the filter and the result need the same calculated value. Written plainly, the calculation runs twice for every item.
+Sometimes the filter and the resulting value depend on the same calculation. Written in the obvious way, the calculation is then performed twice for every item that is included.
 
 <Example title="The same call twice, or once">
 
@@ -228,15 +226,13 @@ print([taxed for p in prices if (taxed := price_with_tax(p)) > 200])
 
 </Example>
 
-In the first line, `price_with_tax(p)` appears twice: once in the filter and once at the front. So the function runs twice for every price that passes.
+In the first comprehension, `price_with_tax(p)` is called once in the filter, and again at the beginning if the filter is satisfied. The second comprehension avoids this with the [walrus operator](/learn/data-types/operators/#the-walrus-operator). In the filter, `(taxed := price_with_tax(p))` calls the function and binds `taxed` to the result, which is then compared with 200. Python evaluates the filter before the expression at the beginning, so `taxed` is already available when the element is created.
 
-The second line uses the [walrus operator](/learn/data-types/operators/#the-walrus-operator) `:=`. Read `(taxed := price_with_tax(p)) > 200` in two steps: first call the function and give the result the name `taxed`, then compare that same value with `200`. Python checks the filter before it works out the front part, so when the front part runs, `taxed` already holds the value. The result can then use `taxed` without calling the function again. This matters when the calculation is slow, such as a database query. Unlike the loop name, `taxed` still exists after the comprehension, with the last value it received.
-
-The walrus operator makes a comprehension harder to read. If the calculation is cheap, calling it twice is fine. If the line becomes long, use a loop.
+This technique is valuable when the calculation is expensive, for example when it reads from a database. For an inexpensive calculation, the repetition is harmless, and the first version is easier to read. If the line becomes long, an ordinary loop is the clearest solution. Note also that `taxed` continues to exist after the comprehension, unlike the loop variable `p`.
 
 ## Two loops in one comprehension
 
-A comprehension can have more than one `for`. The order is the same as in normal nested loops: the outer loop first.
+A comprehension may contain more than one `for`. This corresponds to nested loops, and the order is the same as in the nested form: the outer loop is written first. A common use is to convert a list of lists into a single list, which is called **flattening**.
 
 <Example title="Flattening a table">
 
@@ -257,7 +253,7 @@ print(pairs)
 
 </Example>
 
-Two `for` parts in one line are hard to read at first. Write them as a normal loop, keeping the same order, and the meaning becomes clear. `[number for row in table for number in row]` is:
+The order is easiest to understand by writing the comprehension as ordinary loops:
 
 ```python
 flat = []
@@ -266,9 +262,9 @@ for row in table:          # first for: each inner list
         flat.append(number)
 ```
 
-The front part, `number`, is what goes into the list, as always. The `for` parts are read from left to right, and each one is inside the one before it.
+The `for` parts appear in the same sequence in both versions. Only the expression has moved to the beginning. The second `for` can use `row` because the first has already defined it. Reversing them would be an error, since `row` would not yet exist.
 
-A comprehension can also be **inside** another one. Then each item of the outer list is itself a list. This is the usual way to create a grid with separate rows:
+A different result is obtained when the expression is itself a comprehension or creates a list. The outcome is then a list of lists, such as a grid.
 
 <Example title="A grid">
 
@@ -284,13 +280,13 @@ print(grid)
 
 </Example>
 
-Read it from the outside in. The outer comprehension is `[... for _ in range(2)]`: run twice, and build a list of two items. The name `_` is a normal name, but by convention it means "I do not need this value". Each of the two items is `[0] * 3`, which makes a new list `[0, 0, 0]`. Because the inner expression runs again for each row, each row is a **separate** list, so changing `grid[0][0]` changes only the first row.
+The expression `[0] * 3` is evaluated once for each value of the range, and each evaluation creates a new list. The rows are therefore independent, and the assignment changes only the first. The name `_` indicates that the number supplied by the range is not used.
 
-`[[0] * 3] * 2` looks similar, but it puts the **same** row in the list twice. A change to one row would then appear in both. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains why.
+The similar expression `[[0] * 3] * 2` creates only one inner list and refers to it twice, so a change to one row would appear in both. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains this behaviour.
 
 ## Names stay inside
 
-The name in a comprehension exists only inside it. It does not change a variable with the same name outside. A normal `for` loop is different: its name remains after the loop.
+The loop variable of a comprehension exists only within the comprehension. It does not affect a variable with the same name in the surrounding code. An ordinary `for` loop behaves differently: its variable remains available after the loop and refers to the last item.
 
 <Example title="Which name survives?">
 
@@ -311,9 +307,11 @@ print(n)
 
 </Example>
 
+The comprehension uses its own `n`, so the outer variable is still 100. The loop, in contrast, rebinds the outer `n`, which finally refers to 2.
+
 ## Without building a list
 
-If you only need the sum, the largest item or a yes-or-no answer, you do not need the list itself. Leave out the square brackets:
+A list is not always the desired result. A program may need only a total, or the answer to a yes-or-no question. In such cases, creating a complete list in memory is unnecessary. If the square brackets are omitted inside a function call, the values are supplied to the function one at a time.
 
 <Example title="One value from many">
 
@@ -333,17 +331,13 @@ False
 
 </Example>
 
-This is a **generator expression**. It gives the items one by one, and never stores all of them. `any` is true if at least one item is true, and `all` is true if every item is true. Both stop as soon as the answer is known. [Generators](/learn/iterators-generators/generators/) explains this in detail.
+This is a **generator expression**. It has the same form as a list comprehension, but it does not store its results. The function `sum` requests a value, adds it to the total, and requests the next. For three prices the difference is negligible, but for millions of values it saves a considerable amount of memory.
+
+The functions `any` and `all` test a series of conditions. `any` returns `True` if at least one is true, and `all` returns `True` if every one is. They stop as soon as the answer is certain. After finding 250, `any` does not request the remaining price. [Generators](/learn/iterators-generators/generators/) explains the mechanism in detail.
 
 ## When a loop is better
 
-A comprehension should be readable in one go. Use a normal loop when:
-
-- **You need more than two parts.** One `for` and one `if` are fine. Three `for` parts or long conditions are a puzzle.
-- **You do something, and do not create something.** `[print(x) for x in items]` creates a useless list of `None` values. A comprehension is for building a collection.
-- **You need `break`, or must handle an error** for single items.
-
-Compare the next two programs:
+The advantage of a comprehension is clarity, and it disappears when too much is placed in one expression. One `for` and one `if` are usually easy to understand. Further loops or long conditions require the reader to work out the structure.
 
 <Example title="The same result">
 
@@ -368,4 +362,8 @@ print(large)
 
 </Example>
 
-The loop has more lines, but each line has one idea. A comprehension is usually a little faster than a loop with `append`, but the difference is small. Choose the form that the next reader will understand more easily.
+Both versions produce the same list. The loop occupies more lines, but each line expresses one idea, and the indentation shows how the parts are related.
+
+There are also situations in which a comprehension is unsuitable in principle. Its purpose is to **create** a collection. If the aim is only to perform an action for each item, as in `[print(x) for x in items]`, the result is a list of `None` values that nobody needs, and a `for` loop expresses the intention correctly. A loop is also required if the iteration has to end early with `break`, or if exceptions must be handled for individual items.
+
+A comprehension usually runs slightly faster than the equivalent loop with `append`, but the difference is rarely important. Choose the form that the next reader will understand more easily.

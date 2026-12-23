@@ -21,18 +21,15 @@ concepts:
   - { id: waiting-inside-a-worker, title: Deadlocks in a pool }
 ---
 
-A shop needs a delivery date for each of 40 orders. You already have a function to look up one order. You want at most four lookups in progress and a way to tell which orders failed.
+The previous two chapters introduced threads and processes directly. Using them requires a certain amount of repeated work: starting the workers, distributing jobs, collecting results and noticing failures. For a common type of problem, in which one function has to be called many times with independent inputs, this work is the same in every program.
 
-For independent calls like these, start with `concurrent.futures`. It handles the queue of waiting calls, starts workers and brings back their results. Run the examples as files on your computer.
+The `concurrent.futures` module provides it ready-made. Suppose a shop has a function that looks up the delivery date of one order, and needs the dates for 40 orders with no more than four lookups in progress at a time. The module manages the workers and the waiting jobs, and returns each result or exception to the caller. It offers the same interface for threads and processes, so it is usually the best place to start for work of this kind. Run the examples as files on your computer.
 
 ## An executor and a future
 
-Think of a food court. You order at the counter, and you get a token straight away. The kitchen has a few cooks who take orders one after another. You do not stand at the counter while your food is being made. You keep the token, and when you need your food, you show it and collect it, waiting a little if it is not ready yet.
+The module is based on two concepts. An **executor** accepts function calls and runs them using a pool of workers. A `ThreadPoolExecutor` uses threads, and a `ProcessPoolExecutor` uses processes. If all the workers are busy, further calls wait in a queue inside the executor.
 
-`concurrent.futures` works the same way:
-
-- The **executor** is the counter together with the cooks. It accepts calls, and a fixed number of workers (threads or processes) run them.
-- A **future** is your token. It represents the result of one call. You get it at once, even while the work is still waiting to start, and you use it later to collect the result.
+A call submitted to an executor has not usually finished when the submission returns, so there is no result to give back yet. The executor returns a **future** instead, an object that represents the eventual outcome of that call. The program can keep the future, continue with other work, and ask for the result when it is needed.
 
 <Example title="Submit a lookup and use the result later" runtime="local">
 
@@ -61,17 +58,17 @@ Finished True
 
 </Example>
 
-`with ThreadPoolExecutor(max_workers=4) as pool:` opens the counter with four cooks: at most four calls run at the same time. `submit(delivery, 42)` places an order. Note that we pass the function and its argument separately. Writing `submit(delivery(42))` would run the lookup straight away in the main thread.
+`ThreadPoolExecutor(max_workers=4)` creates an executor that uses at most four threads. The call `pool.submit(delivery, 42)` arranges for `delivery(42)` to be executed and returns a future immediately, which is why `Checking delivery` is printed before the lookup has finished. The function and its argument are passed separately. Writing `pool.submit(delivery(42))` would perform the lookup in the main thread and submit its return value, a string that cannot be called.
 
-So `submit(delivery, 42)` arranges a call to `delivery(42)`. It returns a future immediately. `result()` waits if necessary and gives you the return value. You can ask for it again without running the lookup a second time.
+`future.result()` returns the value if the call has finished and waits for it otherwise. The outcome remains stored in the future, so calling `result` again returns the same value without repeating the lookup.
 
-A future starts **pending**. A worker takes it up and it becomes **running**. It then finishes with a value or an exception. A pending future can also be cancelled. `done()` is true for all three final outcomes.
+A future passes through a series of states. It is **pending** while the call waits for a worker and **running** while a worker executes it. It ends in one of three ways: the call returns a value, it raises an exception, or it is cancelled before it starts. The method `done()` returns `True` in all three cases, so it indicates that the future is complete and not that the call succeeded.
 
-The `with` block shuts down the executor on exit and waits for its work to finish. Use one pool for the whole batch.
+At the end of the `with` block, the executor waits for all submitted calls to finish and then shuts down its workers. Creating workers takes time, so use one executor for a complete batch and not a new one for each call.
 
 ## One call per item
 
-`map` is the shortest way to apply one function to many inputs. It gives you an iterator of results in **input order**.
+When the same function is applied to every item in a collection, `Executor.map` is more concise than submitting each call separately. It schedules one call for each item and returns an iterator over the results, not over futures. The results are produced in **input order**, regardless of the order in which the calls finish.
 
 <Example title="Keep the order of the bills" runtime="local">
 
@@ -99,15 +96,19 @@ A 120
 
 </Example>
 
-Even if C is ready before B, you wait for B first. This is useful for writing a report in the original order. It can be inconvenient for a screen that should show each answer as soon as it arrives.
+The preserved order makes it safe to combine the results with the original list through `zip`. Each amount is paired with the order that produced it.
+
+The same property determines when results become available. If the lookup for C finishes before the lookup for B, its result is held until B has been delivered. For a report that must follow the original order, this is the desired behaviour. It is less suitable for a screen that should show each answer as soon as it arrives.
 
 <Callout type="tip" title="a long input">
-By default, `Executor.map` takes the inputs eagerly. Giving it a [generator](/learn/iterators-generators/generators/) alone does not limit the waiting work. From Python 3.14, `pool.map(amount, orders, buffersize=20)` pauses submission when the buffer of submitted results still to be yielded is full. `max_workers` limits the number that can run at once.
+By default, `Executor.map` reads all its inputs immediately, so passing a [generator](/learn/iterators-generators/generators/) does not limit the amount of waiting work. From Python 3.14, the `buffersize` parameter provides this limit. With `pool.map(amount, orders, buffersize=20)`, the executor stops reading inputs while 20 submitted results have not yet been requested. This is separate from `max_workers`, which limits how many calls run at once.
 </Callout>
 
 ## Taking the next finished job
 
-Use `submit` when you need a separate future for each job. `as_completed` gives you the futures as they finish. Keep a dictionary from each future to its input so you can identify the answer.
+To process results in the order of completion, submit the calls individually and pass their futures to `as_completed`. This function returns an iterator that yields each future as it finishes. Since the order is no longer related to the input, the program needs a way to determine which input a future belongs to. A dictionary with the futures as keys is the usual solution.
+
+The next example makes counter A slower than counter B. It uses an event to control the order, so the output is the same on every run.
 
 <Example title="A slow counter and a quick counter" runtime="local">
 
@@ -138,15 +139,17 @@ A 450
 
 </Example>
 
-The event holds A until we have printed B. This example needs two workers. With just one, A would wait for B and B would have no worker to run it. We use the event here only to make the order clear. With real services, remove the event and let each reply arrive in its own time. If several futures have already finished, you should be ready for any order among them.
+The dictionary comprehension submits both calls and associates each future with the name of its counter. Counter A waits for the event, so B finishes first and is yielded first. After B's quote has been printed, the event is set, A completes, and the loop receives the second future. Inside the loop, `future.result()` does not wait, because `as_completed` yields only finished futures.
+
+The arrangement depends on having two workers. With only one, A would occupy it while waiting for an event that is set only after B has finished, and B could never start. In a real program there would be no event, and each reply would arrive in its own time. If several futures are already complete, do not rely on any particular order among them.
 
 <Callout type="mistake" title="waiting too soon">
-In a loop, `pool.submit(quote, name).result()` waits for one answer before submitting the next job. Submit all the independent jobs in a small batch first. Then ask for the answers.
+The expression `pool.submit(quote, name).result()` inside a loop waits for each call before submitting the next one, so the calls run one after another and the pool provides no benefit. Submit all the independent calls first, and then collect their results.
 </Callout>
 
 ## When a worker fails
 
-Suppose a line in a price file has a spelling mistake. The worker fails while converting it to an integer. Where can you catch that error?
+An exception normally moves up through the calling functions until it is handled. A submitted call runs in a different thread or process, where none of your calling functions are present. The executor therefore catches the exception and stores it in the future, in the place where a return value would otherwise be. It is raised when the program asks for the result.
 
 <Example title="A bad price between two good ones" runtime="local">
 
@@ -171,13 +174,19 @@ Invalid price ten
 
 </Example>
 
-The future keeps the exception. `result()` raises it in the calling thread. Here we catch it for just that price and carry on. `future.exception()` also waits and returns the error object, or `None` for a successful call.
+Each string is converted by `int` in a worker. The second conversion raises a `ValueError`, which is stored in the second future. The call to `result` for that future raises the exception in the main thread, where an ordinary `try` statement handles it. Because the `try` block is inside the loop, the failure of one conversion does not prevent the others from being used.
 
-With `map`, the error is raised when you ask for that position in the result iterator. The iteration then ends. If you need to collect every failure and still process the other results, use individual futures. Leaving the `with` block alone will not report a worker's exception to you.
+If you prefer to examine the exception without raising it, `future.exception()` waits for the call to finish and returns the exception object, or `None` if the call succeeded.
+
+With `map`, the exception is raised when the iteration reaches the corresponding position, and the iteration then ends. The results that follow cannot be obtained from that iterator. When a batch may contain several failures and you need all the successful results, submit the calls individually.
+
+Storing exceptions has one dangerous consequence. If the program never calls `result` or `exception`, the failure remains unnoticed. Leaving the `with` block waits for the calls to finish but does not raise their exceptions. Always check every future whose outcome matters.
 
 ## Timeouts and cancellation
 
-There is a difference between giving up a wait and stopping the work. This pool has room for just one worker. We keep it busy so that the second job must wait in the queue.
+A program often needs to limit how long it waits. Here it is important to distinguish two actions that seem similar: giving up the wait for a result, and stopping the work that produces it. The first is always possible. The second usually is not, because Python has no safe way to interrupt a function that is already running in another thread.
+
+The following pool has a single worker. The first call keeps it busy, so the second must wait in the queue, which allows both situations to be observed.
 
 <Example title="One running job and one waiting job" runtime="local">
 
@@ -222,15 +231,19 @@ True
 
 </Example>
 
-- `result(timeout=...)` limits this one wait in seconds. A later call can still get the result.
-- `cancel()` succeeds here for the waiting job. Calling `result()` on a cancelled future raises `CancelledError` from `concurrent.futures`.
-- The running thread must finish its work or check a stop signal itself. Give a network operation its own timeout. Otherwise even leaving the executor's `with` block can keep you waiting.
+`running.result(timeout=0.01)` waits for a hundredth of a second and then raises a `TimeoutError`. Only the wait has ended. The call continues in the worker, and once the event has been set, a later call to `result` returns its value, `"sent"`.
 
-The timeout of `as_completed(jobs, timeout=5)` covers the whole iteration from the original call. You do not get a fresh five seconds for every future. The same rule applies to `map`.
+`cancel` returns `False` for the first future because the call is already running, and `True` for the second because no worker has started it. A cancelled call is never executed, and requesting its result raises a `CancelledError`.
+
+This behaviour has an effect on the `with` statement. Because leaving the block waits for all running calls, a function that never returns keeps the program waiting, even if every call to `result` has a timeout. The work itself must be limited. Give a network request its own timeout, or let a long-running function check a stop signal regularly.
+
+A timeout can also be given to `as_completed` and `map`. In both cases it is measured from the original call and covers the whole iteration. With `as_completed(jobs, timeout=5)`, all the futures must finish within five seconds in total. The time does not begin again for each one.
 
 ## A process pool
 
-For substantial Python calculations, change the executor to `ProcessPoolExecutor`. The methods are the same. The [rules for processes](/learn/concurrency/multiprocessing/) still apply. Use an importable function, picklable data and the main guard.
+Threads are appropriate when the calls spend their time waiting. For calculations written in Python, `ProcessPoolExecutor` uses processes, which can run in parallel on several cores. The methods are the same, so changing from one to the other affects very little code.
+
+The [rules for processes](/learn/concurrency/multiprocessing/) still apply, however. The function must be importable, its arguments and return value must be picklable, and the code that creates the executor must be inside the main guard.
 
 <Example title="Count matching numbers in two ranges" runtime="local">
 
@@ -258,9 +271,13 @@ if __name__ == "__main__":
 
 </Example>
 
-The workers can run the two loops on separate cores. Each worker receives only the two ends of a range. With many small inputs, `pool.map(function, inputs, chunksize=50)` can send groups of 50 calls to the process workers to reduce the cost of sending them. `chunksize` has no effect on a thread pool.
+Each job consists of the two ends of a range, so little data is transferred compared with the 100,000 numbers that each worker examines. The two counts are equal because the ranges differ only in their first digit, which does not affect the number of sevens.
+
+When there are many small inputs, sending each one separately can cost more than the calculation. The `chunksize` parameter reduces this cost. With `pool.map(function, inputs, chunksize=50)`, the inputs are sent to the workers in groups of 50. The parameter has no effect on a thread pool, where no data needs to be transferred between processes.
 
 ## How many workers
+
+A larger pool is not necessarily faster. Beyond a certain point, additional workers compete for the resource that limits the speed, whether that is a processor core, a database connection or a service. The appropriate number therefore depends on which resource that is.
 
 <Compare label="A starting point for max_workers">
 
@@ -273,10 +290,14 @@ The workers can run the two loops on separate cores. Each worker receives only t
 
 </Compare>
 
-You can leave `max_workers` out to use Python's default. Python cannot know that the service allows four connections or that each job needs 2 GB of memory. Measure the whole batch with different limits. More workers can make it slower.
+If `max_workers` is omitted, Python selects a default based on the number of available processors. This is a reasonable value for an experiment, but Python cannot know that a service permits only four connections, or that each job requires 2 GB of memory. When such a limit exists, state it explicitly.
+
+Within these limits, the best value is found by measurement. Run a realistic batch with several pool sizes and compare the total times. If doubling the number of workers makes no clear difference, keep the smaller number.
 
 ## Waiting inside a worker
 
-Suppose the only worker in a thread pool submits a second job to the same pool and calls `result()` on it. The second job needs a free worker. The first worker is waiting for that very job. This is a [deadlock](/learn/concurrency/threading/#when-nobody-can-continue).
+An executor has a fixed number of workers, and a worker that is waiting still occupies its place. This leads to a [deadlock](/learn/concurrency/threading/#when-nobody-can-continue) when a submitted function submits another call to the same pool and waits for its result.
 
-Keep the decisions about what to submit next in the parent. Let a worker finish one job and return its result. In particular, do not call executor or future methods from inside a function submitted to a process pool.
+Consider a pool with one worker. The first function submits a second and calls `result` on its future. The second cannot start until a worker is free, and the only worker is waiting for the second to finish. A larger pool merely makes the problem less frequent, since it occurs again when enough workers are waiting at the same time.
+
+The remedy is to keep coordination out of the workers. Let each submitted function complete one job and return its result, and let the code that created the pool decide what to submit next. For process pools the rule is stricter: the documentation warns that calling executor or future methods from within a submitted function results in a deadlock.

@@ -20,14 +20,16 @@ concepts:
   - { id: the-edge-of-the-program, title: Errors at program boundaries }
 ---
 
-You know how to catch and raise exceptions. This chapter is about judgement: when to check first, what to catch, what to tell the user, and how newer Python versions help.
+The syntax for raising and catching exceptions is small, but using it well requires judgement. A program has to decide which conditions should be tested in advance, where input should be examined, and what to do with a failure that nobody anticipated. Poor decisions lead to programs that stop for trivial reasons or, worse, continue with incorrect data.
+
+This chapter discusses these decisions. It also introduces several features that support them, including assertions, notes and exception groups, the last two of which were added in Python 3.11.
 
 ## Ask first or try first
 
-There are two styles for an operation that can fail. Both have a name.
+There are two basic strategies for an operation that may fail. The program can test beforehand whether the operation is possible, or it can attempt the operation and handle the exception. The strategies are known by two phrases:
 
-- **LBYL**, "look before you leap": check first, and then act.
-- **EAFP**, "it is easier to ask for forgiveness than permission": act, and catch the exception.
+- **LBYL**, "look before you leap": test the condition first, and then act.
+- **EAFP**, "it is easier to ask for forgiveness than permission": act, and handle a failure if it occurs.
 
 <Example title="Two styles">
 
@@ -52,16 +54,13 @@ No price
 
 </Example>
 
-Python developers often prefer EAFP, for a good reason. A check can be out of date before you act. Between "does the file exist?" and "open the file", another program can delete it. If you simply open it and catch the error, there is no such gap.
+Both forms produce the same result here. EAFP is common in Python, and in some situations it is clearly superior. The result of a test can become outdated before it is used. If a program checks that a file exists and then opens it, another program may delete the file between the two steps. Opening it directly and handling the exception leaves no such interval.
 
-But this is not a rule for everything:
-
-- Use **EAFP** when the check would repeat the work, such as "is this text a number?", or when the state can change, such as files and networks.
-- Use **LBYL** when the check is simple and the problem is common, such as an empty list. An `if` is easier to read than a `try`.
+EAFP is also suitable when a test would duplicate the work, as in determining whether a string represents a number. LBYL is preferable when the condition is simple and its failure is an ordinary event. Checking whether a list is empty with `if` is easier to read than catching an exception.
 
 ## Validating at the border
 
-Data from outside can be wrong: user input, files, answers from other services. Check it once, at the place where it enters your program, and convert it into the right types. After that, the inner functions can trust their values, and do not need checks everywhere.
+Data from outside a program, such as user input, files and responses from web services, cannot be assumed to be correct. If every function had to check its arguments for all possible defects, the checks would be repeated throughout the program. A better arrangement is to examine the data once, at the point where it enters. This is called **validation**. The rest of the program can then rely on values that satisfy the rules.
 
 <Example title="One place for all checks">
 
@@ -94,9 +93,13 @@ Rejected: name is missing
 
 </Example>
 
+The function accepts unreliable data and either returns a valid name and quantity or raises a `ValueError`. It removes surrounding spaces from the name, converts the quantity to an integer, and rejects quantities below 1. Any code that receives the result can use it without further checks.
+
+For the second order, the quantity is missing. The default `""` cannot be converted, and `int` raises an exception with a technical message. The function replaces it with a clearer one and uses `from None`, because the original would not help the person who entered the data.
+
 ## What assert is for
 
-`assert condition, message` raises an `AssertionError` if the condition is false. It states something that **must** be true if your program is correct.
+Validation deals with incorrect data. An **assertion** deals with incorrect code. The statement `assert condition, message` declares that a condition must be true at this point if the program has been written correctly. If it is false, Python raises an `AssertionError`.
 
 <Example title="Checking your own logic">
 
@@ -117,15 +120,15 @@ print(split_bill(100, 3))
 
 </Example>
 
-If this assertion ever fails, the function itself has a bug. Asserts are also the normal way to write checks in test code.
+The function distributes a sum among several people and gives the remainder, one unit each, to the first ones. Whatever the input, the individual shares must add up to the total. The assertion verifies this property. If a later change introduced an error into the calculation, the assertion would reveal it immediately.
 
 <Callout type="mistake" title="assert for user input">
-Never write `assert amount > 0` to check data from outside. When Python runs with the option `-O`, it removes all asserts, and your check is gone. Use `if` with `raise ValueError`.
+Do not use a statement such as `assert amount > 0` to check data from outside the program. When Python is started with the option `-O`, it omits all assertions, and the check no longer exists. Use an `if` statement with `raise ValueError`.
 </Callout>
 
 ## Adding notes
 
-From Python 3.11, you can add information to an exception while it passes through. `add_note` does not change its type or its message.
+An exception raised deep inside a program often lacks information that is available further up. The function `int` can report that `abc` is not a number, but it does not know in which line of a file the text was found. Since Python 3.11, the method `add_note` can attach such information to an existing exception without changing its type or its message.
 
 <Example title="Which line was it?">
 
@@ -155,20 +158,22 @@ invalid literal for int() with base 10: 'abc'
 
 </Example>
 
-If nobody catches the exception, the note appears below the message at the end of the traceback:
+The handler knows the number of the current line. It adds a note and raises the exception again with a plain `raise`. The outer handler receives the original `ValueError`, and the notes are available in the attribute `__notes__`.
+
+If the exception is not handled, Python displays the notes below the message at the end of the traceback:
 
 ```text
 ValueError: invalid literal for int() with base 10: 'abc'
 in line 2 of the price list
 ```
 
-This is simpler than creating a new exception if you only want to add context.
+A note is appropriate when only context has to be added. If the caller needs a different type of exception, use [exception chaining](/learn/exceptions/raising-exceptions/#keeping-the-cause).
 
 ## Several errors at once
 
-Sometimes several independent things fail together, for example five downloads that run at the same time. Since Python 3.11, an `ExceptionGroup` can carry all of these errors. The most common source is a [TaskGroup](/learn/concurrency/asyncio-in-practice/) in `asyncio`.
+An exception normally describes one failure. When several operations are performed independently, more than one of them can fail, and all of the failures may be relevant. If five files are downloaded at the same time and two downloads fail, reporting only the first would be incomplete.
 
-The traceback of a group looks like a tree:
+Since Python 3.11, an `ExceptionGroup` can contain several exceptions. The most common source is a [TaskGroup](/learn/concurrency/asyncio-in-practice/) in `asyncio`. The traceback of a group displays its members as separate branches:
 
 ```text
   + Exception Group Traceback (most recent call last):
@@ -182,9 +187,7 @@ The traceback of a group looks like a tree:
     +------------------------------------
 ```
 
-Read each numbered part like a normal error.
-
-A normal `except ValueError` does **not** catch a group that contains a `ValueError`. Use `except*`, which takes out the matching errors:
+A group is an exception with a type of its own. The clause `except ValueError` therefore does **not** match a group that contains a `ValueError`. The clause `except*` is designed for groups. It selects the members of the specified type and passes them to the handler as a smaller group.
 
 <Example title="Handling a group">
 
@@ -218,13 +221,15 @@ Types: 1
 
 </Example>
 
-With `except*`, **more than one** block can run, because each handles its own part of the group. Errors that match no block are raised again. You cannot mix `except` and `except*` in the same `try`.
+The function collects all the problems and raises them together. The first handler receives a group with the two `ValueError` objects, which it processes in a loop. The second receives a group with the `TypeError`.
 
-For a simple form, a plain list of messages would be enough. Use a group when the errors are real exceptions that happened independently.
+This shows an important difference from an ordinary `except`, where at most one handler is executed. With `except*`, several handlers can run, because each deals with a different part of the group. Members that match none of them are raised again. The two forms cannot be mixed in one `try` statement.
+
+Exception groups are intended for failures that really are independent exceptions. To validate a simple form, returning a list of messages would be sufficient. The example uses a form only because it is easy to follow.
 
 ## Swallowed errors
 
-An error that is caught and not reported is **swallowed**. Nobody knows that something went wrong, until the missing data is noticed weeks later.
+An exception is said to be **swallowed** when it is caught and then ignored. The following handler does this.
 
 ```python
 try:
@@ -233,15 +238,17 @@ except Exception:
     pass
 ```
 
-Before you write a handler, decide which of these you are doing:
+If saving fails, the program continues as if it had succeeded. The order is lost, and there is no message, no log entry and no traceback that could explain what happened. Errors of this kind are among the most difficult to investigate, because their effects appear long after the cause.
 
-1. **Solving it:** you use a default, or try again.
-2. **Translating it:** you raise a clearer exception, with `from error`.
-3. **Reporting it:** you show or record it, and then continue or stop.
+A handler should therefore have a definite purpose, which is usually one of three:
 
-If it is none of these, do not catch the exception.
+1. **Resolving the problem**, for example by using a default value or repeating the operation.
+2. **Translating it** into an exception that is more meaningful to the caller, with `from error`.
+3. **Reporting it**, by displaying or recording it, and then continuing or ending in a controlled way.
 
-When ignoring one specific error really is correct, `contextlib.suppress` says so clearly:
+If none of these applies, do not catch the exception, and let it propagate.
+
+Occasionally, ignoring a specific exception is correct because the failure makes no difference. The function `contextlib.suppress` expresses this intention explicitly.
 
 <Example title="Ignoring on purpose">
 
@@ -261,14 +268,13 @@ The old report is gone
 
 </Example>
 
-`unlink` deletes a file. If it does not exist, the goal is already reached.
+The method `unlink` deletes a file. If the file does not exist, the desired state has already been reached. Only `FileNotFoundError` is ignored, so other problems, such as insufficient permission, are still reported.
 
 ## The edge of the program
 
-At the outermost level, a broad `except Exception` is sensible. This is the last place where you can turn an unexpected error into a message for the user. Two different readers need two different texts:
+Specific handlers cannot cover every possibility, and programs contain mistakes that nobody anticipated. At the outermost level, for instance in the main function or around the processing of a single web request, a handler for `Exception` is justified. It is the last opportunity to respond in an orderly way.
 
-- **The user** needs to know what happened and what to do next, without technical words.
-- **The developer** needs the full traceback, in a file or on the error output.
+Two groups of people need information at this point, and their needs differ. The user should learn what happened and what to do next, in plain language. The developer needs the complete technical details, including the traceback, in a log file or on the error output.
 
 <Example title="Two messages for two readers">
 
@@ -311,6 +317,8 @@ Something went wrong. Please try again later.
 
 </Example>
 
-A `ShopError` was written for users, so its text can be shown. An unexpected error may contain file names, database details or private data. Do not show it to a user, especially on a website. An attacker can learn from it.
+A `ShopError` is raised deliberately, and its message was written for users, so it can be displayed. Any other exception is unexpected. The user receives a general message, and the details are recorded separately.
 
-In this example, only the last line of the error is kept. In a real program, use `traceback.format_exc()`, which gives the full traceback, and write it to a log file.
+This separation is also a matter of security. The message of an unexpected exception may contain file names, database details or personal data. On a website in particular, it should not be shown to visitors, since it could be useful to an attacker.
+
+For brevity, the example records only the last line of the error. A real program should store the result of `traceback.format_exc()`, which contains the complete traceback.

@@ -19,11 +19,13 @@ concepts:
   - { id: the-size-of-an-object, title: sys.getsizeof }
 ---
 
-A program reads a large file, adds the rows to a queue and runs `del rows`. Can Python now use that memory for something else? To answer this, follow the references to the list, including the one inside the queue.
+Creating a value in Python requires memory, and that memory must eventually be released so that it can be used again. In some languages the programmer requests and releases memory explicitly. Python manages it automatically, which prevents several serious kinds of error but also hides a question that matters in long-running programs: when does an object actually disappear?
+
+Consider a program that reads a large file into a list called `rows`, places the list in a queue for later processing, and then executes `del rows`. It is natural to assume that the list has now been deleted. In fact it remains in memory, because the queue still refers to it. To reason about such cases, you need to distinguish an object from the references to it. This chapter explains how CPython keeps track of those references and what happens when none remain.
 
 ## Everything is an object
 
-Every value in Python is an **object**. This includes functions, classes and even `None`. You can put all of them in the same list and ask for the type of each one.
+Every value that a Python program works with is an **object**. This applies to numbers and strings, and equally to functions, classes and `None`. All of them can be assigned to names, stored in collections and passed as arguments, because Python handles every object through the same kind of reference.
 
 <Example title="The types of a few familiar objects">
 
@@ -46,13 +48,15 @@ NoneType
 
 </Example>
 
-The class `int` is itself an object. Its type is `type`, the class Python normally uses to create classes.
+The list contains five very different values, but each has a type that can be examined in the same way. The function `double` is an instance of the type `function`. The class `int` is also an object, and its type is `type`, the class that Python normally uses to create other classes.
 
-Every object has three properties.
+Every object has three fundamental characteristics:
 
-- Its **type** decides which operations it supports. You can call `double` and add two integers.
-- Its **identity** distinguishes it from every other object alive at the same time. `id` gives you this identity as an integer.
-- Its **value** is the data it holds. For a list, this includes which items it contains and in what order.
+- Its **type** determines which operations it supports and what they mean. An integer can be added to another integer, and a function can be called. For ordinary purposes, an object's type stays the same throughout its lifetime.
+- Its **identity** distinguishes it from every other object that exists at the same time. It does not change while the object exists. The function `id` returns an integer that represents it.
+- Its **value** is the information the object represents. For a list, the value consists of the elements it contains and their order.
+
+Whether the value can change depends on the type. A list is mutable, so its value can change while its identity stays the same.
 
 <Example title="What changes when you add a row?">
 
@@ -74,17 +78,19 @@ True
 
 </Example>
 
-Only the value changed. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains how to tell whether two names refer to the same object.
+The call to `append` modifies the existing list. The identity recorded before the call is equal to the identity afterwards, which confirms that no new list was created. Only the value is different. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) examines the consequences when several names refer to such an object.
 
 <Callout type="mistake" title="saving an id for later">
-Once an object is gone, Python can give its `id` to another object. If you need to identify an order tomorrow, save the order number.
+An identity is unique only among objects that exist at the same time. After an object has been freed, a new object may receive the same `id`. An `id` is therefore unsuitable as a permanent identifier. To recognise an order tomorrow, store its order number.
 </Callout>
 
 ## Reference counting
 
-A name refers to an object. So does each position in a list, each value in a dictionary and each ordinary attribute of an instance. These are **strong references**. Each one keeps the object alive.
+Objects are reached through references. A name bound to an object holds a reference to it. So does each position in a list, each key and value in a dictionary, and each ordinary attribute of an instance. These are called **strong references**, because an object cannot be freed while one of them can still be used to reach it.
 
-**CPython** is the implementation of Python used in this course. It keeps a **reference count** for ordinary objects. Adding a strong reference increases the count. Removing one decreases it.
+The Python language does not specify how an implementation should detect that an object is no longer needed. **CPython**, the implementation used in this course, relies mainly on **reference counting**. Each object records how many strong references to it exist. Binding a name to the object or storing it in a container increases the count. Rebinding or deleting the name, or removing the object from the container, decreases it.
+
+The next example is a small version of the situation described at the beginning of the chapter.
 
 <Example title="The rows waiting in the queue">
 
@@ -103,7 +109,7 @@ print(queue[0])
 
 </Example>
 
-Count the references to the inner list after each line has finished.
+The table shows how the count for the inner list of cities changes. The list called `queue` is a separate object with a count of its own.
 
 <Compare label="References to the list of cities">
 
@@ -116,11 +122,13 @@ Count the references to the inner list after each line has finished.
 
 </Compare>
 
-`del rows` removes the name. The queue still needs the list, so you can read both cities through `queue[0]`.
+The important line is `del rows`. The `del` statement removes the binding between a name and an object. It does not delete the object itself. Here it reduces the count from 2 to 1, and since the queue still holds a reference, the list and both of its strings remain available through `queue[0]`.
+
+The same reasoning applies to rebinding. If the program had executed `rows = []` instead, the name would refer to a new list, and the count for the original one would have decreased in exactly the same way.
 
 ## Measuring the count
 
-The function `sys.getrefcount` lets you see the count in CPython. Passing the object to the function can itself add a temporary reference. It is easier to measure the **change** in the count.
+CPython makes the count available through `sys.getrefcount`, which is useful for checking your understanding. Its absolute result needs careful interpretation, because calling the function can itself create a temporary reference to the object. Comparing two measurements avoids the difficulty, since the temporary reference affects both equally.
 
 <Example title="Two positions in one list">
 
@@ -148,17 +156,19 @@ print(sys.getrefcount(rows) - before)
 
 </Example>
 
-The queue adds two references even though there is only one queue. Clearing it brings the count back to where it started. The name `rows` still exists.
+The list `[rows, rows]` contains the same object at two positions, and each position holds its own reference. The count therefore rises by 2, even though only one new list has been created. Deleting one position removes one reference, and `clear` removes the other. The count then returns to its initial value, because the name `rows` was bound to the object throughout.
 
-Try adding `other = queue` just before the first `print`. It gives the queue another name. How many more positions holding `rows` does that create?
+To test your understanding, add `other = queue` just before the first `print` and predict the result. The new name is an additional reference to the outer list. It creates no new position that holds `rows`, so the difference is still 2.
 
 <Callout type="tip">
-Use a fresh list for experiments with `getrefcount`. Since Python 3.12, CPython keeps some objects, such as `None`, alive for the whole run. These are called **immortal objects**. Their counts can be very large and tell you little about who uses them.
+Use a newly created list for experiments with `getrefcount`. Since Python 3.12, CPython treats some objects, such as `None`, as **immortal**: they exist for the whole run, and their counts are not updated in the usual way. The number reported for such an object can be very large and says nothing about how many references there are.
 </Callout>
 
 ## When an object is freed
 
-In the usual build of CPython, when the count of an ordinary list reaches zero, CPython frees the list straight away. In doing so, it removes the list's references to its items. This can free other objects in turn.
+When the last strong reference to an object is removed, its count reaches zero. In the standard build of CPython, the object is then freed immediately. Freeing a container also removes the references that the container held, so the counts of its elements decrease. If any of those reach zero, they are freed in turn. Releasing one list can therefore release an entire structure of nested objects.
+
+References are often transferred between names without the programmer thinking about it, particularly when a function returns. The following example passes a list through a function, a queue and a variable.
 
 <Example title="Taking the last batch out">
 
@@ -182,15 +192,15 @@ del current
 
 </Example>
 
-The local name `rows` goes away when the function returns. The returned list reaches the queue. Then `pop` removes it from the queue and returns it to the caller. The name `current` now keeps it alive. Only the last line removes the last reference.
+The list is created inside `read_batch` and bound to the local name `rows`. When the function returns, its local names disappear, but the return value is passed to the caller, which stores it in the queue. `queue.pop()` removes the list from the queue and returns it, and the assignment binds it to `current`. At every stage at least one reference exists, so the list survives. The final `del current` removes the last one, and the list is freed.
 
-Freeing the list makes its memory available for reuse inside Python. The memory shown for the process by your operating system may stay the same.
+Freeing an object makes its memory available for new Python objects. It does not guarantee that the memory is returned to the operating system. CPython often keeps it for later use, so a process may appear to occupy the same amount of memory after a large list has been freed. This alone does not indicate a leak.
 
-Two details matter here. Other Python implementations can free objects later. Also, two objects can keep each other's counts above zero even after your program has lost both. [Garbage Collection and Weak References](/learn/memory/garbage-collection/) explains how CPython handles this case.
+Immediate freeing is a property of CPython and not a guarantee of the Python language. Other implementations may free objects at a later time, so a program should not depend on the exact moment. Reference counting also has a limitation within CPython. Two objects that refer to each other keep each other's counts above zero, even when nothing else can reach them. [Garbage Collection and Weak References](/learn/memory/garbage-collection/) explains how CPython detects this situation.
 
 ## The small integer cache
 
-Suppose two people enter the same quantity. Will you get two integer objects?
+The preceding sections described how objects are created and freed. For a few very common immutable values, CPython avoids part of this work by reusing existing objects. The most visible case involves small integers.
 
 <Example title="Reading the same quantity twice">
 
@@ -209,19 +219,21 @@ True
 
 </Example>
 
-CPython keeps a **cache** of small integers ready for reuse. In the version used here, it includes every integer from `-5` to `256`. Both calls return the existing object for `25`. Sharing it is safe because integers are immutable.
+The first result is expected, because both strings represent the number 25. The second shows that the two conversions returned the same object. CPython creates a range of small integers in advance and returns the existing object whenever one of these values is required. In the version used here, this **small integer cache** covers the integers from `-5` to `256`. Sharing the objects is safe because integers are immutable, so no part of a program can modify a value that another part is using.
 
-Change both inputs to `"2500"` and run the example again. The values still match. The two separate conversions can now give you different objects.
+Change both strings to `"2500"` and run the example again. The numbers are still equal, but they lie outside the cache, and the two conversions normally produce separate objects.
+
+This difference shows why `is` must not be used to compare numbers. The operator tests identity, and whether two equal integers share an identity is an implementation detail that varies with the value, the version of Python and the way in which the integers were produced.
 
 <Callout type="mistake" title="testing a quantity with is">
-A test such as `quantity is limit` may work for a limit of 25 and fail for a limit of 2500. Even large constants in the same piece of code may share an object. Use `quantity == limit` for every limit.
+A test such as `quantity is limit` may succeed for a limit of 25 and fail for a limit of 2500, although the numbers are equal in both cases. Large constants in the same piece of code may also share an object, which can make the error difficult to notice in a small test. Use `quantity == limit`.
 </Callout>
 
 ## String interning
 
-A file with one lakh orders may contain the same few status names again and again. **Interning** means keeping one string for a particular value and reusing it wherever you request the interned form.
+Strings offer a similar opportunity for sharing. A file with one lakh orders might contain only five different status values, each repeated thousands of times. Reading the file can create a separate string object for every occurrence. **Interning** avoids this duplication by keeping one string object for a given value in an internal table and reusing it.
 
-CPython does this automatically for many names in your code. For strings that come from data, you can ask for it with `sys.intern`.
+CPython interns many strings automatically, including most names that appear in source code, such as the names of variables and attributes. Strings created while the program runs, for example by reading a file or joining other strings, are generally not interned. For these, `sys.intern` performs the operation explicitly.
 
 <Example title="One string for a repeated status">
 
@@ -244,13 +256,15 @@ True
 
 </Example>
 
-Keep the **return value** of `sys.intern`. The call can return an object that was already in the table. Calling `sys.intern(second)` on its own leaves the name `second` as it was.
+The two strings have equal contents but were created in different ways. The first call to `sys.intern` places a string in the table. The second finds an equal string already there and returns that object, so `a` and `b` refer to the same string.
 
-Interning can save space when you store many repetitions of a few strings. If every order number is different, there is nothing to share. In everyday code, leave this to Python and compare strings with `==`.
+The return value is essential. `sys.intern(second)` cannot change the object to which the name `second` refers. To benefit from interning, the program must store the returned reference and allow the duplicate string to be freed.
+
+Interning is worth considering when a program holds a very large number of repeated strings in memory. It has no benefit for values such as order numbers, which are all different. In ordinary code, leave interning to Python, and compare strings with `==` for the same reasons that apply to integers.
 
 ## The size of an object
 
-`sys.getsizeof` gives the size of one object in bytes. For a list, this includes the space for its references and any spare space for more items. The items themselves have their own sizes.
+The distinction between an object and a reference also affects how memory use is measured. `sys.getsizeof` returns the size of an object in bytes, but a container such as a list holds references to its elements and not the elements themselves. The result for a list includes the space for these references, together with any spare capacity reserved for growth. It does not include the elements.
 
 <Example title="Replace a short message with a long one">
 
@@ -273,9 +287,9 @@ True
 
 </Example>
 
-The list still needs space for one reference. The extra bytes belong to the new string. This measurement of just the outer object is called its **shallow size**.
+Replacing a two-character string with one of ten thousand characters does not change the size reported for the list. In both cases, the list stores a single reference, and a reference occupies the same space regardless of the object it leads to. The additional memory belongs to the new string. A measurement that covers only the object itself is called its **shallow size**.
 
-Adding the sizes of all the items can also give a wrong answer.
+An obvious next step is to add the sizes of all the elements to the size of the list. This can produce an incorrect total for a different reason.
 
 <Example title="Three references to one message">
 
@@ -297,6 +311,8 @@ True
 
 </Example>
 
-The sum counts the same string three times. For a collection of shared objects, count each identity once. If you follow references into nested containers, remember which ones you have already visited.
+The list has three positions, but all of them refer to the same string. Adding the size once for each position counts the same memory three times. The set of identities contains only one entry, which reveals the sharing.
 
-Exact byte counts can differ between your computer and this browser. To find which parts of a program allocate the most memory, see [Memory Usage](/learn/performance/memory-usage/).
+A correct calculation must therefore follow references from one container to the next and record the identity of every object it has already counted. Shared objects are counted once, and structures that contain references back to themselves do not cause an endless loop.
+
+The exact numbers returned by `getsizeof` depend on the Python version and platform, so the results in the browser may differ from those on your computer. When the aim is to find out which part of a program uses the most memory, a dedicated tool is more reliable than adding sizes by hand. [Memory Usage](/learn/performance/memory-usage/) introduces one.

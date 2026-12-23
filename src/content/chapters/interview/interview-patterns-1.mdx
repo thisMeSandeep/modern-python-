@@ -27,21 +27,25 @@ concepts:
 
 import SlidingWindow from '~/components/diagrams/SlidingWindow.astro';
 
-Coding questions look very different, but most of them use one of about fifteen patterns. If you recognise the pattern, the code is short. This chapter covers the patterns for lists and texts. The [next one](/learn/interview/interview-patterns-2/) covers trees, graphs and dynamic programming.
+Programming questions in interviews appear very diverse, but most of them can be solved with a limited number of techniques. If you recognise which technique a question requires, the program itself is usually short. This chapter presents the most common patterns for lists and strings. The [next chapter](/learn/interview/interview-patterns-2/) covers trees, graphs and dynamic programming.
+
+Each section begins with the features by which a pattern can be recognised, explains the idea and shows a typical solution. The remarks marked **Aloud** are examples of how the time and memory of a solution can be stated in an interview.
 
 ## Five steps for every question
 
-1. **Repeat the question** in your own words, and ask about the limits. How large is the input? Can it be empty? Are there repeated or negative numbers?
-2. **Work through a small example** by hand.
-3. **Say the simple solution first**, and how long it takes. "I could compare every pair. That is O(n²)."
-4. **Improve it, and write the code.** Ask yourself what the simple solution calculates again and again.
-5. **Test with the example and the special cases**, line by line, before the interviewer does it.
+A structured procedure prevents you from solving the wrong problem and allows the interviewer to follow your reasoning.
 
-Do not be silent for five minutes. The interviewer can only help if they know what you are thinking.
+1. **Repeat the question** in your own words, and clarify the conditions. How large is the input? Can it be empty? Can it contain repeated or negative numbers?
+2. **Work through a small example** by hand.
+3. **Describe the simple solution first**, together with its cost. For example: "I could compare every pair, which takes O(n²)."
+4. **Improve the solution, and write the code.** Consider which calculations the simple solution repeats unnecessarily.
+5. **Test the code** line by line with the example and with special cases.
+
+Explain what you are considering, even if you have not found a solution yet. The interviewer can offer help only if they know where the difficulty lies.
 
 ## Complexity
 
-The complexity says how the work grows with the size `n` of the input. [Writing Faster Python](/learn/performance/faster-python/) explains the idea.
+The complexity of a solution describes how the work grows with the size `n` of the input. [Writing Faster Python](/learn/performance/faster-python/) introduces the concept. For an interview, it is useful to know the typical cost of common operations and which input sizes are realistic.
 
 <Compare label="Growth and typical code">
 
@@ -56,15 +60,15 @@ The complexity says how the work grows with the size `n` of the input. [Writing 
 
 </Compare>
 
-The last column is a rough guide for pure Python and a few seconds. It also works the other way: if the question says "up to 100,000 numbers", O(n²) is too slow, and you should look for O(n log n) or O(n).
+The last column contains rough estimates for pure Python and a duration of a few seconds. They can also be used in the opposite direction. If a question mentions up to 100,000 numbers, a solution with O(n²) is too slow, and the expected solution probably requires O(n log n) or O(n).
 
-Watch for **hidden loops**. `x in a_list`, `items[1:]`, `items.pop(0)` and `text += part` can each take O(n). Inside a loop, they give O(n²).
+Pay attention to **hidden loops**. The operations `x in a_list`, `items[1:]`, `items.pop(0)` and `text += part` can each take O(n). If one of them is inside a loop, the total cost may be O(n²).
 
 ## Remember and count
 
 **Recognise it:** "Have I seen this before?", "How often?", "Which belong together?"
 
-A dictionary or a set gives an answer in O(1). So the inner loop disappears.
+A simple solution to such questions searches the data again for every element. If the information is stored in a dictionary or a set, it can be retrieved in O(1) on average, and the inner loop becomes unnecessary.
 
 <Example title="The first character that appears only once">
 
@@ -89,13 +93,15 @@ w None
 
 </Example>
 
-**Aloud:** "One pass for counting and one for searching. Time O(n). The memory is O(k) for k different characters."
+The first pass counts all the characters. The second examines them in their original order and returns the first with a count of one. In "swiss", this is `w`. For "aabb", there is no such character.
+
+**Aloud:** "One pass for counting and one for searching, so the time is O(n). The memory is O(k) for k different characters."
 
 ## Two pointers
 
-**Recognise it:** a **sorted** list and a pair, or a comparison from both ends.
+**Recognise it:** a **sorted** list in which a pair is to be found, or a comparison from both ends.
 
-Two positions move towards each other. Each step excludes one item for ever, so one pass is enough.
+Two positions begin at the ends of the list and move towards each other. In each step, one element can be excluded permanently, so a single pass is sufficient.
 
 <Example title="Two numbers with a given sum, in a sorted list">
 
@@ -124,15 +130,15 @@ None
 
 </Example>
 
-Why is this right? If the sum is too small, the left number is too small even with the largest partner that is left. So it can be dropped.
+To see why this is correct, suppose that the sum is too small. The left number has been combined with the largest number that is still available. With any other partner, the sum would be even smaller or equal, so the left number cannot be part of a solution and can be excluded. The same argument applies to the right number if the sum is too large.
 
-**Aloud:** "Time O(n), memory O(1). If the list were not sorted, I would use a set, with O(n) memory."
+**Aloud:** "The time is O(n) and the memory O(1). If the list were not sorted, I would use a set, which needs O(n) memory."
 
 ## Sliding window
 
-**Recognise it:** the longest, shortest or best **connected** part of a list or a text.
+**Recognise it:** the longest, shortest or best **contiguous** part of a list or string.
 
-Two positions move in the same direction. The right one takes a new item in. The left one follows when a rule is broken.
+Two positions mark the beginning and the end of a section, the window. The right position moves forward and adds an element. When a condition is violated, the left position follows until the condition is satisfied again.
 
 <SlidingWindow />
 
@@ -165,15 +171,17 @@ print(longest_part("abbacd", 2), longest_part("", 2))
 
 </Example>
 
-The inner `while` does not make this O(n²). `left` only moves forward, so each letter enters once and leaves at most once. Interviewers like to ask about this.
+The dictionary `counts` contains the letters in the current window. When there are more than `k` different letters, elements are removed from the left. A letter whose count reaches zero is deleted, so that `len(counts)` always equals the number of different letters. For "abbacd", the longest section with two different letters is "abba".
 
-For a window with a **fixed** size, add the new item and subtract the one that leaves. Do not calculate the whole sum again.
+Although there is a `while` loop inside the `for` loop, the time is not O(n²). The position `left` only moves forward, so every letter is added once and removed at most once. The total time is O(n). Interviewers frequently ask for this explanation.
+
+If the window has a **fixed** size, add the new element to the previous sum and subtract the one that leaves the window. It is unnecessary to calculate the whole sum again.
 
 ## Prefix sums
 
-**Recognise it:** the sum of a part of the list, asked many times or for all parts.
+**Recognise it:** the sum of a section of a list, required many times or for all sections.
 
-Store the total up to each position. The sum of any part is then one subtraction.
+A **prefix sum** is the sum of all the elements up to a certain position. If the prefix sums have been stored, the sum of any section is the difference between two of them.
 
 <Example title="Many questions about sums">
 
@@ -199,15 +207,17 @@ print(between(1, 4), sum(sales[1:4]))
 
 </Example>
 
-**Aloud:** "O(n) once for the preparation, and then O(1) for each question."
+The argument `initial=0` places a zero at the beginning, so that `totals[i]` is the sum of the first `i` elements. The section from 1 to 4 therefore has the sum `totals[4] - totals[1]`, which is 15 − 5.
 
-Together with a dictionary, this idea solves "How many parts have the sum k?", also with negative numbers, where a sliding window fails. It is one of the exercises.
+**Aloud:** "The preparation takes O(n) once. After that, every question takes O(1)."
+
+In combination with a dictionary, prefix sums also solve the question of how many sections have a given sum. This works even with negative numbers, for which a sliding window is unsuitable. It is one of the exercises.
 
 ## Stack
 
-**Recognise it:** nested things, or "the next larger item".
+**Recognise it:** nested structures such as brackets, or a search for "the next larger element".
 
-A stack gives back the newest item first. In Python, it is a list with `append` and `pop`.
+A **stack** returns the most recently added element first. In Python, an ordinary list with `append` and `pop` serves this purpose.
 
 <Example title="The next higher price">
 
@@ -231,13 +241,15 @@ print(next_higher([20, 18, 19, 25, 10]))
 
 </Example>
 
-`waiting` contains the days that have not found a higher price yet. Each day goes in once and out at most once, so the time is O(n).
+The list `waiting` contains the days for which no higher price has been found yet. When a new price is higher than that of the most recent waiting day, this day is removed and its result is recorded. The comparison then continues with the next waiting day. Days that remain at the end have no higher price after them, and their result is `None`.
+
+Each day is added once and removed at most once, so the time is O(n).
 
 ## Queue
 
-**Recognise it:** "in the order of arrival", or "the last k events".
+**Recognise it:** processing "in the order of arrival", or questions about the most recent events.
 
-A [`deque`](/learn/data-structures/collections-and-choosing/) adds and removes at both ends in O(1).
+A **queue** returns the element that has been waiting longest. A [`deque`](/learn/data-structures/collections-and-choosing/) adds and removes elements at both ends in O(1).
 
 <Example title="Calls in the last 60 seconds">
 
@@ -266,11 +278,13 @@ print([recent.add(time) for time in [0, 30, 60, 100]])
 
 </Example>
 
+Each new time is added at the right, and times that are 60 seconds old or older are removed at the left. The times arrive in ascending order, so the oldest is always at the front, and the loop can stop at the first one that is recent enough.
+
 ## Sort first
 
-**Recognise it:** the order of the input does not matter, and equal or near items should be neighbours.
+**Recognise it:** the order of the input is irrelevant, and it would help if equal or similar elements were next to each other.
 
-Sorting costs O(n log n), but then one loop is often enough. With a `key`, you decide by what is sorted.
+Sorting takes O(n log n), after which a single loop is often sufficient. The argument `key` determines the criterion by which the elements are sorted.
 
 <Example title="How many meetings can one room take?">
 
@@ -294,11 +308,15 @@ print(most_meetings([(9, 12), (9, 10), (10, 11), (11, 13)]))
 
 </Example>
 
-This is a **greedy** solution: always take the meeting that ends first, because it leaves the most time for the others. Say the reason aloud. Greedy ideas often sound right, and are wrong. Sorting by the start time, for example, fails for `[(8, 17), (9, 10), (10, 11)]`: the long meeting blocks the other two.
+The program always selects the meeting that ends first, because it leaves the most time for others. A solution that makes the best choice at each step and never revises it is called **greedy**.
+
+Greedy ideas are often plausible but wrong, so you should justify them. Sorting by the start of the meetings, for example, seems equally reasonable but fails for `[(8, 17), (9, 10), (10, 11)]`. The long meeting would be selected first and would exclude the other two.
 
 ## Binary search
 
-**Recognise it:** a sorted list, or a question such as "what is the smallest value that is enough?"
+**Recognise it:** a sorted list, or a question such as "What is the smallest value that is sufficient?"
+
+Binary search halves the range of possible positions in each step and therefore takes O(log n). For a sorted list, the module `bisect` provides it. If the search concerns something other than a list, it has to be written by hand.
 
 <Example title="With bisect, and by hand">
 
@@ -335,11 +353,15 @@ print(smallest_speed([30, 11, 23], 6))
 
 </Example>
 
-The second function searches in the **possible answers**, and not in a list. This works because a higher speed never needs more time. `-(-a // b)` is a division that rounds up.
+The function `position` uses `bisect_left` and then checks whether the value was actually found, because `bisect_left` returns a position even for a missing value.
 
-Mistakes are easy in a hand-written binary search. Check it with a list of one item, and with a target at each end.
+The function `smallest_speed` does not search in a list but in the **possible answers**, the speeds from 1 up to the longest distance. This is possible because the answers have an order: if a certain speed is sufficient, every higher speed is sufficient as well. The expression `-(-a // b)` is a division that rounds up.
+
+Mistakes occur easily when binary search is written by hand. Test it with a list of one element and with values at both ends.
 
 ## Which pattern?
+
+The wording of a question often indicates which pattern is suitable. The following table contains typical examples.
 
 <Compare label="From the words of the question to the pattern">
 
@@ -356,4 +378,4 @@ Mistakes are easy in a hand-written binary search. Check it with a list of one i
 
 </Compare>
 
-In an interview, you may use `Counter`, `sorted` and `bisect`. Be ready to explain what they do inside, and how long they take.
+The use of `Counter`, `sorted` and `bisect` is normally permitted in an interview. Be prepared to explain how they work and how much time they require.

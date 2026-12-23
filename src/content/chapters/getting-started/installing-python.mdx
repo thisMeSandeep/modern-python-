@@ -19,19 +19,23 @@ concepts:
   - { id: installing-libraries-later, title: uv and virtual environments }
 ---
 
-You can learn most of this course in the browser. To work with your own files, use any library, or build something for other people, you need Python on your computer.
+The examples on this site run in your browser, so you can learn a great deal without installing anything. Installing Python on your computer allows you to do more. Your programs can work with your own files, use libraries written by other people, and run whenever you need them without a web page.
 
-If you cannot install software now, continue with [Syntax Basics](/learn/getting-started/syntax-basics/) and return to this chapter later.
+Two pieces of information are needed to run a program on your computer: which Python should run it, and where the program is stored. Most of the difficulties that beginners meet in this chapter come from one of these two. Keeping them separate in your mind makes the problems much easier to diagnose.
+
+If you cannot install software at present, continue with [Syntax Basics](/learn/getting-started/syntax-basics/) and return to this chapter later.
 
 ## The terminal
 
-A **terminal** is a window where you type commands instead of clicking. Python developers use it every day to run programs and install libraries.
+Programs are usually started by clicking on an icon. Python programs are more often started by typing a command in a **terminal**, a window that accepts text commands and displays text output. The program that reads your commands inside this window is called a **shell**. When you type the command to run a Python file, the shell starts Python, and Python then reads the file.
 
-- **Windows:** open the Start menu and search for **Terminal**. It starts a program called PowerShell.
+To open a terminal:
+
+- **Windows:** open the Start menu and search for **Terminal**. It starts a shell called PowerShell.
 - **macOS:** press Command and Space together, and search for **Terminal**.
 - **Linux:** search for **Terminal** in your list of applications.
 
-A terminal always works inside one folder, called the **current folder**. Three commands are enough to begin. They work on all three systems.
+A terminal is always working in one particular folder, called the **current working directory**. This is an important idea, because a file name such as `app.py` in a command means "the file `app.py` in the current directory". If the file is stored somewhere else, it will not be found, even though it exists on your computer. The following commands show where you are and allow you to move.
 
 <Compare label="Basic terminal commands">
 
@@ -44,60 +48,58 @@ A terminal always works inside one folder, called the **current folder**. Three 
 
 </Compare>
 
-If a folder name has a space, put the name in quotes: `cd "My Projects"`. You can also type the first few letters of a name and press Tab to complete it.
+If the name of a folder contains a space, put the name in quotation marks, as in `cd "My Projects"`. Without them, the shell would treat the two words as separate items. You can also type the first few letters of a name and press Tab to complete it, which saves time and prevents spelling mistakes.
 
 ## Installing Python
 
-Install a recent version of Python 3. This site runs **Python 3.14**, and the course works with **3.12 or newer**. A newer version, such as 3.15, is also fine.
-
-Follow only the part for your system.
+Install a recent version of Python 3. This site runs **Python 3.14**, and the course works with **3.12 or newer**, so a later version such as 3.15 is also suitable. The procedure depends on your operating system, and you need to read only the part that applies to you.
 
 ### Windows
 
-Use the **Python install manager**. It is the official tool for installing and updating Python on Windows.
+The official tool for installing and updating Python on Windows is the **Python install manager**.
 
-1. Open [python.org/downloads](https://www.python.org/downloads/) and install the Python install manager. You can also find it in the Microsoft Store.
+1. Open [python.org/downloads](https://www.python.org/downloads/) and install the Python install manager. It is also available in the Microsoft Store.
 2. Open a new terminal window.
-3. Install Python:
+3. Install Python with this command:
 
 ```text
 py install 3.14
 ```
 
-You can have more than one version. `py list` shows the installed versions.
+Several versions of Python can be installed at the same time without interfering with each other. The command `py list` displays the versions you have.
 
 <Callout type="note" title="older guides">
-Many guides describe a different installer, and tell you to select the option "Add python.exe to PATH". That installer is being replaced by the install manager. If you already have a working Python from it, you can continue to use it.
+Many guides describe a different installer and tell you to select the option "Add python.exe to PATH". The install manager is replacing that installer. If you already have a working Python that was installed in this way, you can continue to use it.
 </Callout>
 
 ### macOS
 
 1. Download the macOS installer from [python.org/downloads](https://www.python.org/downloads/) and open it.
-2. Follow the steps with the default options.
-3. At the end, a Finder window opens. Double-click **Install Certificates.command** in it. Python needs this to open secure websites from your programs.
+2. Follow the steps and accept the default options.
+3. At the end, a Finder window opens. Double-click **Install Certificates.command** in it. Python needs these certificates to verify secure websites when your programs connect to them.
 4. Open a new terminal window.
 
-A Mac may already have an older `python3` that belongs to Apple's developer tools. Do not delete or change it. The new version is installed beside it.
+Your Mac may already have an older `python3` that belongs to Apple's developer tools. Do not delete or change it, because those tools depend on it. The new version is installed separately.
 
 ### Linux
 
-Most Linux systems already include Python, because the system itself uses it. Check the version first:
+Most Linux distributions already include Python, because parts of the system are written in it. Check which version you have:
 
 ```text
 python3 --version
 ```
 
-If it is 3.12 or newer, you are ready. On Ubuntu and Debian, also install the part that you will need later for projects:
+If the version is 3.12 or newer, you do not need another one. On Ubuntu and Debian, also install the following package, which you will need later when you create projects:
 
 ```text
 sudo apt install python3-venv
 ```
 
-If your version is older, do not replace or remove it. Parts of the system can stop working. Install a second version beside it, for example with `uv`, which is described at the end of this chapter.
+If your version is older, do not replace or remove it, since parts of the operating system may stop working. Install a second version beside it. One convenient way is to use `uv`, which is introduced at the end of this chapter.
 
 ## Checking the installation
 
-The command that starts Python has a different name on each system.
+Before writing a program, confirm that the shell can find Python and start it. Asking Python for its version is the simplest test. The command to use depends on your system.
 
 <Compare label="Python command on each system">
 
@@ -109,23 +111,23 @@ The command that starts Python has a different name on each system.
 
 </Compare>
 
-The answer should look like this. Your last number can be different.
+The response should look like this, although the last number may be different:
 
 ```text
 Python 3.14.2
 ```
 
-Books, websites and this course often write only `python app.py`. Use the command for your system from the table.
+Books, websites and this course often write simply `python app.py`. Replace `python` with the command for your system from the table. Using the same command consistently also ensures that your programs run with the version you have just checked.
 
-If the terminal says that the command is not found, do these checks in order:
+If the terminal reports that the command was not found, check the following in order:
 
-1. Close the terminal and open a new one. A terminal that was open during the installation does not know about the new command.
-2. Check that you typed the command for your system. On many Macs and Linux systems there is no `python` command, only `python3`.
-3. Run the installer again and read its last message.
+1. Close the terminal and open a new one. A shell reads the list of folders in which it searches for programs when it starts, so a terminal that was open during the installation may not know about the new command.
+2. Confirm that you typed the command for your system. Many macOS and Linux systems have no `python` command, only `python3`.
+3. Run the installer again and read its final message, in case the installation did not finish.
 
 ## Running a script
 
-Create a folder for your Python files, for example `python-course` on your Desktop. In that folder, create a file named `hello.py` with this content. You can use any editor. The last part of this chapter helps you choose one.
+With Python working, you can run a program of your own. Create a folder for your Python files, for example `python-course` on your Desktop. Inside it, create a file named `hello.py` with the following content. Any text editor will do, and the section on editors later in this chapter offers some suggestions.
 
 <Example title="hello.py" runtime="local">
 
@@ -143,7 +145,9 @@ Python 3 14
 
 </Example>
 
-Now go to that folder in the terminal and run the file. On Windows, type `py` in place of `python3`.
+The program displays the version of Python that is running it. The numbers you see may differ from those shown here, but they should agree with the result of your version check.
+
+In the terminal, move to the folder that contains the file, and then run it. On Windows, type `py` in place of `python3`.
 
 ```text
 cd Desktop
@@ -151,29 +155,29 @@ cd python-course
 python3 hello.py
 ```
 
-After each change, save the file and run the same command again. Press the up arrow key to bring back the last command.
+The last command contains both of the pieces of information mentioned at the start of the chapter. The word `python3` selects the program that will execute the code, and `hello.py` tells it which file to read from the current directory.
 
-To stop a program that does not end, press **Ctrl and C** together. This works on all systems, including macOS.
+After changing the program, save the file before running it again. Python reads the version stored on the disk, so unsaved changes in your editor have no effect. In the terminal, the up arrow key recalls the previous command. If a program does not end, press **Ctrl and C** together to interrupt it. This applies to all systems, including macOS.
 
 ### When the file does not run
 
-This message means that Python started, but could not find your file:
+The following message is very common:
 
 ```text
 can't open file '/Users/asha/hello.py': [Errno 2] No such file or directory
 ```
 
-The path in the message shows where Python looked. Usually the terminal is in a different folder. Use `pwd` and `ls` to check, and then `cd` to the correct folder.
+It shows that Python itself started correctly but did not find the file. The path in the message is the exact location where Python looked. In most cases, the terminal is in a different folder from the file. Use `pwd` to see the current directory and `ls` to list its contents, and then use `cd` to move to the correct folder.
 
-Another common cause on Windows is a file that is really named `hello.py.txt`. Windows hides the last part of file names by default. Turn on **File name extensions** in the View menu of File Explorer to see the full name.
+On Windows, there is another possible cause. Windows normally hides the last part of file names, so a file that appears as `hello.py` may really be called `hello.py.txt`. Turn on **File name extensions** in the View menu of File Explorer to see the complete name.
 
 <Callout type="mistake" title="naming a file after a module">
-Do not name your file `random.py`, `math.py` or `email.py`. Python has modules with these names. When a program needs the real module, Python may find your file first, and the error message will be confusing.
+Avoid names such as `random.py`, `math.py` and `email.py` for your own files. Python includes modules with these names. When a program requests one of them, Python may find your file first and load it instead, which leads to confusing error messages.
 </Callout>
 
 ## Using the REPL
 
-Type `python3` (or `py` on Windows) without a file name. Python shows its version, and then waits for you after `>>>`.
+The previous chapter introduced the REPL, the interactive session in which Python evaluates each instruction as you enter it. To start it, type `python3`, or `py` on Windows, without a file name. Python displays its version and then the prompt `>>>`, which indicates that it is waiting for an instruction.
 
 ```text
 >>> 18 * 12
@@ -184,36 +188,37 @@ Type `python3` (or `py` on Windows) without a file name. Python shows its versio
 >>> exit
 ```
 
-Type `exit` and press Enter to leave. In Python 3.12 and older, type `exit()` with brackets.
+Names remain available until the session ends, so you can build on earlier lines. Notice that the REPL displays `'Asha'` with quotation marks. It shows the value in the form in which it would be written in code, whereas `print(name)` would display only the text.
 
-The up arrow key brings back earlier lines. `help(print)` shows the documentation of `print`. If it fills the whole screen, press `q` to close it.
+To leave the REPL, type `exit` and press Enter. In Python 3.12 and older versions, type `exit()` with parentheses. The up arrow key recalls earlier lines. The command `help(print)` displays the documentation of `print`, and if the text fills the screen, press `q` to close it.
 
 <Callout type="mistake" title="typing a terminal command in the REPL">
-`python3 hello.py` is a command for the terminal. If you type it after `>>>`, Python reports `SyntaxError: invalid syntax`. Look at the start of the line. If you see `>>>`, you are inside Python. Leave the REPL first, and then run the file.
+The command `python3 hello.py` is intended for the shell. If you type it after `>>>`, Python tries to interpret it as Python code and reports `SyntaxError: invalid syntax`. Check the beginning of the line: `>>>` means that you are inside Python. Leave the REPL first, and then run the file.
 </Callout>
 
 ## Choosing an editor
 
-A Python file is plain text, so any text editor can create it. A **code editor** helps more: it colours the code, completes names and shows mistakes while you type. Do not use a word processor such as Microsoft Word. It adds formatting that Python cannot read.
+A Python file contains plain text, so any text editor can create one. A **code editor** is more convenient, because it understands the structure of the code. It displays different elements in different colours, completes names as you type, and marks many mistakes before you run the program. Do not use a word processor such as Microsoft Word, which stores formatting that Python cannot read.
 
-**Visual Studio Code** (VS Code) is free, works on all three systems, and is widely used. To set it up:
+**Visual Studio Code**, usually called VS Code, is free, runs on all three systems and is widely used. To set it up:
 
 1. Install it from [code.visualstudio.com](https://code.visualstudio.com/).
 2. Open the Extensions view, search for **Python**, and install the extension published by Microsoft.
-3. Choose **File**, then **Open Folder**, and open your `python-course` folder. Open the folder, not only one file.
+3. Choose **File**, then **Open Folder**, and open your `python-course` folder. Opening the whole folder, and not only one file, allows the editor to find the other files of a project.
 4. Open `hello.py` and press the run button at the top right.
 
-VS Code has its own terminal. Choose **Terminal**, then **New Terminal**. It starts in the folder that you opened, so you can run `python3 hello.py` there without `cd`.
+VS Code also contains a terminal. Choose **Terminal**, then **New Terminal**. It starts in the folder you opened, so you can run `python3 hello.py` without using `cd`.
 
-If you have several versions of Python, VS Code may use a different one from your terminal. Press **Ctrl+Shift+P** (**Command+Shift+P** on macOS), type **Python: Select Interpreter**, and choose the version you want.
+If several versions of Python are installed, VS Code may use a different one from your terminal. A program might then behave differently in the two places. To select a version, press **Ctrl+Shift+P** (**Command+Shift+P** on macOS), type **Python: Select Interpreter**, and choose from the list.
 
-**PyCharm** is another good choice. It has more features ready from the start, but it needs more memory and takes longer to learn. The editor does not change how Python works, so choose one and begin.
+**PyCharm** is another good option. It includes more features from the start, but it requires more memory and takes longer to learn. The choice of editor does not affect how Python works, so choose one and begin.
 
 ## Installing libraries later
 
-Python comes with many modules, and you do not need anything else for the first part of this course. Later, you will install libraries written by other people. Keep two things in mind until then:
+Python includes a large standard library, and the first part of this course needs nothing else. Later, you will install libraries written by other people. Two ideas are worth knowing in advance.
 
-- **Each project should have its own libraries.** Two projects may need different versions of the same library. A **virtual environment** is a separate place for the libraries of one project. [Virtual Environments](/learn/environment-packaging/virtual-environments/) explains it.
-- **`uv` is a modern tool for this work.** It installs Python versions, creates virtual environments and installs libraries, and it is very fast. For example, `uv python install 3.14` installs Python 3.14 beside the version you already have. [uv](/learn/environment-packaging/uv/) describes it in detail.
+The first is that each project should have its own set of libraries. Two projects may need different versions of the same library, and a single shared installation could not satisfy both. A **virtual environment** solves this by giving a project a separate place for its libraries. [Virtual Environments](/learn/environment-packaging/virtual-environments/) explains how to create one.
 
-You do not need either of them today.
+The second is that modern tools make this work simpler. `uv` can install versions of Python, create virtual environments and install libraries, and it is very fast. For example, `uv python install 3.14` installs Python 3.14 beside any version you already have. [uv](/learn/environment-packaging/uv/) describes it in detail.
+
+You do not need either of these yet. If `hello.py` runs from your terminal, your computer is ready for the rest of this section.

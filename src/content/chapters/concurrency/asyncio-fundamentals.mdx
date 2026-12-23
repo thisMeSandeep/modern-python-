@@ -22,20 +22,20 @@ concepts:
   - { id: blocking-the-loop, title: Blocking calls }
 ---
 
-A shop needs the price of a book and the cost of delivering it. Two different services supply these amounts, and each one takes some time to answer. In a normal program, Python asks the first service and then sits idle until the answer arrives. Only then does it ask the second one. Most of the time is spent doing nothing.
+A shop needs the price of a book and the cost of delivering it. Two different services supply these amounts, and each takes some time to answer. In an ordinary program, Python sends the first request, waits for the reply, and only then sends the second. For most of that time, the program does nothing.
 
-Think of a person making breakfast. They put water on to boil. They do not stand and stare at the pot. While the water heats, they cut the bread. When the water boils, they come back to it. One person, two jobs, and no time wasted on waiting.
+The module `asyncio` allows a single thread to use this waiting time. While one request is waiting for its reply, the program can start or continue another. The calculations themselves do not become faster. The benefit comes entirely from overlapping the waits, so the technique suits programs that communicate with many network services or databases.
 
-`asyncio` lets one Python program work like this. While one request is waiting for its answer, the program can start or continue another one. It does not make your calculations faster. It only stops the program from waiting idle. That is why it is useful for programs that wait a lot: for the network, for a database, for files.
+For this to work, Python must know **where** a function may pause and allow other work to run. Two keywords express this:
 
-To make this work, Python needs to know **where** a function may pause and let something else run. That is what the two new keywords do:
+- `async def` defines a function that is able to pause. Apart from the word `async`, it is written like an ordinary function.
+- `await` marks a place where the function needs a result and may pause until that result is available.
 
-- `async def` defines a function that is allowed to pause. It is written like a normal `def`, with `async` in front.
-- `await` marks the exact place where it pauses: "I need this result. While it is not ready, let something else run."
+This chapter explains how such functions behave, how several of them are run concurrently, and which mistakes prevent them from doing so.
 
 ## Calling an asynchronous function
 
-An ordinary function starts running when you call it. Try the same call with `async def`.
+When an ordinary function is called, its body is executed immediately. A function defined with `async def` behaves differently, as the order of the output in this example shows.
 
 <Example title="When does the body run?">
 
@@ -64,11 +64,9 @@ Looking up the price
 
 </Example>
 
-Read the output in order. `request = price()` did **not** print `Looking up the price`. The body did not run. The next lines print `Called price` and `True`. Only at `await request` does the body run, print its message and return `450`.
+The call `price()` did not print `Looking up the price`. It only created an object, which was assigned to `request`. The body was executed later, when the program reached `await request`, and the value 450 became the result of the `await` expression.
 
-Here `price` is a **coroutine function**. Calling it creates a **coroutine object**, a calculation that can pause and continue later. At the first `print` after the call, the body has yet to start. `await request` runs it and gives us the value it returns.
-
-You have seen a similar delay with [generators](/learn/iterators-generators/generators/). Calling a generator function gives you an iterator. Here you get a coroutine to await.
+A function defined with `async def` is called a **coroutine function**. Calling it creates a **coroutine object**, or simply a **coroutine**, which represents a calculation that can pause and continue later. A [generator function](/learn/iterators-generators/generators/) behaves similarly: calling it creates a generator, and its body runs only when values are requested.
 
 <Callout type="mistake" title="forgetting await">
 `amount = price()` leaves a coroutine in `amount`. Adding a delivery charge to it raises `TypeError`. If you let the coroutine go without ever running it, Python can also issue a `RuntimeWarning` saying it was never awaited.
@@ -76,7 +74,9 @@ You have seen a similar delay with [generators](/learn/iterators-generators/gene
 
 ## Waiting for a result
 
-`await` means that the current calculation needs the result before it can continue. If the result takes time, other tasks can run during that wait. Something you can use after `await` is called an **awaitable**. Coroutines and tasks are both awaitable.
+The expression `await` states that the current function cannot continue without a particular result. If the result is not yet available, the function pauses, and other work can proceed in the meantime. An object that can be used with `await` is called an **awaitable**. Coroutines are awaitable, and so are tasks, which are introduced below.
+
+One asynchronous function can await another. In the next example, `bill` needs the price before it can add the delivery charge.
 
 <Example title="Use the returned price">
 
@@ -103,24 +103,28 @@ print(await bill("P1"))
 
 </Example>
 
-`asyncio.sleep(0.05)` is our stand-in for a service that takes 50 milliseconds to reply. We can run the example without a network connection. `bill` cannot add the delivery charge until it has a number. This wait is necessary.
+The call `asyncio.sleep(0.05)` represents a service that takes 50 milliseconds to reply, so that the example works without a network connection. The function `bill` pauses until `price` has returned 450, and then adds 40. This wait cannot be avoided, because the addition depends on the price.
 
-A normal return value such as the integer `450` cannot be awaited. Call an ordinary calculation in the usual way, for example `round(amount)`.
+Ordinary values cannot be awaited. The expression `await 450` raises a `TypeError`. Ordinary functions, such as `round`, are called in the usual way inside an asynchronous function.
 
 ## The event loop
 
-An **event loop** keeps track of work that is ready to run and work that is waiting. A **task** is a coroutine that the loop has been asked to run, together with its current state.
+Something has to decide which function runs next when another one pauses. This is the responsibility of the **event loop**, which keeps track of the work that is ready to run and the work that is waiting. The event loop manages its work as tasks. A **task** is a coroutine that the loop has been asked to run, together with its current state.
 
-1. The loop runs a ready task. In our example it enters `bill` and then `price`.
-2. The task reaches `await asyncio.sleep(0.05)`. The loop arranges to wake it later.
-3. While the task waits, the loop can run another ready task. If nothing is ready, it can wait for a timer or an I/O operation.
-4. Once the timer has expired, the task can continue. `price` returns 450 and `bill` adds 40.
+If the previous example runs as a task, the following steps take place:
 
-The loop runs one task at a time in its thread. A task gives others a chance when it **suspends**, or pauses. An `await` whose answer is already available may finish without pausing at all. `asyncio.sleep(0)` always suspends the current task and gives other ready work a chance.
+1. The loop runs the task, which enters `bill` and then `price`.
+2. The task reaches `await asyncio.sleep(0.05)`. It pauses, and the loop arranges to continue it later.
+3. While the task is waiting, the loop can run other tasks that are ready. If there are none, it waits for the next timer or I/O operation.
+4. When the time has passed, the loop continues the task. The function `price` returns 450, and `bill` adds 40.
+
+The loop runs only one task at a time in its thread. It never interrupts a task. Another task can run only when the current one **suspends**, which means that it pauses and returns control to the loop. This is called **cooperative** scheduling, in contrast to threads, which the interpreter can switch at almost any point.
+
+An `await` permits a suspension but does not guarantee one. If the result is available immediately, the function may continue without a pause. The call `asyncio.sleep(0)` always suspends the current task once, which gives other ready tasks an opportunity to run.
 
 ## The playground and a Python file
 
-The playground runs your code inside an event loop. This is why you can write `await` directly at the top level of each example. Try it in the playground too.
+An asynchronous function needs a running event loop. The playground on this website provides one, which is why the examples can use `await` outside a function.
 
 <Example title="The last line in the playground">
 
@@ -142,14 +146,14 @@ Ready
 
 </Example>
 
-In a normal `.py` file, `await` belongs inside `async def`. Keep the import and the function above. Replace the last line with these two lines.
+In an ordinary Python file, `await` is permitted only inside a function defined with `async def`, and the program must start the event loop itself. Keep the import and the function from the example, and replace the last line with the following:
 
 ```python
 if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-`asyncio.run` creates an event loop, runs your main coroutine, finishes the clean-up and closes the loop. Usually you call it once for the whole program.
+The function `asyncio.run` creates an event loop, runs the given coroutine until it has finished, performs the necessary clean-up and closes the loop. A program normally calls it once, with a coroutine that contains the whole asynchronous part of the program.
 
 <Callout type="mistake" title="starting a second event loop">
 Calling `asyncio.run` in a thread that already has a running event loop raises `RuntimeError`. In this playground or inside another coroutine, use `await main()`. In your own file, move all the top-level calls with `await` into `main`.
@@ -157,7 +161,7 @@ Calling `asyncio.run` in a thread that already has a running event loop raises `
 
 ## One after the other
 
-Putting `async` before two functions does not arrange for them to run together.
+A common misconception is that functions defined with `async def` automatically run at the same time. The following program requests both amounts, but the waits do not overlap.
 
 <Example title="The second request starts late">
 
@@ -187,11 +191,13 @@ End delivery
 
 </Example>
 
-Read the order of the messages. The first `await` finishes before Python even calls `ask` for delivery. The two waits add up to about a tenth of a second. This is the right arrangement if you must first find the book's weight and pass it to the delivery service. Here the two prices are independent.
+The first `await` does not complete until the price of the book has arrived. Only then is `ask` called for the delivery cost. The two waits are therefore added, and the program takes about a tenth of a second.
+
+This order is correct if the second request depends on the first, for example if the weight of the book determines the delivery cost. Here, the two amounts are independent, and nothing requires the second request to wait.
 
 ## Starting a task
 
-`asyncio.create_task` schedules a coroutine to run. It returns a task that you can await later. Start both requests before waiting for either answer.
+To overlap the two requests, both must be started before the program waits for either. The function `asyncio.create_task` schedules a coroutine to run on the event loop and immediately returns a task object, which can be awaited later.
 
 <Example title="Two lookups in progress together">
 
@@ -223,11 +229,11 @@ True True
 
 </Example>
 
-With the usual task settings, the loop gets a chance to start both lookups when the main code waits for `book`. By the time it asks for `post`, that answer may already be ready. Both waits can fit into about 50 milliseconds.
+Both `Start` messages now appear before any result is used. Creating the tasks schedules them but does not normally execute their bodies at once. When the main code pauses at `await book`, the loop runs the first task until it reaches `sleep`, and then the second. Both waits are now in progress, so together they take about 50 milliseconds. When the program reaches `await post`, the second result is available at almost the same moment.
 
 ### Can you await it twice?
 
-A coroutine object can run only once. A finished task keeps the result of that run.
+A coroutine object can be run only once. A task, by contrast, retains its result after it has finished, so the result can be requested repeatedly.
 
 <Example title="One call and two readers">
 
@@ -253,13 +259,13 @@ Checking stock
 
 </Example>
 
-If you replace `task = asyncio.create_task(stock())` with `task = stock()`, the second `await` raises `RuntimeError` because that coroutine has already run. To make a fresh request, call `stock()` again.
+The message `Checking stock` appears once, although the result is read twice. If the line `task = asyncio.create_task(stock())` were replaced by `task = stock()`, the second `await` would raise a `RuntimeError`, because the coroutine has already run. A new request requires a new call of `stock()`.
 
-Keep a reference to each task you start and take responsibility for its result. Calling `create_task` and forgetting the task can leave an error unread or work unfinished when your program ends.
+Always keep a reference to a task, and await it at some point. The event loop itself holds only a weak reference to it, so a task without any other reference may be removed before it has finished. If a task is never awaited, an exception inside it can also remain unnoticed, and its work may be incomplete when the program ends.
 
 ## Collecting several results
 
-When you need all the answers together, `asyncio.gather` saves you from creating each task yourself. It schedules the coroutines and returns the results in **argument order**.
+When several results are required together, creating and awaiting each task separately becomes repetitive. The function `asyncio.gather` accepts any number of awaitables, runs them concurrently and returns a list of their results.
 
 <Example title="A price list in the order requested">
 
@@ -285,9 +291,11 @@ print(sum(prices))
 
 </Example>
 
-The `*` [unpacks the generator](/learn/functions/function-arguments/#unpacking-in-a-call) into three separate arguments. For two requests you can simply write `await asyncio.gather(price("P1"), price("P2"))`.
+The results are in the order of the arguments, regardless of which call finished first. They can therefore be matched with the original product codes.
 
-By default, if one call fails, `gather` raises the first exception it receives. Other calls can continue. When a job needs every part to succeed, [TaskGroup](/learn/concurrency/asyncio-in-practice/) gives you a way to stop the remaining work on failure.
+The star [unpacks the generator expression](/learn/functions/function-arguments/#unpacking-in-a-call) into three separate arguments, because `gather` does not accept a list. For two requests, `await asyncio.gather(price("P1"), price("P2"))` is equivalent and easier to read.
+
+If one of the calls fails, `gather` raises the first exception that occurs. The remaining calls are not cancelled and continue to run. When a failure should stop the remaining work, a [TaskGroup](/learn/concurrency/asyncio-in-practice/#a-group-of-related-tasks) is more suitable. When the successful results are useful on their own, the exceptions can be returned as part of the list.
 
 <Example title="Keep the successful replies as well">
 
@@ -318,11 +326,11 @@ Missing price
 
 </Example>
 
-With `return_exceptions=True`, the list can contain exception objects in the positions where calls failed. Use this form when independent results are useful. Check the failures before you use the values.
+With `return_exceptions=True`, the list contains an exception object at the position of each call that failed. The program must examine every element before using it, since the exceptions are no longer raised. An element that is an unexpected type of exception should not be ignored.
 
 ## Blocking the loop
 
-A **blocking** call occupies the current thread until it finishes. The loop cannot switch to a second task during that time, even if the first function begins with `async def`.
+Because the event loop runs in a single thread and never interrupts a task, every task depends on the others to suspend regularly. A call that occupies the thread until it has finished is described as **blocking**. During a blocking call, no other task can continue, even if the call is made inside a function defined with `async def`.
 
 <Compare label="What happens to other tasks in this thread?">
 
@@ -335,7 +343,9 @@ A **blocking** call occupies the current thread until it finishes. The loop cann
 
 </Compare>
 
-There is a simple way to see whether the loop gets a chance to run. Start a second task and do some ordinary work before the first pause.
+The difference between the first two rows is particularly important. Both calls pause for a second, but `asyncio.sleep` returns control to the loop, whereas `time.sleep` stops the whole thread.
+
+The next example demonstrates the effect of a calculation without a pause. A task is created before the calculation begins.
 
 <Example title="The loop needs a chance to run">
 
@@ -364,6 +374,6 @@ Message sent
 
 </Example>
 
-With the default task settings, `notify` waits while `sum` runs. Move `await message` above the calculation and try again. If the calculation took ten seconds, every other ready task would have to wait those ten seconds too.
+The task was created first, but its message appears last. The function `main` does not suspend until it reaches `await message`, so the loop has no earlier opportunity to run `notify`. If the calculation took ten seconds, every other task would be delayed by ten seconds.
 
-For an existing blocking I/O function, the next chapter covers [asyncio.to_thread](/learn/concurrency/asyncio-in-practice/#a-blocking-library). For long Python calculations, consider a [process pool](/learn/concurrency/concurrent-futures/#a-process-pool).
+If a library offers only blocking functions, they can be moved to a separate thread with [asyncio.to_thread](/learn/concurrency/asyncio-in-practice/#a-blocking-library), which the next chapter describes. For long calculations in Python, a [process pool](/learn/concurrency/concurrent-futures/#a-process-pool) is usually the better choice.

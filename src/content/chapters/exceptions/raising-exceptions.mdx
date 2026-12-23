@@ -19,11 +19,13 @@ concepts:
   - { id: a-family-for-your-project, title: Exception hierarchies }
 ---
 
-Until now, Python raised the exceptions and you caught them. Your own functions can also report problems in this way. A function that receives impossible values should not guess, and it should not return a wrong result. It should say clearly what is wrong.
+The previous chapter dealt with exceptions raised by Python and its libraries. Your own functions can raise them too, and often should. Python detects only technical problems, such as a division by zero. It cannot know that a withdrawal must be positive or that an age of 200 is impossible. These are rules of the program, and the program has to enforce them.
+
+A function that receives values it cannot work with has two options. It can continue and return a meaningless result, or it can report the problem at once. Raising an exception is the standard way to report it. This chapter explains how to raise exceptions, how to choose their types and messages, and how to define types of your own.
 
 ## Raising an exception
 
-`raise` creates an exception and stops the function.
+The `raise` statement is followed by an exception object, which is normally created in the same line by calling the type with a message. The statement ends the normal execution of the function, and the exception propagates to the caller in the way described in [the previous chapter](/learn/exceptions/try-except/#how-an-exception-travels).
 
 <Example title="Refusing a wrong amount" raises="ValueError">
 
@@ -45,9 +47,11 @@ ValueError: amount must be positive, got -100
 
 </Example>
 
-Without the check, `withdraw(500, -100)` would return `600`, and the customer would become richer. The error appears at the moment when the wrong value arrives, not much later in another part of the program.
+The first call satisfies the rule, and the balance is calculated. In the second, the condition is true, so the exception is raised and the subtraction is never performed.
 
-Use a built-in type when one fits:
+Without the check, `withdraw(500, -100)` would have returned 600. This is correct arithmetic but a wrong result, because a withdrawal has increased the balance. Such an error might be discovered much later, in a part of the program that has nothing to do with its cause. An exception reports it where the invalid value first appears.
+
+Python provides many exception types, and one of them is often suitable.
 
 <Compare label="Which built-in exception to raise">
 
@@ -61,20 +65,19 @@ Use a built-in type when one fits:
 
 </Compare>
 
-Do not raise `Exception` itself. The caller can then catch it only with `except Exception`, which also catches everything else.
+The type matters because callers use it to select a handler. If a function raises a plain `Exception`, the caller can catch it only with `except Exception`, which also catches unrelated failures.
 
 ## Raise or return None
 
-A function that finds nothing can return `None` or raise an exception. Choose by the meaning:
+When a function cannot provide a result, it could return `None` or raise an exception. The decision depends on what the absence of a result means.
 
-- If "nothing" is a **normal answer**, return `None`. A search for a user name may find nobody.
-- If the function **cannot do its work**, raise an exception. A payment that fails must not look like a success.
+If it is a normal and expected outcome, return `None`. A search for a user name may reasonably find no one, and the caller will want to deal with this possibility in an ordinary `if` statement. If the function could not perform the task it was asked to do, raise an exception. A payment that has failed must not be mistaken for one that succeeded.
 
-The difference is what happens when the caller forgets to check. `None` continues through the program and causes a confusing error somewhere else. An exception cannot be overlooked.
+The two forms also differ in what happens when the caller overlooks the problem. A returned `None` can be passed on unnoticed and may cause an error somewhere else. An exception interrupts the program unless it is handled explicitly, so it cannot be overlooked in the same way.
 
 ## Useful messages
 
-The person who reads the message was not there when you wrote the code. Say what was wrong, which value you received, and what was expected.
+An exception message is read by someone who is trying to find out what happened, frequently without access to the circumstances in which it occurred. A useful message states what was wrong, which value was received, and what was expected.
 
 <Compare label="Weak and useful messages">
 
@@ -86,11 +89,11 @@ The person who reads the message was not there when you wrote the code. Say what
 
 </Compare>
 
-In an f-string, `{value!r}` shows text with quotes. This makes an empty text or extra spaces visible. Never put passwords or other secrets in a message, because messages are often stored in log files.
+The conversion `!r` in an f-string, as in `{value!r}`, displays a string with its quotation marks. This makes an empty string or additional spaces visible. Do not include passwords or other confidential information, because messages are often stored in log files.
 
 ## Raising again
 
-Sometimes you want to do something and still let the exception continue. A `raise` without anything after it passes on the same exception.
+A handler does not have to resolve the problem completely. It may record some information and leave the decision to the caller. A `raise` statement without an exception, used inside a handler, raises the current exception again.
 
 <Example title="Note it, and pass it on">
 
@@ -116,11 +119,15 @@ Caught later: 'id'
 
 </Example>
 
-Write only `raise`, not `raise error`. The short form keeps the traceback clean.
+The order has no key `"id"`, so a `KeyError` occurs. The handler in `save` displays the order concerned, which is information that the caller may not have. It then raises the same exception again, and the outer handler receives it.
+
+In this situation, write `raise` alone and not `raise error`. Both forms raise the same object, but the second adds a further entry to the traceback, which makes it slightly longer without adding information.
 
 ## Keeping the cause
 
-A function should often hide its inner details. The caller of `load_price` does not want to know that the function uses `int`. So you catch the inner error and raise a more meaningful one. Add `from error` to keep the original.
+An exception that is appropriate inside a function may not be meaningful to its caller. If a function loads a price list, a failed conversion to an integer is a technical detail. The caller needs to know that the price list is damaged. The function can therefore catch the original exception and raise another one that describes the problem on the caller's level.
+
+The original information should not be lost in the process, since it is needed to find the fault. The clause `from error` records the original exception as the cause of the new one. This is called **exception chaining**.
 
 <Example title="A clear error with its cause" raises="RuntimeError">
 
@@ -141,21 +148,21 @@ RuntimeError: the price list is damaged: '12x'
 
 </Example>
 
-Run it to see the full traceback. It shows both errors, with this line between them:
+If you run the program, the complete traceback shows both exceptions, connected by this line:
 
 ```text
 The above exception was the direct cause of the following exception:
 ```
 
-The original is stored in the attribute `__cause__` of the new exception.
+The original exception is stored in the attribute `__cause__` of the new one.
 
-If you leave out `from error`, Python still shows both, but with a different line: `During handling of the above exception, another exception occurred`. This sounds as if your handler itself had a bug. The earlier error is then in `__context__`. So write `from error` when you translate an exception on purpose.
+Python also records the connection when a handler raises a new exception without `from`. In that case, however, the traceback states that another exception occurred **during the handling** of the first, which suggests an additional failure. The form with `from error` makes clear that the translation was intentional.
 
-`from None` hides the original. Use it only when the inner error would confuse the reader and gives no useful information.
+If the original exception would only distract the reader, `from None` omits it from the traceback. This is suitable when the new message already contains everything that the caller needs.
 
 ## Your own exception types
 
-If the caller must be able to react to **your** problem, and not to any `ValueError`, define your own type. Two lines are enough:
+The built-in types describe general problems. A program may need to distinguish a situation that is specific to its own subject. A shop, for example, might offer an alternative when a product is sold out but reject an order with an invalid quantity. If both problems were reported as a `ValueError`, the caller could tell them apart only by examining the message. A separate type makes the distinction reliable.
 
 <Example title="A custom exception">
 
@@ -182,9 +189,11 @@ Sorry: pen is sold out
 
 </Example>
 
-`class OutOfStockError(Exception):` creates a new type that belongs to the family of `Exception`. [Classes and Objects](/learn/oop/classes-and-objects/) explains classes in full. For now, remember this form. The name should end with `Error`.
+The line `class OutOfStockError(Exception):` defines a new type that belongs to the family of `Exception`. [Classes and Objects](/learn/oop/classes-and-objects/) explains classes fully, and for the present it is sufficient to follow this form. The docstring serves as the body of the class. By convention, the name ends with `Error`.
 
-An exception can also carry data, so that the caller does not have to read it from the text:
+The new type is used like a built-in one. The call `OutOfStockError(...)` creates an exception with a message, and an `except` clause with the same name catches it.
+
+An exception can also carry data, which the handler can then use directly.
 
 <Example title="An exception with details">
 
@@ -209,11 +218,11 @@ Please add 150
 
 </Example>
 
-`__init__` runs when the exception is created. `super().__init__(...)` gives the message to `Exception`, and `self.missing` stores the extra value.
+The method `__init__` is executed when the exception is created. It receives the balance and the amount, passes a complete message to `Exception` by means of `super().__init__(...)`, and stores the missing sum in an attribute. The handler reads `error.missing` and does not need to extract the number from the text.
 
 ## A family for your project
 
-In a larger project, give all your exceptions one common parent.
+If a project defines several exception types, it is useful to give them a common base type. The resulting hierarchy works like that of the built-in exceptions.
 
 <Example title="One parent for all">
 
@@ -246,6 +255,8 @@ Order failed: no such street
 
 </Example>
 
-The caller can now choose: react to one problem exactly, or catch `ShopError` for everything that your project reports. Real bugs, such as a `TypeError`, are not caught by accident. Many libraries work like this.
+The first exception is a `PaymentError` and matches the first handler. The second is a `DeliveryError`. It does not match the first handler, but it matches `ShopError`, because `DeliveryError` was defined as belonging to that type.
 
-Do not create a new type for every message. A new type is useful only if somebody will catch it separately. In all other cases, `ValueError` with a good message is enough.
+The caller can therefore choose how precisely to respond. It can handle one particular problem, or all the problems that the project reports. Exceptions with other causes, such as a `TypeError` that results from a programming mistake, are not caught by either handler. Many libraries follow this design.
+
+A new type is justified only if a caller might want to handle it separately. In other cases, a built-in type with a precise message is sufficient.

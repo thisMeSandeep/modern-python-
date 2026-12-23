@@ -20,11 +20,13 @@ concepts:
   - { id: ratios-that-stay-exact, title: "Fraction in use" }
 ---
 
-A class has to travel in buses with 32 seats each. For 65 students, ordinary rounding gives two buses. One student has no seat. The calculation needs a particular kind of rounding.
+The operators of Python are sufficient for basic arithmetic, but many calculations require more. The number of buses for a group must be rounded up, never down. A simulation needs random numbers, and a report needs an average. For amounts of money, the rounding must follow a precise rule.
+
+The standard library contains several modules for such purposes: `math`, `random`, `secrets`, `statistics`, `decimal` and `fractions`. Each is easy to use. The difficulty lies in choosing the right function, because functions with similar names can answer different questions. This chapter therefore concentrates on the differences between them.
 
 ## Rounding in the right direction
 
-The `math` module contains functions and constants for common calculations. `ceil` gives the smallest integer at least as large as the input. `floor` gives the largest integer no greater than it.
+The built-in function `round` rounds to the nearest number. Often the direction is determined by the task instead. The module `math` provides three functions for this. The function `ceil` rounds up to the next integer, `floor` rounds down, and `trunc` removes the fractional part.
 
 <Example title="One more bus for the last student">
 
@@ -44,9 +46,15 @@ for number in [2.7, -2.7]:
 
 </Example>
 
-`trunc` removes the fractional part, so it moves towards zero. This matters for negative numbers. For positive integers, `(students + seats - 1) // seats` also gives the required number of buses without converting to a float.
+For 65 students and buses with 32 seats, the division gives slightly more than 2. Rounding to the nearest integer would give 2 and leave one student behind, while `ceil` gives the required 3.
+
+For positive numbers, `floor` and `trunc` have the same result. For negative numbers, they differ: "down" means towards smaller numbers, so `floor(-2.7)` is −3, whereas removing the fractional part gives −2.
+
+When only positive integers are involved, the number of buses can also be calculated without a float, as `(students + seats - 1) // seats`.
 
 ## Distances and comparisons
+
+The module also contains functions for roots, logarithms and trigonometry, as well as constants such as `pi`.
 
 <Example title="A diagonal and a circle">
 
@@ -68,9 +76,9 @@ print(round(math.pi * 2 ** 2, 2))
 
 </Example>
 
-`hypot` gives the straight-line distance from the origin. `sqrt` gives a floating-point square root. For a non-negative integer, `isqrt` gives the integer part of the square root exactly. For example, a square arrangement of 90 tiles can have at most 9 tiles per side.
+The function `hypot` calculates the length of the diagonal of a rectangle, here with sides 3 and 4. The function `sqrt` returns a float, even if the root is an integer. The function `isqrt` returns the integer part of the root and is exact for integers of any size. It answers questions such as how many tiles each side of the largest square can have if 90 tiles are available.
 
-Floating-point numbers have [limited precision](/learn/data-types/numbers/#why-floats-are-not-exact). Decide how much difference is acceptable before comparing two measurements.
+The results of calculations with floats are subject to [limited precision](/learn/data-types/numbers/#why-floats-are-not-exact), so they should not be compared with `==`. The function `isclose` tests whether two values are approximately equal.
 
 <Example title="Allow a small error near zero">
 
@@ -92,11 +100,13 @@ True
 
 </Example>
 
-`isclose` normally measures the difference relative to the larger magnitude. Near zero, give an absolute tolerance in the same units as the values. `fsum` keeps track of small contributions that a simple running sum can lose. Neither function can recover precision already lost in the inputs.
+By default, `isclose` permits a difference that is proportional to the size of the values. In a comparison with 0, no proportional difference can be small enough, so an absolute tolerance has to be specified with `abs_tol`. Its size should reflect the accuracy that the task requires.
+
+The function `fsum` adds floats with greater accuracy than a simple loop. In the example, adding 1.0 to the very large number would normally have no effect, because the result cannot be represented. The function `fsum` takes such lost parts into account.
 
 ## Repeating a simulation
 
-A **pseudo-random number generator** produces a sequence from an internal state. A **seed** supplies a starting point. For a classroom simulation it is useful to repeat the same experiment.
+The numbers produced by the module `random` are not random in the strict sense. They are calculated by an algorithm from an internal state and only appear to be random. Such an algorithm is called a **pseudo-random number generator**. The initial state is determined by a **seed**. With the same seed, the generator produces the same sequence.
 
 <Example title="Repeat a dice experiment">
 
@@ -117,11 +127,17 @@ True
 
 </Example>
 
-`randint(1, 6)` includes both ends. `randrange(1, 6)` follows `range` and stops before 6. The generator advances after each call. Creating `Random(42)` inside the loop would start again for every throw.
+Two generators with the seed 42 produce identical results. This is useful for simulations, because an experiment can be repeated exactly and errors can be investigated. Without a seed, the sequence is different in every run.
 
-`random.seed` sets the state of the module's shared generator. A separate `Random` keeps other code from using up your sequence. Record the Python version as well as the seed when reproducing an experiment. Selection algorithms can change between versions.
+The generator must be created once and then used repeatedly. If `Random(42)` were created again for every throw, every throw would have the same result.
+
+The function `randint(1, 6)` includes both limits, unlike most ranges in Python. The function `randrange(1, 6)` follows the usual rule and excludes the 6.
+
+The module also provides these functions directly, as in `random.randint`. They use one shared generator, whose state other parts of the program may change. For a reproducible experiment, a separate `Random` object is therefore safer. Record the Python version together with the seed, because the algorithms for some functions can change between versions.
 
 ## Picking names
+
+Several functions select items from a collection. They differ in how many items they select and in whether the same item can be selected more than once.
 
 <Example title="Choose volunteers and a speaking order">
 
@@ -149,6 +165,8 @@ None
 
 </Example>
 
+The function `choice` returns one item, and `sample` returns a list of several. Neither modifies the original. The function `shuffle` rearranges the list in place and, like `list.sort`, returns `None`.
+
 <Compare label="Which selection do you need?">
 
 | Operation | Result |
@@ -160,11 +178,13 @@ None
 
 </Compare>
 
-**With replacement** means that the selected item can be picked again. A sample without replacement still allows equal values when several positions have the same value. Use unique student numbers if two students share a name. An empty sequence has no choice, and a sample cannot ask for more positions than exist.
+Selection **with replacement** means that an item remains available after it has been selected, as when a die is thrown repeatedly. Selection **without replacement** means that it is removed, as when winners are drawn from a box. The function `sample` therefore cannot select more items than the collection contains.
+
+The function selects positions and does not compare values. If a name occurs twice in the list, both occurrences can be selected. To avoid confusion, select from unique values such as student numbers.
 
 ## When a value must be unpredictable
 
-For an invitation link, somebody who knows previous values must not be able to predict the next one. The [secrets module](https://docs.python.org/3/library/secrets.html) uses randomness supplied by the operating system. Use it for security-sensitive values. The `random` module is designed for simulation.
+Because pseudo-random numbers are calculated, they can be predicted by someone who has observed enough of them. This is irrelevant for a simulation, but it would be dangerous for a password or an invitation link. For such purposes, the [secrets module](https://docs.python.org/3/library/secrets.html) obtains random values from the operating system that cannot be predicted in practice.
 
 <Example title="Check the properties of a random value">
 
@@ -184,11 +204,13 @@ True
 
 </Example>
 
-The actual values can change each time. These checks stay the same. A number from 0 to 99 has only a hundred possibilities, so it would make a poor access token even with a secure generator. [Hashing, Encoding and Identifiers](/learn/stdlib/hashing-encoding-ids/) uses a longer random token.
+The function `randbelow(100)` returns a number from 0 to 99, and `choice` selects an item. There is no seed, and the results cannot be repeated. The example displays only properties that are always true.
+
+An unpredictable generator does not guarantee a secure value. With only 100 possibilities, all of them can be tried quickly. [Hashing, Encoding and Identifiers](/learn/stdlib/hashing-encoding-ids/#a-private-link) shows how to create a sufficiently long token.
 
 ## A typical value
 
-Four deliveries took about half an hour. One took two hours. What should you tell a customer about a typical delivery?
+A large set of measurements is often summarised by a single typical value. There is more than one way to define it, and the results can differ considerably. The following times, in minutes, describe five deliveries. Four took about half an hour, and one took two hours.
 
 <Example title="One unusually long wait">
 
@@ -209,13 +231,13 @@ print(median([28, 30, 31, 31]))
 
 </Example>
 
-The **mean** divides the sum by the count. The long wait raises it to 48 minutes. The **median** is the middle value after sorting. With an even number of observations it averages the two middle values.
+The **mean** is the sum of the values divided by their number. The single long delivery raises it to 48 minutes, a duration that does not resemble any of the actual deliveries. The **median** is the value in the middle after sorting. It is hardly affected by individual extreme values, and here it is 31. If the number of values is even, it is the mean of the two middle ones.
 
-The median describes the middle customer here. The mean is useful if you want to recover total time by multiplying by the number of trips. Neither tells you how long the slowest customer waited. Both functions raise `StatisticsError` for empty input.
+To tell a customer what to expect, the median is more informative in this case. The mean is appropriate when the total matters, since multiplying it by the number of deliveries gives the total time. Neither value reveals that a customer had to wait two hours. Both functions raise a `StatisticsError` if there are no values.
 
 ## How much do the values vary
 
-Two drivers can have the same average time and very different records. **Standard deviation** measures how far observations tend to lie from their mean. It uses the same unit as the observations.
+Two sets of values can have the same mean and still be very different. One driver may always need about 30 minutes, while another needs sometimes 20 and sometimes 40. The **standard deviation** describes how far values typically lie from their mean. It has the same unit as the values.
 
 <Example title="The same mean with different spreads">
 
@@ -233,11 +255,13 @@ for times in [[29, 30, 31], [20, 30, 40]]:
 
 </Example>
 
-Use `stdev` when your records are a sample used to estimate the spread in a larger population. Its variance calculation divides by the count minus one, so you need at least two observations. Use `pstdev` to describe the whole population of interest. It divides by the count and can describe a single observation.
+Both series have a mean of 30. The standard deviation of the first is 1 minute, and that of the second is 10 minutes, which reflects the greater variation.
+
+There are two versions of the calculation. The function `stdev` is intended for a **sample**, a selection from which conclusions about a larger group are to be drawn. The function `pstdev` is intended for a complete **population**, for which all the values are known. The result for a sample is slightly larger, because a sample tends to underestimate the variation. It requires at least two values.
 
 ## Choose a rounding rule
 
-Suppose a shop rounds each line to the nearest paisa and rounds half a paisa upwards for positive amounts. Use `Decimal` with an explicit rule.
+Amounts of money require exact decimal arithmetic and a defined rounding rule. The type `Decimal`, introduced in [Numbers](/learn/data-types/numbers/), provides both. Its method `quantize` rounds to a given unit according to a specified rule.
 
 <Example title="Round each item or round the total">
 
@@ -261,11 +285,15 @@ print((price * 2).quantize(unit, rounding=ROUND_HALF_UP))
 
 </Example>
 
-The two totals differ by one paisa. You must decide at which step to round. Construct `Decimal` from the original text or an integer. Passing a float can carry its binary approximation into the decimal calculation. Divisions such as one third still need a finite precision.
+The unit `0.01` means that the result should have two decimal places. The rule `ROUND_HALF_UP` rounds a half away from zero, which corresponds to the rounding commonly taught at school. The default rule rounds a half to the nearest even digit.
+
+The last two lines show that the order of operations matters. If each item is rounded before the multiplication, the total is 4.70. If the total is rounded, it is 4.69. Neither is wrong from a mathematical point of view. The applicable commercial or legal rule determines which must be used.
+
+Create `Decimal` objects from strings or integers. If a float is passed, its inaccuracy is carried over. Note that `Decimal` has a limited number of digits too, so one third cannot be represented exactly.
 
 ## Ratios that stay exact
 
-A recipe uses one third of a cup per batch. For five batches the exact ratio can be more useful than a rounded decimal.
+A fraction such as one third has no finite decimal representation, but it can be stored exactly as a pair of integers. The type `Fraction` does this.
 
 <Example title="Scale a recipe">
 
@@ -286,4 +314,6 @@ True
 
 </Example>
 
-`Fraction` keeps a numerator and denominator in reduced form. It suits ratios, but the integers can grow during a long calculation. For measurements with a tolerance, floats are usually sufficient. For amounts with a decimal rounding rule, prefer `Decimal` or store whole paise.
+Five portions of one third of a cup are exactly five thirds. Adding another third gives exactly 2, without any rounding. A fraction can be created from two integers or from a string, and it is always reduced to its lowest terms.
+
+Fractions are suitable for ratios and for calculations in which no accuracy may be lost. In long calculations, the numerator and denominator can become very large, which makes the operations slow. For measurements, floats are normally sufficient. For money, use `Decimal`, or store the amount as an integer number of paise.

@@ -22,13 +22,15 @@ concepts:
   - { id: checking-the-saving, title: Comparing memory use }
 ---
 
-A program reads sales records, adds the amounts and prints one number. It works for one branch. With a year's records from every branch, it runs out of memory before it prints anything. How much of that data does the program really need at one time?
+A program reads sales records, adds the amounts and prints a single number. For one branch it works well. With the records of all branches for a whole year, it uses all the available memory and is terminated before it prints anything.
+
+The result is only one number, so the amount of data is not necessarily the problem. What matters is how much of it the program keeps in memory at the same time. This chapter shows how to measure memory use, how to process data without storing all of it, and how to store data compactly when it really has to be kept.
 
 ## Current and peak memory
 
-[The size of an object](/learn/memory/object-model/#the-size-of-an-object) explains what `sys.getsizeof` counts. To follow many allocations during a run, Python has `tracemalloc`. An **allocation** is a request for a block of memory.
+The function `sys.getsizeof` returns [the size of a single object](/learn/memory/object-model/#the-size-of-an-object). To examine a whole program, a different tool is needed. The module `tracemalloc` observes the requests that Python makes for blocks of memory, which are called **allocations**, and records where in the code they occur.
 
-Run the tracing examples on your computer in a fresh Python process. The exact readings depend on your build and machine.
+Run the examples that use this module on your computer, each in a new Python process. The exact numbers depend on the computer and the Python version.
 
 <Example title="A temporary list of readings" runtime="local">
 
@@ -55,9 +57,9 @@ Peak 3991816 bytes
 
 </Example>
 
-**Current** is the size of the traced blocks still in use at the time of the reading. **Peak** is the highest total since tracing started or the peak was last reset. The list has already gone away when we read the figures. It still counts towards the peak.
+Two values are reported. The **current** memory is the size of all the recorded blocks that are in use at the time of the call. The **peak** is the highest value reached since the recording began or was last reset. The list of 100,000 numbers had already been deleted when the values were read, so the current memory is small. The peak shows that almost 4 MB were needed at one point.
 
-If the program runs out of memory halfway through a file, the peak matters. If memory grows after every file, look at what remains between files.
+The two values answer different questions. If a program fails in the middle of a large file, the peak is decisive. If its memory grows with every file it processes, the current memory after each file shows whether something is being retained.
 
 <Callout type="note">
 Start tracing before the work you want to measure. Earlier allocations are missing from the reading. The operating system also counts other memory, such as the interpreter and memory obtained directly by some libraries. The number in a system monitor can therefore be different.
@@ -65,7 +67,7 @@ Start tracing before the work you want to measure. Earlier allocations are missi
 
 ## Finding the line
 
-A **snapshot** records the traced blocks that are alive at one point. Take a snapshot before a job and another after it. Comparing them can show which lines left extra objects in memory.
+A total does not reveal which part of the program is responsible. For this, `tracemalloc` can create a **snapshot**, a record of all the blocks that are in use at a particular moment. The comparison of two snapshots shows what has been added between them and on which line it was created.
 
 <Example title="Which line kept the buffers?" runtime="local">
 
@@ -94,15 +96,15 @@ Change 218200 bytes
 
 </Example>
 
-Count from the import as line 1. The largest change is on the line that creates `saved`. Each of the 200 buffers has its own overhead, and the list itself needs space. The larger temporary buffer was gone before the second snapshot.
+The import is line 1, so line 6 is the one that creates `saved`. The change is larger than 200 × 1024 bytes, because each `bytearray` object needs some additional memory for its administration, and the list needs memory for its references. The buffer `temporary` was much larger than any individual buffer in the list, but it was deleted before the second snapshot and therefore does not appear.
 
-`compare_to` groups the changes by source line here. A positive `size_diff` means more traced bytes are alive and a negative value means fewer. The largest changes by absolute size come first. For a longer report, inspect `changes[:10]` and print each entry.
+The method `compare_to` groups the changes by line of code in this example. A positive `size_diff` means that more memory is in use than before, and a negative value means less. The largest changes come first. In a larger program, examine the first ten entries with `changes[:10]`.
 
-The line tells you where the objects were made. To find why they are still alive, follow the [references to them](/learn/memory/garbage-collection/#finding-a-memory-leak). A collection that deliberately holds the latest results may be doing exactly what you asked.
+The report shows where objects were **created** but not why they still exist. To find the reason, look for the [references that keep them alive](/learn/memory/garbage-collection/#finding-a-memory-leak). Growth is not always a mistake. A collection that is supposed to retain results will naturally use more memory as they accumulate.
 
 ## A record at a time
 
-To add a column of amounts, you need the current record and a running total. A list of all the converted amounts is unnecessary.
+Many calculations do not need all the data at once. To add a column of amounts, a program needs only the current amount and the sum so far. The following two functions calculate the same result, but they differ in what they store.
 
 <Example title="The same report in two ways">
 
@@ -128,7 +130,9 @@ print(with_generator(iter(sales)))
 
 </Example>
 
-The second version passes the amounts to `sum` as they are needed. Here the original three strings are already in a list. For a large file, give the function the open file itself so that the input is also read [lazily](/learn/iterators-generators/generators/#saving-memory).
+The function `with_list` creates a list of all the converted amounts before `sum` begins. The function `with_generator` uses a [generator expression](/learn/iterators-generators/generators/#saving-memory), which converts an amount only when `sum` requests it. Afterwards, the amount is no longer needed, and its memory can be reused.
+
+In this example, the three strings are themselves already in a list. The full advantage is obtained only if the input is also read step by step. An open text file supports this, because iterating over it produces one line at a time.
 
 <Example title="Read the open file directly">
 
@@ -150,11 +154,11 @@ print(total)
 
 </Example>
 
-The first two lines after the import make a small file for the example. With a real file, start at `with`. Calling `file.readlines()` or `path.read_text().splitlines()` would load all the lines before the calculation starts.
+The file is created at the beginning only for the demonstration. During the loop, the program holds a small part of the file at any moment, however large the file is. Calls such as `file.readlines()` or `path.read_text().splitlines()` would load the entire contents first and thereby remove the advantage.
 
 ## Reading in chunks
 
-A photograph has no useful line breaks. A text file can also have one very long line. A **chunk** is a block of data of a size you choose. In binary mode, `read(size)` reads up to that many bytes.
+Reading line by line requires that the data consists of lines. A photograph does not, and some text files consist of a single, very long line. Such files can be read in **chunks**, blocks of a fixed size. In binary mode, `read(size)` returns at most the given number of bytes.
 
 <Example title="Count bytes in small blocks">
 
@@ -180,7 +184,9 @@ b'ij'
 
 </Example>
 
-`BytesIO` acts like an open binary file, with the data already in memory. For a file on disk use `with open(path, "rb") as file`. The last block can be short. The next read gives `b""`, which ends the loop. Using `64 * 1024` bytes is a reasonable starting point for a real file.
+The object `BytesIO` behaves like a binary file whose contents are in memory. For a real file, use `with open(path, "rb") as file`. The [walrus operator](/learn/data-types/operators/#the-walrus-operator) in `block := file.read(4)` assigns each block to a name and makes it available as the condition of the loop. The last block may be shorter than the others. At the end of the file, `read` returns `b""`, which is false and ends the loop.
+
+The size of four bytes is used only to make the effect visible. For real files, 64 × 1024 bytes is a reasonable starting value. Very small blocks require many calls, whereas very large ones use more memory without a corresponding advantage.
 
 <Callout type="mistake" title="cutting a record in two">
 A chunk can end halfway through a word, a line or a character encoded in UTF-8. Decoding each byte block separately can fail. For line-based text, let Python's text file reader handle the decoding and give you complete lines.
@@ -188,9 +194,9 @@ A chunk can end halfway through a word, a line or a character encoded in UTF-8. 
 
 ## Space for each object
 
-Sometimes you really must keep all the records. A normal instance usually has an attribute dictionary called `__dict__`. This lets you add new attributes whenever you want. With many small instances, that flexibility costs memory.
+Sometimes all the records really must remain in memory, for example because they are searched repeatedly. In that case, the memory needed for each object becomes important.
 
-If the attributes are fixed, `__slots__` lets the class reserve space for those names.
+The attributes of an ordinary instance are normally accessible through a dictionary, `__dict__`, to which new attributes can be added at any time. This flexibility requires memory in every instance. If the names of the attributes are known in advance, the class can declare them in `__slots__`. Python then reserves space for exactly these attributes and does not provide a dictionary.
 
 <Example title="Two fixed attributes for each reading">
 
@@ -221,13 +227,17 @@ No slot for unit
 
 </Example>
 
-Slots hold references to the values. The station string and the number still take their own space. You can change the value of an existing slot. A subclass that leaves out `__slots__` can have a dictionary again. A base class with an instance dictionary also changes what you can save.
+The two declared attributes can be read and changed as usual. The instance has no `__dict__`, and the assignment to an attribute that was not declared raises an `AttributeError`.
 
-If the program uses [weak references](/learn/memory/garbage-collection/#weak-references) to these instances, include `"__weakref__"` in the slots when the class would otherwise lack support for them.
+The slots contain references. The string and the number to which they refer still need their own memory, so `__slots__` reduces only the overhead of the instances themselves. Inheritance requires attention as well. If a subclass does not define `__slots__`, its instances have a dictionary again, and the same is true if a base class provides one.
+
+If the program uses [weak references](/learn/memory/garbage-collection/#weak-references) to the instances, add `"__weakref__"` to the slots, unless a base class already supports them.
+
+Since the restriction makes a class less flexible, `__slots__` is worthwhile mainly for classes with a very large number of instances.
 
 ## A dataclass with slots
 
-For a [dataclass](/learn/oop/dataclasses/), Python can create the slots from the fields.
+For a [dataclass](/learn/oop/dataclasses/), the slots do not have to be written separately, because the fields already contain the names of the attributes. The option `slots=True` creates them automatically.
 
 <Example title="A small record for each sale">
 
@@ -254,7 +264,7 @@ False
 
 </Example>
 
-`slots=True` and `frozen=True` solve different problems. Slots control storage. Freezing restricts assignment to fields. You can use either option on its own. If the instances need weak references, `weakref_slot=True` is available with slots from Python 3.11.
+The class behaves like any other dataclass, but its instances have no dictionary. The option is available since Python 3.10. It is independent of `frozen=True`. The first determines how the attributes are stored, and the second prevents assignments to them. The two can be used separately or together. If weak references are needed, `weakref_slot=True` can be added since Python 3.11.
 
 <Callout type="tip">
 Compare the memory for many instances with the same values. A comparison of `sys.getsizeof` on just one instance of each class can miss the separate dictionary of the ordinary instance.
@@ -262,7 +272,7 @@ Compare the memory for many instances with the same values. A comparison of `sys
 
 ## Compact numbers and bytes
 
-A list can contain values of different types. It holds a reference for each position. For a large sequence of numbers of one kind, an `array` from the standard library can store the values side by side in a compact form.
+A list can contain objects of any type, because it stores only references to them. For a large number of values of the same simple type, this is inefficient: memory is needed for each reference and also for each number object. The type `array` from the standard library stores the numerical values themselves, directly next to one another.
 
 <Example title="Store readings as unsigned short integers">
 
@@ -284,9 +294,11 @@ print(len(readings) * readings.itemsize, "bytes of data")
 
 </Example>
 
-The code `"H"` means an unsigned short integer. Each item takes two bytes in the browser and on the computer used here. Check `itemsize` on your system. Values must fit the type. For example, a negative number cannot go into this array. The last line counts only the data, leaving out the array object's own overhead.
+The code `"H"` specifies the type of the elements, here integers without a sign that occupy two bytes each. Four elements therefore need 8 bytes, in addition to the memory for the array object itself. The size of some types depends on the system and can be checked with `itemsize`.
 
-For whole numbers from 0 to 255, one byte per value is enough. Use `bytes` for fixed data and `bytearray` when you need to change it.
+The compact form restricts the values. Two bytes can represent the numbers from 0 to 65,535. An attempt to store a negative or larger number raises an `OverflowError`.
+
+For numbers from 0 to 255, a single byte is sufficient. The type `bytes` is suitable for data that does not change, and `bytearray` for data that does.
 
 <Example title="One byte for each seat">
 
@@ -310,11 +322,13 @@ print(len(saved), "bytes of data")
 
 </Example>
 
-`bytes(seats)` makes a separate, immutable copy here. One byte per seat is useful if you regularly need to check every seat. If only a handful out of millions are occupied, a set of their numbers may take less space.
+The call `bytes(seats)` creates an immutable copy. The subsequent change of `seats[2]` therefore does not affect `saved`.
+
+The best representation also depends on the data. One byte per seat is a good choice if all the seats are checked regularly. If only a few of several million seats are occupied, a set containing their numbers may need less memory.
 
 ## Arrays and tables
 
-[NumPy and pandas](/learn/libraries/popular-libraries/) have their own ways to report memory. The first run of this example takes longer, because both libraries have to load.
+The libraries [NumPy and pandas](/learn/libraries/popular-libraries/) also store numbers compactly and provide their own means of reporting memory use. The first run of this example takes longer than usual, because both libraries have to be loaded.
 
 <Example title="One column with two different sizes">
 
@@ -340,15 +354,19 @@ print(sizes.sum())
 
 </Example>
 
-A NumPy array's `dtype` describes the type used for each element. Here a 64-bit integer takes eight bytes and a 16-bit integer takes two. All the codes from 0 to 999 fit in the smaller type. Check the full range before a conversion. A value outside the range can change during conversion.
+The `dtype` of a NumPy array specifies the type of its elements. An integer with 64 bits occupies eight bytes, and one with 16 bits occupies two. The same 1,000 numbers therefore need either 8,000 or 2,000 bytes.
 
-- `nbytes` counts the element data. An array slice can share that data with its parent. Adding both readings may count the same memory twice.
-- In pandas, `memory_usage` gives a figure for each column. We left out the row index with `index=False`. Use `deep=True` to include a better estimate for objects such as strings in object columns.
-- A conversion can temporarily keep both arrays alive. If possible, choose a suitable type when you first read the data.
+A smaller type is safe only if it can represent all the values. The numbers from 0 to 999 fit into 16 bits. A value outside the range may be changed during the conversion without an error message, so check the smallest and largest values first.
+
+When interpreting the numbers, consider the following points:
+
+- The attribute `nbytes` counts only the elements. A slice of an array normally shares its data with the original, so adding both values would count the same memory twice.
+- In pandas, `memory_usage` returns a value for each column. The argument `index=False` excludes the row labels, and `deep=True` includes a better estimate for columns that contain Python objects, such as strings.
+- During a conversion, the old and the new array may exist at the same time, which increases the peak. It is better to choose a suitable type when the data is first read.
 
 ## Checking the saving
 
-Let us compare the two ways of adding amounts with 100,000 input records. Each run gets a fresh generator of strings. Starting and stopping tracing around each call gives each version its own peak.
+As with speed, an expected saving should be confirmed by a measurement. The following program compares the list and the generator from the beginning of the chapter for 100,000 records. Each version receives a new generator as its input, and the recording is started and stopped separately, so that each has its own peak.
 
 <Example title="Compare the peaks on the same input" runtime="local">
 
@@ -382,4 +400,6 @@ Generator (4950000, 718)
 
 </Example>
 
-Each pair gives the total and the peak in bytes. The totals must agree. The generator keeps only the amounts needed for the current step. Try doubling the input and check which peak grows with it. Measure speed separately with tracing switched off, since tracing itself takes time.
+The first number in each pair is the result, which must be the same for both. The second is the peak in bytes. The list needed about 800,000 bytes and the generator fewer than 1,000. If the number of records is doubled, the peak of the list version grows accordingly, whereas that of the generator version remains nearly constant. This is the essential difference: the memory needed by the second version does not depend on the size of the input.
+
+Measure the speed separately and without `tracemalloc`, because the recording itself slows the program considerably.

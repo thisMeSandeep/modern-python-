@@ -24,16 +24,15 @@ concepts:
 
 import DecoratorWrap from '~/components/diagrams/DecoratorWrap.astro';
 
-You want to know how long twenty functions take. You could write the same four lines into each of them. Or you write the timing once, and put `@timer` above each function. This is the purpose of **decorators**: they add something to a function without changing its body.
+Some behaviour is needed in many functions but has little to do with their actual purpose. Examples are measuring the execution time, recording each call in a log, checking a permission and storing results. If this code were written in every function, it would be repeated many times and would obscure what each function really does.
+
+A **decorator** allows such behaviour to be written once and added to any function with a single line above its definition. You have already used decorators such as `@property`, `@classmethod` and `@dataclass`. This chapter explains how they work and how to write your own.
 
 ## The idea
 
-Before we see the `@` sign, let us build a decorator by hand, with only things you already know. You need two ideas from earlier chapters:
+Decorators do not introduce a new principle. They combine two that you know. Functions are objects, so they can be [passed to other functions and returned from them](/learn/functions/first-class-functions/). An inner function also retains access to the variables of the function that encloses it, which makes it a [closure](/learn/decorators-context-managers/closures/).
 
-- A function is a value. You can pass it to another function, and return it from one. [First-Class Functions](/learn/functions/first-class-functions/) showed this.
-- A function defined inside another function remembers the names around it, even after the outer function has finished. This is a [closure](/learn/decorators-context-managers/closures/).
-
-A **decorator** is a function that takes a function, and returns a new function that does something extra and then calls the original.
+A decorator is a function that accepts a function and returns a function, usually a new one that calls the original and performs some additional work. The new function is called a **wrapper**. The following example uses only familiar syntax.
 
 <Example title="Wrapping by hand">
 
@@ -63,21 +62,15 @@ after
 
 </Example>
 
-Let us go through it slowly, because everything else in this chapter is built on these lines.
+The call `announce(greet)` binds the parameter `function` to the original function. The body defines `wrapper`, without executing it, and returns it. The assignment then binds the name `greet` to the wrapper.
 
-1. `def announce(function):` defines a function that expects **another function** as its argument.
-2. Inside it, `def wrapper():` defines a new function. Nothing runs yet. The body of `wrapper` says: print `before`, call `function`, print `after`.
-3. `return wrapper` gives this new function back. Note that there are no brackets: we return the function itself, we do not call it.
-4. `greet = announce(greet)` is the important line. Python calls `announce` with the original `greet`. Inside, `function` now refers to the original. `announce` returns `wrapper`, and the name `greet` is pointed at that wrapper.
-5. `greet()` now calls the **wrapper**. The wrapper prints `before`, calls `function()` (the original `greet`, which prints `Hello`), and prints `after`.
-
-So after step 4, the name `greet` means the wrapper, and the wrapper still remembers the original function through the name `function`. The body of the original `greet` was never changed. We only put something around it.
+From this point on, `greet()` calls the wrapper. It displays `before`, calls the original function through the variable `function`, and displays `after`. The original function has not been modified and still exists. Only the name `greet` now refers to a different object. This is also why the wrapper does not call itself: the variable `function` continues to refer to the original.
 
 <DecoratorWrap />
 
 ## The sign
 
-The `@` is only a shorter way to write that line:
+The assignment `greet = announce(greet)` repeats the name of the function twice, and it stands after the definition, where it can easily be overlooked. Python provides a shorter notation. The decorator is written above the definition with the sign `@`.
 
 <Example title="The same with the @ sign">
 
@@ -107,13 +100,13 @@ after
 
 </Example>
 
-Put the two versions side by side. The only difference is that the line `greet = announce(greet)` is gone, and `@announce` sits above the `def`. That is all the `@` sign does: `@announce` above `def greet()` means `greet = announce(greet)`, directly after the definition. There is nothing magic in it. You could always write the long form, and Python would do exactly the same thing.
+The effect is identical. When Python executes the definition, it creates the function, passes it to `announce`, and binds the name `greet` to the result.
 
-Why have a special sign? Because with the long form, the reader learns that `greet` is wrapped only at the bottom, after the whole function. With `@`, it is the first thing they see. So the decorator itself runs **once**, when the function is defined. The wrapper runs at each call.
+It is useful to distinguish two points in time. The decorator itself is called **once**, when the function is defined. The wrapper is called **every time** the decorated function is used.
 
 ## Any arguments, and the result
 
-The wrapper above works only for functions without arguments, and it loses the result. A general wrapper accepts everything, passes it on, and returns the result:
+The wrapper in the first examples has no parameters and does not return anything. It is therefore suitable only for functions without arguments and without a result. A general wrapper must accept any arguments, pass them on unchanged, and return the result of the original function.
 
 <Example title="A decorator for any function">
 
@@ -145,19 +138,17 @@ result 5
 
 </Example>
 
-Three things changed in the wrapper:
+The parameters `*args` and `**kwargs` [collect all arguments](/learn/functions/function-arguments/#variable-arguments), whatever they are. In the call `function(*args, **kwargs)`, the stars distribute them again, so the original function receives exactly what the caller supplied. The wrapper thus works with every function, regardless of its parameters.
 
-- `def wrapper(*args, **kwargs):` accepts any arguments at all. `*args` collects the positional arguments into a tuple, and `**kwargs` collects the keyword arguments into a dictionary. [Arguments in Depth](/learn/functions/function-arguments/) explains both. So for `add(2, b=3)`, `args` is `(2,)` and `kwargs` is `{'b': 3}`, as the output shows.
-- `function(*args, **kwargs)` does the opposite: the stars unpack the tuple and the dictionary again, so the original receives exactly `add(2, b=3)`. The wrapper does not need to know which parameters the function has.
-- `result = ...` and `return result` keep the value that the original returned, and pass it on to the caller. That is why `total * 10` gives `50`.
+The result is stored in a variable, displayed, and then returned. The caller can continue to use it, as the multiplication in the last line shows.
 
 <Callout type="mistake" title="forgetting the result">
-Without `return result`, every decorated function gives `None`. If a function suddenly returns `None` after you have added a decorator, look here first.
+If `return result` is omitted, every decorated function returns `None`. If a function begins to return `None` after a decorator has been added, examine the wrapper first.
 </Callout>
 
 ## Keeping the name
 
-The wrapper hides the original, together with its name and its docstring. `functools.wraps` copies them to the wrapper.
+After decoration, the name of the function refers to the wrapper. Its own name is `wrapper`, and it does not have the docstring of the original. This is inconvenient in error messages, in `help` and in other tools. The decorator `functools.wraps` copies this information from the original function to the wrapper.
 
 <Example title="Without and with wraps">
 
@@ -201,7 +192,9 @@ second The second function.
 
 </Example>
 
-Without `wraps`, tracebacks, `help` and many tools show `wrapper` for every function. So always use it. This is the form that you can copy:
+Without `wraps`, the function `first` identifies itself as `wrapper` and has no documentation. With it, `second` retains its name and its docstring. The original function is also accessible through the attribute `__wrapped__`.
+
+There is no reason to omit `wraps`. The following structure can serve as a template for most decorators:
 
 ```python
 from functools import wraps
@@ -220,7 +213,7 @@ def my_decorator(function):
 
 ## Decorators with arguments
 
-`@retry(3)` has an argument. Python first calls `retry(3)`, and uses the **result** as the decorator. So you need one more function around everything:
+A decorator may need settings of its own, such as the number of attempts in `@retry(3)`. The expression after `@` can be a call, in which case Python evaluates the call first and uses its **result** as the decorator. An additional function is therefore required, which accepts the settings and returns the actual decorator.
 
 <Example title="Three levels">
 
@@ -253,23 +246,25 @@ print(greet("Asha"))
 
 </Example>
 
-1. `repeat(times)` takes the **settings**, and returns the decorator.
-2. `decorator(function)` takes the **function**, and returns the wrapper.
-3. `wrapper(*args, **kwargs)` takes the **arguments** of each call.
+The structure has three levels, each with its own task:
 
-The key is to read `@repeat(3)` in the right order. Python first works out the expression after `@`, which is the call `repeat(3)`. That call returns `decorator`, a function that still remembers `times = 3`. Only then is the `@` applied, so the whole thing means:
+1. `repeat(times)` receives the settings and returns the decorator.
+2. `decorator(function)` receives the function and returns the wrapper.
+3. `wrapper(*args, **kwargs)` receives the arguments of each call.
+
+The line `@repeat(3)` is equivalent to the following assignment:
 
 ```python
 greet = repeat(3)(greet)
 ```
 
-Read it as two calls in a row: `repeat(3)` gives back `decorator`, and `decorator(greet)` gives back `wrapper`. When you later call `greet("Asha")`, the wrapper runs the original three times and returns the three results in a list.
+The first call, `repeat(3)`, returns `decorator`. The second call passes `greet` to it and returns the wrapper. Both `times` and `function` are preserved as closure variables, so the wrapper can use them later.
 
-For such a decorator, the brackets are required, even without arguments: `@repeat()`. If you write `@repeat`, the function is taken for `times`, and the error message is confusing.
+A decorator of this form must always be written with parentheses. With `@repeat` alone, the function `greet` would be passed as the argument `times`, and no working wrapper would be created. If all the settings have default values, write empty parentheses.
 
 ## Several decorators
 
-The decorator that is **closest** to the function is applied first. At a call, the **top** one starts.
+A function can have more than one decorator. They are applied from bottom to top, beginning with the one closest to the function.
 
 <Example title="The order matters">
 
@@ -303,11 +298,13 @@ print(text())
 
 </Example>
 
-This is `text = tag("b")(tag("i")(text))`. Read it from the inside out: first `tag("i")` wraps `text`, so the result is `<i>Hi</i>`. Then `tag("b")` wraps that result. Think of each decorator as a layer of paper around a gift: the one written closest to the `def` is the first layer, and the top one is the outside. Think about the order in real cases. If a cache is above an access check, a second user could get a stored answer without any check.
+The definition is equivalent to `text = tag("b")(tag("i")(text))`. The original function is first wrapped by the decorator for `i`, and the result is wrapped by the one for `b`. When the function is called, the outermost wrapper runs first. It calls the next one, which calls the original.
+
+The order can affect the behaviour. If one decorator checks a permission and another stores results, for example, it matters whether the permission is checked before a stored result is returned.
 
 ## Practical decorators
 
-**Measuring the time:**
+The following decorators show typical applications. The first measures how long a function takes.
 
 <Example title="A timer">
 
@@ -344,9 +341,9 @@ work took less than 5 s: True
 
 </Example>
 
-With `try` and `finally`, the time is also shown when the function raises an error. In your own version, print the value, such as `{seconds:.3f}`. The example only compares it, so that the output is always the same.
+The time is recorded before and after the call. Because the second measurement is in a `finally` block, it is performed even if the function raises an exception. A real version would display the value itself, for example with `{seconds:.3f}`. The example displays only a comparison, so that its output is the same on every computer.
 
-**Checking a permission:**
+The second decorator checks a permission before the function is executed.
 
 <Example title="Only for administrators">
 
@@ -383,15 +380,15 @@ Ravi may not use delete_order
 
 </Example>
 
-The rule stands visibly above the function, and nobody can forget the `if` in the body.
+The wrapper has a separate parameter for the user, because it needs this argument itself. All the others are passed on. If the user is not an administrator, an exception is raised and the original function is never called. The requirement is visible directly above the definition, and the function itself contains only its actual task.
 
-**Other common uses:** trying again after a network error, storing results, writing a log entry, and registering functions, such as `@app.get("/orders")` in a web framework. In the last case, the decorator often returns the original function and only adds it to a list.
+Other common applications are repeating an operation after a network error, storing results and writing log entries. Web frameworks use decorators to register functions, as in `@app.get("/orders")`. Such a decorator often returns the original function unchanged and only records it in a table.
 
 ## Methods and classes
 
-A decorator with `*args` also works for methods, because `self` is simply the first argument.
+A decorator that uses `*args` can be applied to methods without modification, since `self` is simply the first positional argument.
 
-A decorator can be a **class** with `__call__`. This is useful if it has a state that you want to read:
+A decorator does not have to be a function. Any callable object is suitable, including an instance of a class that defines [`__call__`](/learn/oop/special-methods/#calling-an-object). This is an option if the decorator has to maintain data that should be accessible from outside.
 
 <Example title="Counting the calls">
 
@@ -426,9 +423,11 @@ print(add.calls, add.__name__)
 
 </Example>
 
-This simple version works for functions, but not for methods, because `self` is not passed on. A function as a decorator is usually the better choice. It can store a value too: `wrapper.calls = 0`.
+The line `@CountCalls` creates an instance of the class and passes the function to its initialiser. The name `add` then refers to this instance. Each call executes `__call__`, which increases the counter and calls the original function. The function `update_wrapper` serves the same purpose as `wraps`.
 
-A decorator can also stand above a class. `@dataclass` is the best-known example.
+This simple version is not suitable for methods, because an instance of `CountCalls` is not [bound](/learn/oop/attributes-and-methods/#a-method-is-bound-to-its-object) to an object as a function would be, and `self` is therefore not supplied. In most cases, a function is the better choice for a decorator. It can also store data, for example as an attribute of the wrapper: `wrapper.calls = 0`.
+
+Decorators can also be applied to classes. They then receive the class and return it, usually after adding something. The best-known example is `@dataclass`.
 
 ## Ready decorators
 
@@ -446,8 +445,12 @@ A decorator can also stand above a class. `@dataclass` is the best-known example
 
 ## When not to use one
 
-- **The addition is needed for one function only.** Write it in the body.
-- **It changes the meaning of the function.** The reader of `add(2, 3)` does not expect a list of three results. Our `repeat` was good for learning, but not for a program.
-- **There are four or five of them above one function.** Nobody can say any more in which order things happen.
+A decorator separates behaviour from the function it affects. This is its advantage, but it also means that a reader cannot see the complete behaviour in the body of the function. Three situations argue against a decorator.
 
-A decorator is good when many functions need the same addition, and the function can be understood without it.
+If the additional behaviour is needed in only one function, write it in the body of that function.
+
+If the decorator changes the meaning of the function, it is likely to mislead. A reader of `greet("Asha")` does not expect a list of three greetings. The decorator `repeat` was useful for explaining the syntax, but it would be a poor choice in a real program.
+
+If four or five decorators are placed above one function, it becomes difficult to determine the order in which their effects occur.
+
+A decorator is most appropriate when many functions require the same addition, and each of them can be understood without it.

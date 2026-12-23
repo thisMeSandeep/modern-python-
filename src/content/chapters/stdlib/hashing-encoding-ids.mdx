@@ -21,11 +21,13 @@ concepts:
   - { id: passwords-need-a-different-tool, title: "Password storage" }
 ---
 
-An expense system needs a number for each receipt, a way to check that a downloaded file is complete and a private link for a customer. All three values might look like long strings. Using one of them in place of another can cause serious mistakes.
+Programs often need short values that represent something else. A checksum shows whether a downloaded file is complete. An identifier refers to a particular receipt. A secret link gives access to a document. To a reader, all of these look like meaningless sequences of letters and digits, and it is easy to confuse them.
+
+They serve entirely different purposes, however, and using one in place of another can have serious consequences. An identifier does not protect a document, and an encoded text is not secret. This chapter introduces the corresponding modules of the standard library and explains which guarantees each technique provides and which it does not.
 
 ## Start with bytes
 
-A file is a sequence of bytes. A string is a sequence of Unicode characters. A **character encoding** such as UTF-8 tells Python how to represent the characters as bytes.
+The functions in this chapter work with bytes and not with strings. Text must therefore be converted first, using a **character encoding** such as [UTF-8](/learn/files/reading-writing-files/#encoding).
 
 <Example title="A rupee sign takes several bytes">
 
@@ -43,11 +45,13 @@ print(data.decode("utf-8"))
 
 </Example>
 
-When checking a file, read it in binary mode. Reading it as text and writing it back can change line endings or the encoding. The displayed words might look identical even though the bytes differ.
+The string has three characters but occupies five bytes, because the rupee sign alone requires three. The method `decode` performs the reverse conversion.
+
+When a file is to be examined, open it in binary mode. In text mode, Python may convert line endings, so the data that is examined would no longer correspond exactly to the contents of the file.
 
 ## A checksum for a file
 
-A **hash function** such as SHA-256 takes a sequence of bytes and produces a fixed-size result called a **digest**. SHA-256 produces 256 bits, or 32 bytes. A **checksum** is a value you use to check whether data has changed.
+A **cryptographic hash function** calculates a value of fixed length, called a **digest**, from any amount of data. The same data always gives the same digest, and even a minimal change gives a completely different one. A widely used function is **SHA-256**, whose digest consists of 32 bytes. It is available in the module `hashlib`.
 
 <Example title="The same data in two pieces">
 
@@ -75,9 +79,9 @@ False
 
 </Example>
 
-`digest()` gives the bytes. `hexdigest()` represents each byte with two hexadecimal digits. The last check fails because `strip` removed a newline. The order of the bytes matters. The sizes of the pieces do not.
+The method `digest` returns the bytes themselves, and `hexdigest` returns them as text, with two hexadecimal digits for each byte. The data can be supplied at once or in several parts with `update`. Only the complete sequence of bytes matters, so both ways give the same result. The last comparison is `False`, because `strip` removed the line break at the end and the data is therefore different.
 
-For a large file, `hashlib.file_digest` reads the data for you. It is available from Python 3.11.
+Such a digest can serve as a **checksum**. The publisher of a file states its digest, and anyone who downloads the file can calculate the digest again and compare. The function `hashlib.file_digest`, available since Python 3.11, reads the file in chunks, so that large files do not have to be loaded into memory.
 
 <Example title="Check a downloaded file">
 
@@ -101,17 +105,17 @@ True
 
 </Example>
 
-Here we know the expected contents in advance. For a download, get the expected digest from a trusted source. If someone can replace the file and the published digest together, a match proves very little.
+The two digests agree, so the file has the expected contents. The comparison is only as reliable as the source of the expected value. If an attacker can replace both the file and the published digest, the check reveals nothing.
 
 <Callout type="mistake" title="saving the result of hash">
-Python's built-in `hash` helps dictionaries and sets look up objects. For strings and bytes its result can change between processes. Use [hashlib](https://docs.python.org/3/library/hashlib.html) for a file checksum that another program must reproduce.
+The built-in function `hash` is intended for dictionaries and sets. For strings and bytes, its result normally differs between runs of a program. For a checksum that is to be stored or compared by another program, use [hashlib](https://docs.python.org/3/library/hashlib.html).
 </Callout>
 
 ## Was the message changed
 
-Suppose two services share a secret key. The sender wants the receiver to check that a message came from someone with that key and that the bytes arrived unchanged.
+A digest shows that data has changed, but not who created it. Anyone can alter a message and calculate a new digest for it. If two parties share a secret key, they can include this key in the calculation. The result can then be produced only by someone who knows the key.
 
-**HMAC** stands for hash-based message authentication code. It combines a secret key with the message to produce a short value called a **tag**. The receiver uses the same key to calculate the expected tag.
+This technique is called **HMAC**, short for "hash-based message authentication code". The calculated value is known as a **tag** and is sent together with the message.
 
 <Example title="Verify a message and a changed copy">
 
@@ -140,15 +144,17 @@ False
 
 </Example>
 
-The example creates a fresh key for the two operations in one program. Real services need a secure way to share and store the same key. Keep it out of source code and out of the message. Verify the original bytes before parsing or reformatting them.
+The receiver calculates the tag from the received message and the shared key, and compares it with the received tag. For the original message, they agree. In the second call, the amount has been changed from 120 to 125, and the check fails. Without the key, an attacker cannot calculate a valid tag for the modified message.
 
-Use [hmac.compare_digest](https://docs.python.org/3/library/hmac.html#hmac.compare_digest) for checking an externally supplied tag. It reduces the chance of leaking information through the time taken by the comparison. Pass both values in the same form, for example two byte strings.
+The comparison uses [hmac.compare_digest](https://docs.python.org/3/library/hmac.html#hmac.compare_digest) and not `==`. An ordinary comparison may end at the first difference, and the time it takes could reveal how much of a guessed tag is correct.
 
-HMAC leaves the message readable. It also accepts the same valid message a second time. If repeats matter, follow the service's rules for checking timestamps and previously used message identifiers.
+In this example, the key is created and used in the same program. In practice, both parties must have the same key. It has to be exchanged and stored securely, and it does not belong in the source code.
+
+An HMAC has two limitations. It does not conceal the message, which remains readable. It also does not prevent a valid message from being sent a second time. If this matters, the message must contain a timestamp or a unique number that the receiver checks.
 
 ## Transporting binary data as text
 
-Suppose a JSON message must carry a small binary attachment. **Base64** represents bytes using printable characters. Anyone who receives the string can decode it.
+Some formats, such as JSON, can contain only text. To include binary data, it must be represented by printable characters. **Base64** is a common method for this. It uses 64 different characters, each of which represents 6 bits.
 
 <Example title="A round trip through text">
 
@@ -168,9 +174,9 @@ True
 
 </Example>
 
-`b64encode` returns bytes. Decoding them as ASCII gives a string suitable for a JSON field. `validate=True` asks the decoder to reject characters outside the expected alphabet. The `=` signs you sometimes see at the end are padding.
+The function `b64encode` returns a `bytes` object that contains only ASCII characters, and `decode("ascii")` converts it to a string. The reverse function restores the original data exactly. With `validate=True`, it rejects characters that do not belong to the alphabet. The equals signs at the end fill the last group to the required length.
 
-For URLs there is a variant with different characters for two positions in the alphabet.
+The standard alphabet includes `+` and `/`, which have a special meaning in URLs. A variant replaces them with `-` and `_`.
 
 <Example title="Two alphabets for the same bytes">
 
@@ -189,9 +195,11 @@ b'-___'
 
 </Example>
 
-Base64 usually makes data about a third larger. It provides no secrecy. Use it when a format needs text and your data is binary.
+The encoded text is about one third longer than the original data. Base64 offers no protection at all, because anyone can decode it. Its only purpose is to transport binary data through a medium that is designed for text.
 
 ## Can we recover the original
+
+The techniques in this chapter can be distinguished by their purpose and by whether the original data can be recovered.
 
 <Compare label="Choose by the question you need to answer">
 
@@ -204,11 +212,13 @@ Base64 usually makes data about a third larger. It provides no secrecy. Use it w
 
 </Compare>
 
-If the recipient needs to read confidential information, use an established authenticated encryption library or protocol. A hash cannot be decrypted. A short list of possible inputs can still be tried one by one against a known digest.
+A digest cannot be "decrypted", because it does not contain the original data. If there are only a few possible inputs, however, an attacker can calculate the digest of each and compare. A digest of a telephone number, for example, does not conceal the number.
+
+Of the methods in the table, only **encryption** keeps information confidential while allowing authorised persons to read it. The standard library contains no functions for general encryption. Use an established library, and do not develop a method of your own.
 
 ## An identifier for a record
 
-A **UUID** is a 128-bit identifier. A version 4 UUID uses random bits, with some bits reserved for the format. Different computers can generate identifiers independently with a very small chance of a collision.
+A record such as a receipt needs an identifier. If a single database creates all the records, consecutive numbers are sufficient. If several computers create records independently, they could assign the same number. A **UUID**, a "universally unique identifier", avoids this problem. It is a number of 128 bits, and version 4 is generated almost entirely at random.
 
 <Example title="Generate an identifier and read it back">
 
@@ -230,13 +240,15 @@ True
 
 </Example>
 
-The usual text form contains hexadecimal digits and four hyphens. Keep a uniqueness constraint in the database if duplicates would be a problem. For a table in a single [SQLite database](/learn/stdlib/sqlite/), an integer primary key may be simpler.
+There are so many possible values that an accidental collision is extremely improbable. The usual textual form has 36 characters, including four hyphens, and `uuid.UUID` converts it back into an object.
 
-An identifier tells you which receipt the customer wants. You still need to check whether that customer is allowed to see it.
+For a table in a single [SQLite database](/learn/stdlib/sqlite/), an integer primary key is simpler and shorter.
+
+An identifier states **which** record is meant. It does not prove that the person who uses it is entitled to see the record. The program must check this separately.
 
 ## A private link
 
-A **token** can serve as proof that the caller holds a particular secret. For an invitation or a reset link, use the [secrets module](https://docs.python.org/3/library/secrets.html) to generate an unpredictable value.
+Sometimes the possession of a link is itself supposed to grant access, as with a link for resetting a password. The link must then contain a value that cannot be guessed, called a **token**. The module [`secrets`](/learn/stdlib/math-random-statistics/#when-a-value-must-be-unpredictable) generates such values.
 
 <Example title="Check a token without printing it">
 
@@ -257,12 +269,14 @@ True
 
 </Example>
 
-The argument 32 specifies random **bytes** before conversion to text. The resulting text can be longer. Avoid printing real tokens or including them in diagnostic messages. For a one-time link, associate it with a particular user and purpose, give it an expiry time and invalidate it after use.
+The argument specifies the number of random bytes, here 32. They are represented by letters, digits, hyphens and underscores, so the resulting text is somewhat longer than 32 characters and can be used in a URL without modification.
+
+A token must be treated like a password. It should not be displayed or written to log files, which is why the example examines only its properties. Associate each token with a particular user and purpose, limit the time for which it is valid, and invalidate it once it has been used.
 
 ## Passwords need a different tool
 
-A checksum algorithm is deliberately fast. That is a disadvantage for a human password because somebody with a copy of the stored digests could try many guesses quickly.
+It might seem reasonable to store the SHA-256 digest of a password, since the password itself cannot be derived from it. This is not secure. SHA-256 was designed to be fast, and passwords chosen by people are often short or common. An attacker who obtains the stored digests can try an enormous number of passwords per second.
 
-Use the password facilities of your framework or a maintained password hashing library that supports a scheme such as Argon2id. A **salt** is a separate random value for each password. The library can generate the salt, store the required parameters with the result and verify later attempts. A good password hashing scheme makes each guess expensive.
+Special methods for passwords, such as **Argon2id**, are deliberately slow and require a large amount of memory, so that every attempt is expensive. They also use a **salt**, a random value that is different for each password. As a result, two users with the same password have different stored values, and an attacker cannot test one guess against all users at once.
 
-Do not store plain passwords, Base64 copies or ordinary SHA-256 digests of passwords. The [OWASP password storage guide](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) explains the choices for real applications.
+Use the functions that your web framework provides, or a well-maintained library for password hashing. It creates the salt, stores the necessary parameters together with the result, and checks passwords on later logins. Never store passwords as plain text, in Base64 or as an ordinary digest. The [OWASP password storage guide](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) describes the current recommendations.

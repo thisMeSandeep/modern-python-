@@ -24,25 +24,27 @@ concepts:
   - { id: where-to-use-them, title: Where hints are useful }
 ---
 
-Look at this line: `def send(user, items, when)`. Is `user` a name, a number or an object? May `when` be empty? To find out, you must read the body, and perhaps the code of every caller. A **type hint** gives the answer in the first line.
+A Python function does not state which types of argument it expects. The definition `def send(user, items, when)` leaves several questions open. Is `user` a name or an object? Is `items` a list? May `when` be omitted or be `None`? The answers can be found only by reading the body, the documentation or the calls.
+
+A **type hint** answers such questions in the code itself. It is a note, written in a defined syntax, that states the expected type of a parameter, a return value or an attribute. Type hints are optional and do not change how a program runs. Their value lies in what they communicate to readers and to tools. This chapter introduces the notation and discusses where it is worth using.
 
 ## Why type hints
+
+With type hints, the function mentioned above could be written as follows:
 
 ```python
 def send(user: User, items: list[str], when: datetime | None = None) -> bool:
 ```
 
-Now the line answers the questions: `user` is a `User` object, `items` is a list of strings, `when` is a date and time or `None` (the `|` means "or"), and the function returns `True` or `False`. The rest of this chapter explains each part of this syntax.
+The definition now states that `user` is an object of the class `User`, that `items` is a list of strings, that `when` is either a `datetime` or `None`, and that the function returns a Boolean.
 
-- **Readers** understand the function without its body.
-- **Your editor** suggests the right methods, and marks mistakes while you type.
-- **A type checker** finds errors before the program runs. [Static Type Checking in Practice](/learn/typing/static-type-checking/) shows this.
+This information is useful in three ways. **Readers** can use the function without studying its body. **Editors** can suggest suitable methods and mark mistakes during typing. A **type checker**, a separate program that analyses the code without running it, can compare every call with the declared types. [Static Type Checking in Practice](/learn/typing/static-type-checking/) describes such programs.
 
-Hints are optional. Python programs work without them, and you can add them step by step.
+Because hints are optional, they can be introduced gradually. A program may contain functions with and without them.
 
 ## Functions
 
-Write a colon and a type after a parameter, and `->` and a type before the final colon.
+The type of a parameter is written after its name, separated by a colon. The type of the return value is written after the parentheses, preceded by an arrow `->`.
 
 <Example title="Hints for a function">
 
@@ -64,23 +66,21 @@ show(f"{price_with_tax(200)} rupees")
 
 </Example>
 
-Take the first line apart:
+The first line of the example contains all the elements of the notation:
 
 ```python
 def price_with_tax(price: int, percent: float = 18.0) -> float:
 ```
 
-- `price: int` reads "the parameter `price`, which should be an `int`".
-- `percent: float = 18.0` has a hint **and** a default value. The hint comes first, then `= 18.0`.
-- `-> float` after the closing bracket reads "this function returns a `float`". The arrow is a minus sign and a greater-than sign.
+The parameter `price` is expected to be an integer. The parameter `percent` is expected to be a float and has a default value, which follows the type. By convention, there are spaces around the equals sign in this case. The function returns a float.
 
-Remove the hints, and you get the line you already know: `def price_with_tax(price, percent=18.0):`. The hints add information. They do not change what the function does.
+A function that does not return a value, such as `show`, has the return type `None`.
 
-A function without a result has the type `-> None`. A default value stands after the type, with spaces around `=`. You may pass an `int` where a `float` is expected.
+Type checkers accept an integer where a float is expected, because an integer can be used in the same calculations. The call `price_with_tax(200, 5)` is therefore correct.
 
 ## Python does not check them
 
-This surprises many beginners. Python stores the hints, but it does not compare them with the real values.
+A common misconception is that Python rejects arguments of the wrong type once hints have been added. It does not. The hints are stored with the function, but the interpreter does not compare them with the actual arguments.
 
 <Example title="A wrong argument is accepted">
 
@@ -102,11 +102,13 @@ print(double.__annotations__)
 
 </Example>
 
-`double("5")` is against the hint, but the program runs, with a wrong result. So hints are not a replacement for checking data from users or files. They are information for people and tools. Some libraries, such as Pydantic and `dataclasses`, also read them while the program runs.
+The call `double("5")` contradicts the hint. Python executes it nevertheless, and because `*` repeats strings, the result is `"55"`. A type checker would report the call before the program runs, but Python itself gives no indication.
+
+Type hints are therefore no substitute for [validating data](/learn/exceptions/exception-practices/#validating-at-the-border) that comes from users or files, and they do not convert values either. The last line shows where Python stores the hints. Some libraries read this information while a program is running. The module `dataclasses` uses it to find the fields of a class, and the library Pydantic uses it to validate data.
 
 ## Variables and classes
 
-For a variable, a checker normally finds the type itself. `count = 0` needs no hint. Write one if the first value does not tell enough, such as an empty list:
+Variables can have type hints as well, but these are often unnecessary. After the assignment `count = 0`, a type checker concludes by itself that `count` is an integer. This is called **type inference**. A hint is needed when the first value does not provide enough information, as with an empty list.
 
 <Example title="Hints where they help">
 
@@ -140,13 +142,13 @@ print(cart.orders)
 
 </Example>
 
-A class is itself a type, so `Order` can be used directly. `self` needs no hint.
+The initialiser of `Cart` assigns an empty list to `self.orders`. The hint `list[Order]` states what the list is intended to contain, so that a checker can verify later uses. For the [dataclass](/learn/oop/dataclasses/) `Order`, the hints are part of the syntax, since they define the fields.
 
-A hint without a value, `name: str`, creates no variable. It only describes one.
+A hint can also be written without a value, as in `name: str`. Such a line describes a variable but does not create it. Reading `name` before a value has been assigned still raises an exception.
 
 ## Collections
 
-The type of the items stands in square brackets.
+For a collection, it is usually important to know not only its own type but also the type of its elements. The element type is written in square brackets.
 
 <Compare label="Types of collections">
 
@@ -161,9 +163,11 @@ The type of the items stands in square brackets.
 
 </Compare>
 
-In older code, you will see `List[int]` and `Dict[str, int]` from the module `typing`. Since Python 3.9, the normal names `list` and `dict` are enough, and the old ones are out of date.
+A dictionary has two types in the brackets, one for the keys and one for the values. For tuples, the notation reflects their use as records with a fixed structure: `tuple[str, int]` describes exactly two elements. For a tuple of any length whose elements all have the same type, three dots follow the type.
 
-Long types get a name with `type`, from Python 3.12:
+In older programs, you will find `List[int]` and `Dict[str, int]`, imported from the module `typing`. Since Python 3.9, the built-in names can be used directly, and the older forms are no longer recommended.
+
+A complicated type can be given a name with the statement `type`, which was introduced in Python 3.12.
 
 <Example title="A name for a type">
 
@@ -184,9 +188,11 @@ pen
 
 </Example>
 
+The name `Prices` can now be used in place of `dict[str, int]`. It does not create a new kind of object, and an ordinary dictionary is passed to the function. The name makes the signature shorter and explains what the dictionary contains.
+
 ## A value that may be missing
 
-`X | Y` means "one of these types". The most frequent case is `X | None`: there may be no value.
+Sometimes a value may have one of several types. The operator `|` expresses this. The most frequent case is `X | None`, which means that there may be no value.
 
 <Example title="The caller must think about None">
 
@@ -208,17 +214,19 @@ not found
 
 </Example>
 
-This is perhaps the most useful hint of all. A checker reports `price * 2` without the `if`, because `None * 2` would fail. After the check `price is None`, it knows that only `int` is left in the `else` part. This is called **narrowing**.
+The return type `int | None` informs the caller that a product may not be found. If the program multiplied the result by 2 without checking it, a type checker would report an error, because the operation is not defined for `None`.
 
-In older code, the same is written as `Optional[int]` or `Union[int, None]`. The sign `|` works from Python 3.10.
+After the check `if price is None`, the checker takes the condition into account. In the `else` block, only `int` remains possible, and the multiplication is accepted. This reasoning is called **narrowing**. It makes this kind of hint particularly valuable, since forgotten `None` values are among the most common causes of errors.
+
+Before Python 3.10, the same type was written as `Optional[int]` or `Union[int, None]`.
 
 <Callout type="note" title="optional does not mean optional argument">
-`x: int | None` says that `None` is an allowed value. The caller must still pass it, unless there is a default: `x: int | None = None`.
+The hint `x: int | None` states that `None` is an allowed value. The caller must still supply an argument. The argument can be omitted only if the parameter has a default value, as in `x: int | None = None`.
 </Callout>
 
 ## Any and object
 
-`Any` switches the check off. A value with the type `Any` fits everywhere, and every operation with it is allowed.
+For some values, no precise type can be given. The type `Any` indicates this and disables checking for the value concerned. It is compatible with every other type, and every operation on it is accepted.
 
 ```python
 from typing import Any
@@ -227,15 +235,15 @@ from typing import Any
 def load(text: str) -> Any: ...
 ```
 
-It is right for data whose shape you really do not know, such as the result of `json.loads`. But mistakes behind an `Any` are not found, so convert the data to a clear type soon.
+`Any` is appropriate for data whose structure is genuinely unknown, such as the result of `json.loads`. Mistakes in the use of such a value are not detected, however. Convert the data to a precise type as early as possible.
 
-`object` means something else: every value is accepted, but you can do almost nothing with it before you have checked its type with `isinstance`. For a function such as `print`, which works with everything, it is the safer choice.
+The type `object` also accepts every value, but it has the opposite effect on what may be done with it. Since nothing is known about the value, a checker permits only operations that all objects support, until the type has been determined with `isinstance`. For a function that really accepts anything, such as one that displays its argument, `object` is therefore the safer choice.
 
-A plain `list` without brackets means `list[Any]`.
+A collection without a type in brackets, such as `list`, is treated as `list[Any]`.
 
 ## Functions as arguments
 
-`Callable[[int, str], bool]` is a function that takes an `int` and a `str`, and returns a `bool`.
+The type of a function is written with `Callable`. The brackets contain a list of the parameter types and the return type, so `Callable[[int, str], bool]` describes a function that accepts an integer and a string and returns a Boolean.
 
 <Example title="A function as a parameter">
 
@@ -262,11 +270,13 @@ print(apply_all(5, [double, abs, lambda n: n + 1]))
 
 </Example>
 
-`Callable[..., int]` accepts any arguments. `Callable` and the types of the next part come from `collections.abc`.
+The parameter `steps` is a list of functions, each of which accepts and returns an integer. The function `double`, the built-in `abs` and the lambda all satisfy this description. If the parameters are of no interest, they can be replaced by three dots, as in `Callable[..., int]`.
+
+`Callable` and the types in the next section are imported from `collections.abc`.
 
 ## Accept much, return something exact
 
-A function that only loops over its argument does not need a list. It also works with a tuple, a set or a generator. Say so:
+A parameter should not be described more narrowly than necessary. If a function only iterates over its argument, the hint `list[str]` would exclude tuples, sets and generators, although the function works with all of them. The type `Iterable[str]` states the actual requirement. For a return value, the opposite applies. The caller benefits from knowing exactly what is returned.
 
 <Example title="A wide parameter, an exact result">
 
@@ -295,6 +305,8 @@ print(list(countdown(3)))
 
 </Example>
 
+The function `long_words` receives a dictionary here, which is an iterable of its keys. The result is always a list, and the hint says so. The second function is a [generator function](/learn/iterators-generators/generators/). For simple generators, the return type `Iterator` with the type of the values is appropriate.
+
 <Compare label="Which type for a parameter?">
 
 | You need                          | Type             |
@@ -306,16 +318,15 @@ print(list(countdown(3)))
 
 </Compare>
 
-A `str` is itself a `Sequence[str]` and an `Iterable[str]`. So a checker does not notice if somebody passes `"pen"` in place of `["pen"]`. With `list[str]`, it does.
-
-`Iterator[int]` is the right result type for a simple [generator function](/learn/iterators-generators/generators/).
+One limitation should be noted. A string is itself an iterable and a sequence of strings. If a function expects `Iterable[str]` and receives `"pen"` in place of `["pen"]`, a type checker does not report a mistake. With `list[str]`, it would.
 
 ## How Python reads annotations
 
-The time at which hints are evaluated has changed:
+The expressions in type hints are ordinary Python expressions, so the question arises of when they are evaluated. The answer depends on the version.
 
-- **Up to Python 3.13**, they were evaluated when the function was defined. A class that was defined further below was not known yet. People wrote its name as a text, `"Order"`, or used `from __future__ import annotations`, which turns all the hints of a file into texts.
-- **From Python 3.14**, they are evaluated only when somebody asks for them. So you can use a name before its definition.
+Up to Python 3.13, hints were evaluated when the function was defined. A hint that mentioned a class defined further down in the file therefore caused a `NameError`. Two solutions were common. The name could be written as a string, as in `"Order"`, or the file could begin with `from __future__ import annotations`, which prevents the evaluation of all its hints.
+
+Since Python 3.14, hints are evaluated only when a program requests them. A name can be used before its definition.
 
 <Example title="A class that is defined later">
 
@@ -340,14 +351,12 @@ None
 
 </Example>
 
-In Python 3.13 and older, this program fails with a `NameError`. If your code must also run there, keep the line `from __future__ import annotations` at the top of the file. With only 3.14 or newer, you do not need it.
+The method `last` refers to `Order`, which does not exist yet at that point. When the annotations are read in the last line, the class has been defined, and the evaluation succeeds.
 
-To read hints in a program, use `typing.get_type_hints(function)`. It works in all these cases.
+If your code must also run on earlier versions, keep the `__future__` import at the beginning of the file. A program that needs to examine type hints should use the function `typing.get_type_hints`, which works with all of these variants.
 
 ## Where to use them
 
-**Good places:** functions that other people call, dataclasses, results that may be `None`, and nested dictionaries.
+Type hints are most useful where information crosses a boundary: in functions that are called from other parts of a program, in dataclasses, for results that may be `None`, and for nested data structures. They contribute little to local variables, whose types can be inferred, and to short scripts that will soon be discarded.
 
-**Not worth it:** local names, short scripts that you will delete tomorrow, and inner functions of two lines.
-
-If a hint becomes very long, such as `dict[str, list[tuple[int, str | None]]]`, the data probably needs its own class. A hint also never replaces a good name: `seconds: float` is better than `t: float`.
+If a hint becomes very complicated, as in `dict[str, list[tuple[int, str | None]]]`, the data probably deserves a class of its own. A hint is also no substitute for a descriptive name. The parameter `seconds: float` is easier to understand than `t: float`, although both have the same type.

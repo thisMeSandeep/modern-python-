@@ -18,9 +18,13 @@ concepts:
   - { id: frozenset, title: frozenset }
 ---
 
-Who attended both meetings? Which products are in the old list but not in the new one? How many different visitors came today? Questions about groups have short answers with a **set**: a collection in which every item appears only once.
+Some questions about a collection concern neither the order of its elements nor how often each occurs. Which different people visited the site today? Is this user on the blocked list? Who attended both meetings? What matters in each case is only whether something belongs to the collection.
+
+A **set** represents exactly this. It is a collection of distinct elements without any order, similar to a set in mathematics. Because it gives up order and repetition, it can test membership very quickly and compare whole groups in a single operation. Both tasks can be performed with lists, but the resulting code is longer and usually much slower.
 
 ## Unique items
+
+A set is written in curly brackets, like a dictionary, but with single elements in place of pairs. The function `set` creates one from any iterable. An element that is already present is not added again, so converting a list to a set removes its duplicates.
 
 <Example title="Duplicates disappear">
 
@@ -41,13 +45,17 @@ True
 
 </Example>
 
-Create a set with curly brackets, or from any iterable with `set`. Like the keys of a dictionary, the items must be [hashable](/learn/data-structures/dictionaries/#what-can-be-a-key). So a set can contain strings, numbers and tuples, but no lists.
+The list records five visits, but only three different people. The original list is not modified, and each collection answers a different question: how many visits there were, and how many visitors. The last line shows that two sets are equal if they have the same elements, regardless of the order or repetition in which these were written.
+
+Internally, a set uses the same technique as a dictionary. Its elements must therefore be [hashable](/learn/data-structures/dictionaries/#what-can-be-a-key). Numbers, strings and tuples of such values are allowed, but lists are not.
 
 <Callout type="mistake" title="an empty set">
-`{}` is an empty **dictionary**. Dictionaries had this form first. Write `set()` for an empty set.
+The expression `{}` creates an empty **dictionary**, because dictionaries used this notation before sets were given a literal form. To create an empty set, write `set()`.
 </Callout>
 
 ## Changing a set
+
+A set is mutable, so elements can be added and removed. The methods differ from those of a list, because a set has no positions.
 
 <Example title="Adding and removing items">
 
@@ -70,15 +78,17 @@ print(sorted(tags))
 
 </Example>
 
-Adding an item that is already there does nothing. `remove` raises a `KeyError` if the item is missing, and `discard` does not. Use `remove` when the item must be there, and `discard` when it does not matter. `update` adds many items at once.
+The method `add` includes an element in the set. If it is already present, as with `"web"`, nothing changes and no error is raised. There is no need to check beforehand.
+
+There are two methods for removal. `remove` raises a `KeyError` if the element is not present, whereas `discard` does nothing in that case. Use `remove` when the absence of the element would indicate a mistake, and `discard` when it is sufficient that the element is not in the set afterwards. The method `update` adds all the elements of another iterable.
 
 ## Sets have no order
 
-A set does not remember the order of its items. There is no first item, and `tags[0]` is an error.
+A set does not record the order in which elements were added. There is no first or last element, so an expression such as `tags[0]` raises a `TypeError`. A loop over a set visits each element once, but the sequence is not defined by the language.
 
-The order in which Python shows a set of strings can even change each time you run the program. So do not depend on it. To show a set, sort it first with `sorted`, as above.
+For strings, the order may even be different each time the program runs. A program that depends on it can appear to work during testing and fail later. Whenever the order matters, for example when displaying the elements, use `sorted` to produce a sorted list, as the previous example does.
 
-To remove duplicates and **keep** the order, use the keys of a dictionary:
+Sometimes duplicates have to be removed while the original order is preserved. A set is not suitable for this, but a dictionary is, because its keys are unique and keep the order in which they were added.
 
 <Example title="Unique items in the original order">
 
@@ -93,11 +103,11 @@ print(list(dict.fromkeys(visitors)))
 
 </Example>
 
-`dict.fromkeys` creates a dictionary with these keys. Keys are unique, and they keep their order.
+The call `dict.fromkeys(visitors)` creates a dictionary whose keys are the names. The second occurrence of a name refers to an existing key and has no effect on the order. Converting the dictionary to a list returns its keys.
 
 ## Fast membership
 
-To find a value in a list, Python compares the items one by one. In a set, it calculates the hash of the value and looks in the right place directly. The size of the set hardly matters.
+The operator `in` works with lists and sets and gives the same answer for both. The amount of work required is very different. For a list, Python compares the value with one element after another until it finds a match or reaches the end. For a set, it calculates the hash of the value and goes directly to the place where such an element would be stored.
 
 <Example title="Counting the steps">
 
@@ -116,9 +126,9 @@ True
 
 </Example>
 
-Both answers are the same. But the list needs 100,000 comparisons, and the set normally needs one. (The first line uses a [comprehension](/learn/data-structures/comprehensions/) to create the names.)
+The program creates one hundred thousand user names with a [comprehension](/learn/data-structures/comprehensions/), a notation explained in the next chapter. The name being sought is the last one, so the list requires one hundred thousand comparisons. The set normally needs only one or two. In the notation introduced for [lists](/learn/data-structures/lists/#the-cost-of-list-operations), the average cost of a membership test is O(n) for a list and O(1) for a set.
 
-For a single check, this does not matter. It matters when the check is inside a loop. Create the set **once**, before the loop:
+Creating the set also requires work, because every element has to be processed once. For a single test, converting a list to a set is therefore no improvement. The advantage appears when many tests are performed. The set should be created once, before the loop:
 
 ```python
 blocked = set(blocked_list)
@@ -127,9 +137,11 @@ for request in requests:
         ...
 ```
 
-If you write `if request.user in set(blocked_list)` inside the loop, Python creates the whole set again in every round, and the program is slower than with the list.
+If `set(blocked_list)` were written inside the condition, the complete set would be created again for every request, and the program would be slower than with the original list.
 
 ## Comparing groups
+
+Sets provide operations that combine or compare two groups as a whole. They correspond to the operations of set theory in mathematics.
 
 <Compare label="Set operations">
 
@@ -142,6 +154,8 @@ If you write `if request.user in set(blocked_list)` inside the loop, Python crea
 | `a <= b` | Subset              | `True` if all of `a` is in `b`   |
 
 </Compare>
+
+Each of the first four operations creates a new set and leaves both operands unchanged. The following example applies them to the participants of two meetings.
 
 <Example title="Two meetings">
 
@@ -166,9 +180,9 @@ True
 
 </Example>
 
-`monday - friday` and `friday - monday` are different. Say the question in words first: "who came on Monday, but not on Friday?"
+The intersection contains the people who attended both meetings, and the union contains everyone who attended at least one. The difference depends on the order of its operands. `monday - friday` contains those who came only on Monday, and `friday - monday` contains those who came only on Friday. Formulating the question in words first, such as "who came on Monday but not on Friday", makes it easier to choose the right expression.
 
-Each sign also has a method with a name, such as `monday.intersection(friday)`. The methods accept any iterable, and the signs need a set on both sides. So `monday.intersection(["Ravi", "John"])` works, and `monday & ["Ravi", "John"]` is a `TypeError`.
+For every operator there is also a method with a descriptive name.
 
 <Example title="Methods with names">
 
@@ -191,6 +205,8 @@ True True
 
 </Example>
 
+The two forms differ in what they accept. An operator requires a set on both sides, so `monday & ["Ravi", "John"]` raises a `TypeError`. A method accepts any iterable as its argument, and `monday.intersection(["Ravi", "John"])` is valid.
+
 <Compare label="Signs and method names">
 
 | Sign     | Method                    | Changes the set itself            |
@@ -204,13 +220,15 @@ True True
 
 </Compare>
 
-The forms in the last column change `a` and give `None`. The others give a new set.
+The last column shows the forms that modify the existing set. They are appropriate when a set is maintained over time and other parts of the program refer to it. As with lists, the methods that modify a set return `None`.
 
-`a.isdisjoint(b)` is `True` when the two sets have nothing in common. `pop` removes and gives an item, but you cannot choose which one, because a set has no order. `clear` removes every item, and `copy` gives a new set.
+A few other methods are occasionally useful. The expression `a.isdisjoint(b)` is true if the two sets have no element in common. The method `pop` removes and returns an element, but you cannot choose which one. The methods `clear` and `copy` have the same meaning as for lists.
 
 ## frozenset
 
-A set can change, so it is not hashable. It cannot be an item of another set or a key of a dictionary. A **frozenset** is a set that can never change, so both are possible.
+A set is mutable and therefore not hashable, so it cannot be a dictionary key or an element of another set. The type `frozenset` provides an immutable version. It supports all the operations that do not modify a set, and it is hashable.
+
+A typical use is a key that represents a pair whose order has no significance.
 
 <Example title="A pair of cities as a key">
 
@@ -229,10 +247,10 @@ print(distances[frozenset({"Mumbai", "Pune"})])
 
 </Example>
 
-The distance is the same in both directions. With a tuple as the key, `("Pune", "Mumbai")` and `("Mumbai", "Pune")` would be two different keys. A frozenset has no order, so one entry is enough.
+The distance between two cities is the same in both directions. If the keys were tuples, `("Pune", "Mumbai")` and `("Mumbai", "Pune")` would be two different keys, and the program would need two entries or additional logic. Two frozensets with the same elements are equal, so one entry is sufficient.
 
-You will not need a frozenset often. Use a normal set unless you need a key, an item of another set, or protection from changes.
+Frozensets are needed only occasionally. Use an ordinary set unless you require a key, an element of another set, or protection against modification.
 
 ## When not to use a set
 
-Do not use a set when the order matters, when duplicates have a meaning, or when you need an item by its position. In a list of payments, two equal amounts are two payments. If you convert the list to a set, one of them is lost.
+Converting a collection to a set discards information, and this is not always acceptable. A set is unsuitable when the order of the elements matters, when elements are accessed by position, or when repetition has a meaning. In a list of payments, two equal amounts represent two separate payments. If the list is converted to a set, one of them disappears, and the total calculated from it is wrong.

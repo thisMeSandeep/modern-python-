@@ -18,11 +18,13 @@ concepts:
   - { id: simpler-conditions, title: Combining and simplifying conditions }
 ---
 
-Until now, most of your programs ran every line, from top to bottom. Useful programs make decisions: give a discount only to members, show an error only when something is wrong. Python does this with `if`.
+The programs so far have executed every line in order, from the first to the last. Most useful programs need to behave differently in different circumstances. A payment should be approved only if the balance is sufficient, and a ticket may cost less for a child than for an adult.
+
+A conditional statement makes this possible. It evaluates a condition and uses the result to decide which block of code to execute. The conditions themselves are built from the comparisons and logical operators of the [previous section](/learn/data-types/operators/). This chapter shows how to use them to choose between alternatives. It also discusses how to arrange conditions so that they remain easy to read as their number grows.
 
 ## Making a decision
 
-`if` runs a block only when its condition is true. `else` runs its block in all other cases.
+The simplest form is the `if` statement. It consists of the word `if`, a condition, a colon, and an indented block that is executed only when the condition is true. An `else` clause can be added to provide a block for all other cases.
 
 <Example title="Two possibilities">
 
@@ -44,15 +46,17 @@ You need 150 more
 
 </Example>
 
-Exactly one of the two blocks runs. `else` is optional. Without it, Python simply continues after the block when the condition is false.
+Python evaluates `balance >= price` first. Since 800 is less than 950, the result is `False`, so the first block is skipped and the block after `else` is executed. Exactly one of the two blocks runs, whatever the values are.
 
-The condition can be any expression. Python checks whether its value is [truthy or falsy](/learn/data-types/none-truthiness-conversion/#truthy-and-falsy-values).
+The `else` clause is optional. Without it, Python simply continues with the next statement after the block when the condition is false.
 
-A block cannot be empty. If you want to write its content later, put `pass` there. `pass` does nothing.
+A condition does not have to be a comparison. Python accepts any expression and checks whether its value is [truthy or falsy](/learn/data-types/none-truthiness-conversion/#truthy-and-falsy-values), so `if cart:` is a valid way to test whether a list contains anything.
+
+A block must contain at least one statement. If you want to write its contents later, use `pass` in the meantime. It is a statement that does nothing and exists to satisfy this rule.
 
 ## Several cases
 
-For more than two cases, add `elif`, which is short for "else if".
+Many decisions have more than two possible outcomes. A grading scale, for example, assigns one of several grades. The keyword `elif`, a contraction of "else if", adds a further condition that is tested only when all the previous ones were false.
 
 <Example title="Grades">
 
@@ -77,17 +81,17 @@ B
 
 </Example>
 
-Python checks the conditions from top to bottom, runs the block of the **first** true condition, and skips the rest. `78 >= 50` is also true, but Python never gets there.
+Python tests the conditions from top to bottom. The first, `marks >= 90`, is false. The second, `marks >= 75`, is true, so its block is executed and the rest of the statement is skipped. The third condition would also have been true, but Python never evaluates it. The rule is that the **first** true condition determines the outcome.
 
-This is why the second condition can be `marks >= 75` and not `75 <= marks < 90`. When Python reaches it, we already know that the marks are below 90.
+This has a useful consequence. When Python reaches a particular `elif`, all the conditions before it are known to be false. The second condition therefore does not have to state that the marks are below 90, because a mark of 90 or more would already have been handled.
 
 <Callout type="mistake" title="the wrong order">
-If `marks >= 50` came first, every student with 50 or more would get a C, and the conditions for A and B would never be used. When conditions overlap, put the strictest one first.
+If `marks >= 50` were tested first, every student with 50 marks or more would receive a C, and the conditions for A and B would never be reached. When conditions overlap, begin with the strictest one.
 </Callout>
 
 ## Separate questions
 
-An `if` with `elif` asks **one** question with several answers. If the questions do not depend on each other, use separate `if` statements.
+An `if` statement with `elif` clauses represents **one** decision with several alternatives, of which at most one is chosen. Some situations involve several independent decisions instead. Each of these needs its own `if` statement.
 
 <Example title="Both can be true">
 
@@ -108,11 +112,13 @@ Humidity warning
 
 </Example>
 
-With `elif` in place of the second `if`, the humidity warning would be lost on every hot day.
+The two warnings are not alternatives. A day can be hot, humid, both or neither. Because the statements are separate, Python evaluates both conditions regardless of the result of the first. If the second `if` were replaced by `elif`, it would be tested only on days that were not hot, and the humidity warning would be missing here.
+
+To choose between the two forms, ask whether more than one of the outcomes could apply at the same time. If so, use separate statements.
 
 ## Choosing a value
 
-Sometimes the only decision is which of two values to use. A **conditional expression** does this in one line.
+A frequent use of `if` and `else` is to assign one of two values to the same name. A **conditional expression** states this in one line. Its form is `value_if_true if condition else value_if_false`.
 
 <Example title="One of two values">
 
@@ -132,13 +138,15 @@ print(f"{count} item{'' if count == 1 else 's'}")
 
 </Example>
 
-The form is `value_if_true if condition else value_if_false`. It is an expression, so you can use it wherever Python expects a value. The `else` part is always needed.
+Although the condition is written in the middle, Python evaluates it first. It then evaluates only the selected alternative. Here `age < 18` is true, so the expression has the value 50, and `ticket` is bound to it.
 
-Use it only for a short and simple choice. Do not put one conditional expression inside another. A normal `if` with `elif` is easier to read.
+A conditional expression is an expression and not a statement, so it can be used wherever a value is expected. In the second example it appears inside an f-string and supplies either an empty string or the letter `s`. An expression must always produce a value, which is why the `else` part cannot be omitted.
+
+This form is suitable for a short and simple choice. If one conditional expression is placed inside another, the result becomes difficult to read, and an ordinary `if` statement is preferable.
 
 ## Nested conditions
 
-An `if` can be inside another `if`. This is sometimes necessary, but every level makes the code harder to follow.
+The block of an `if` statement can contain any statement, including another `if`. This is called **nesting**. It reflects the idea that one question is relevant only after another has been answered. The structure becomes harder to follow with each additional level, however.
 
 <Example title="Three levels deep">
 
@@ -165,7 +173,9 @@ Not enough money
 
 </Example>
 
-To find out when `Please log in` is printed, you must search for the `if` that belongs to the last `else`. The same logic can be flat. Deal with each problem first, and put the normal case at the end.
+The logic is correct, but the parts of each decision are far apart. To discover when `Please log in` is displayed, a reader has to find the `if` that belongs to the last `else` by comparing the indentation. The normal case, in which the order is placed, is hidden at the deepest level.
+
+The same decision can be written without nesting. Each condition is reversed so that it describes a problem, and the problems are dealt with one after another.
 
 <Example title="The same logic, flat">
 
@@ -190,11 +200,11 @@ Not enough money
 
 </Example>
 
-Now each message is next to its reason.
+Each message now appears directly below the condition that causes it. The order of the tests still carries information. When Python reaches the final `else`, the customer is logged in, the product is in stock and the balance is sufficient, because each of the opposite cases has already been excluded.
 
 ### Guard clauses
 
-Inside a function, you can go one step further. `return` ends the function at once. So you can check for each problem at the top, and leave immediately. Such a check is called a **guard clause**. [Defining Functions](/learn/functions/defining-functions/) explains `def` and `return`.
+Within a function, this idea can be taken further. A `return` statement ends a function immediately, so a function can test for each problem at the beginning and leave as soon as it finds one. A test of this kind is called a **guard clause**. [Defining Functions](/learn/functions/defining-functions/) explains `def` and `return` fully.
 
 <Example title="Leaving early">
 
@@ -219,17 +229,19 @@ We do not deliver there
 
 </Example>
 
-After the guard clauses, the rest of the function can trust its values. The main work is not indented, and it needs no `else`.
+For a distance of 80, the second condition is true. The function returns its message, and the remaining lines are not executed. For a distance of 10, neither condition applies, so execution reaches the last line and the charge is calculated.
+
+No `else` is needed, because the code after a guard clause can be reached only if the problem did not occur. The main calculation can rely on a valid distance, and it stands at the lowest level of indentation, where it is easy to find.
 
 ## Simpler conditions
 
-Long conditions hide mistakes. These small changes help.
+A condition that is difficult to read is likely to conceal a mistake. Several small changes can make conditions clearer.
 
-**Do not compare with `True` or `False`.** Write `if is_active:` and `if not is_active:`.
+A Boolean does not need to be compared with `True` or `False`. The condition `if is_active:` has the same meaning as `if is_active == True:`, and `if not is_active:` expresses the opposite.
 
-**Use `in` for several allowed values**, and a chained comparison for a range.
+When a value may be any one of several alternatives, use `in` with a collection, as in `day in ("Tuesday", "Wednesday")`. For a range, use a chained comparison such as `18 <= age <= 60`.
 
-**Do not use `if` to make a boolean.** The comparison is already `True` or `False`.
+A comparison already produces a Boolean, so an `if` statement is not required to create one.
 
 <Example title="The comparison is the answer">
 
@@ -253,7 +265,9 @@ True
 
 </Example>
 
-**Give a long condition a name.** The name says what the condition means.
+The two versions are equivalent. The first uses a decision to convert `True` into `True` and `False` into `False`. The second stores the result of the comparison directly.
+
+When a condition has several parts, giving names to the parts can explain their purpose.
 
 <Example title="Named conditions">
 
@@ -275,6 +289,8 @@ Discount: 20%
 
 </Example>
 
-**Be careful when you reverse a condition.** The opposite of `a and b` is `not a or not b`. The opposite of `a or b` is `not a and not b`. So "not (a member and a senior)" means "not a member, **or** not a senior".
+The final condition can be read almost as an English sentence. The names also separate two concerns. The first lines define what counts as a senior citizen and as a discount day, and the condition states how these facts are combined.
 
-If you have many cases that only change one value into another, such as a day number into a name, a dictionary is shorter than a long `elif` chain. [Dictionaries](/learn/data-structures/dictionaries/) shows this. For cases that depend on the **shape** of the data, see [Pattern Matching](/learn/control-flow/pattern-matching/).
+Reversing a combined condition requires care. The opposite of `a and b` is `not a or not b`, and the opposite of `a or b` is `not a and not b`. For example, a customer who is not "a member and a senior citizen" lacks at least one of the two properties, and not necessarily both.
+
+Some long `elif` chains can be replaced altogether. If each case only translates one value into another, such as a day number into the name of a day, a dictionary is shorter and easier to extend, as [Dictionaries](/learn/data-structures/dictionaries/) shows. If the cases depend on the **structure** of the data, consider [Pattern Matching](/learn/control-flow/pattern-matching/).

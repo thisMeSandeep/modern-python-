@@ -21,9 +21,13 @@ concepts:
   - { id: which-tool, title: Overview }
 ---
 
-Some loops appear in every project: join two lists, take the first ten items, compare each item with the next. The module `itertools` has ready tools for them. They are fast, tested, and lazy like generators: they give an **iterator**, so you often need `list` to see the result.
+Certain patterns occur repeatedly when data is processed in loops: going through several collections in succession, taking only the first few items, comparing neighbouring values, or examining all possible pairs. Each can be written as a loop or a generator, but this takes several lines and invites small mistakes.
+
+The module `itertools` in the standard library provides tested functions for these patterns. They return iterators, and most of them also accept any iterable as input. They calculate each item only when it is requested, so they can be combined with each other and with [generators](/learn/iterators-generators/generators/) without creating intermediate lists. As with every iterator, their results can be used only once.
 
 ## Joining
+
+The function `chain` treats several iterables as one. It supplies all the items of the first, then those of the second, and so on.
 
 <Example title="Several sources in one loop">
 
@@ -50,11 +54,13 @@ bread
 
 </Example>
 
-`chain` does not create a joined list in memory. `chain.from_iterable` takes **one** iterable that contains others, and removes one level of nesting.
+The sources may be of different types, as with the lists and the tuple here. In contrast to an addition of lists, no combined list is created in memory.
+
+The related function `chain.from_iterable` accepts a **single** iterable whose items are themselves iterables. It thereby removes one level of nesting.
 
 ## Taking a part
 
-An iterator has no slices: `generator[:3]` is an error. `islice` does this work.
+An iterator does not support slices such as `items[:3]`, because it has no positions that could be accessed directly. The function `islice` provides a similar operation. The functions `takewhile` and `dropwhile` select items according to a condition.
 
 <Example title="Slices of an iterator">
 
@@ -84,13 +90,13 @@ print(list(dropwhile(lambda line: line.startswith("#"), ["# a", "# b", "x", "# c
 
 </Example>
 
-`numbers()` is an endless generator: 1, 2, 3, and so on for ever. That is why we need tools that take only a part of it.
+The generator `numbers` is infinite, so its values cannot be converted to a list directly. The call `islice(numbers(), 3)` requests three items and then stops. With further arguments, `islice` accepts a start, a stop and a step, as in a slice, but negative values are not allowed. Items before the start must still be produced and discarded, since an iterator can move only forward.
 
-- `islice(numbers(), 3)` takes the first three items and stops asking. `islice(numbers(), 10, 16, 2)` skips the first ten items (1 to 10), then takes every second item until position 16. So it works like `[start:stop:step]`, but without negative numbers.
-- `takewhile(lambda n: n * n < 30, numbers())` keeps taking numbers as long as the lambda says `True`. At `6`, `6 * 6 = 36` is not less than 30, so it stops. `filter` would continue, and never end here.
-- `dropwhile` skips items at the beginning only. `# c` is kept.
+The function `takewhile` supplies items as long as the condition is true and ends at the first item for which it is false. This is why it can be used with an infinite source, whereas `filter` would continue to search for ever. The function `dropwhile` does the opposite. It omits items at the beginning as long as the condition is true and then supplies all the remaining ones without checking them. The comment `"# c"` is therefore retained.
 
 ## Neighbours and groups of equal size
+
+Two functions divide a sequence into small groups. The function `pairwise` supplies every item together with its successor, so the groups overlap. The function `batched` supplies consecutive groups of a given size that do not overlap.
 
 <Example title="pairwise and batched">
 
@@ -113,13 +119,13 @@ for group in batched(["a", "b", "c", "d", "e"], 2):
 
 </Example>
 
-`pairwise(temperatures)` gives `(20, 23)`, `(23, 22)` and `(22, 27)`: each item together with the next one. The comprehension unpacks each pair into `before` and `after`, and keeps the difference. So the result is how much the temperature changed from one day to the next.
+From the temperatures, `pairwise` creates the pairs (20, 23), (23, 22) and (22, 27). The comprehension calculates the difference within each pair, which is the change from one day to the next. The usual alternative, a loop over `range(len(x) - 1)`, is longer and more prone to errors in the indexes.
 
-`pairwise` is available from Python 3.10. It replaces `for i in range(len(x) - 1)`. `batched`, from Python 3.12, makes groups of equal size, and the last group may be smaller. It is useful for sending data to a service in portions of 100. With `strict=True` (from 3.13), an incomplete last group raises a `ValueError`.
+The function `batched` is useful when data has to be processed in portions, for example when a service accepts at most 100 records in one request. The last group may be smaller. With `strict=True`, available since Python 3.13, an incomplete group raises a `ValueError`. The function `pairwise` was added in Python 3.10, and `batched` in Python 3.12.
 
 ## Grouping
 
-`groupby` joins **neighbouring** items with the same key.
+The function `groupby` collects **consecutive** items that have the same key. The word "consecutive" is essential. If the key changes, the current group ends, and if the same key appears again later, a new group begins.
 
 <Example title="The sorting mistake">
 
@@ -152,15 +158,13 @@ Pune [10, 20]
 
 </Example>
 
-For each group, `groupby` gives two things: the key (`name`, the city) and an iterator over the items with that key (`group`). Inside the comprehension, `for _, amount in group` unpacks each sale tuple, ignores the city with `_`, and keeps the amount.
-
-Without sorting, `Pune` appears twice, because its sales are not next to each other. Sort with the **same key** first.
+For each group, `groupby` supplies the key and an iterator over the corresponding items. In the first loop, the sales for Pune are separated by the one for Goa, so Pune appears twice. After the data has been sorted by the same key, equal cities are next to each other, and each forms a single group.
 
 <Callout type="mistake" title="keeping a group for later">
-Each `group` is an iterator that shares its source with `groupby`. When the loop goes to the next group, the previous one is empty. Use it at once, or store `list(group)`.
+Every `group` is an iterator that reads from the same source as `groupby` itself. When the loop proceeds to the next group, the previous one can no longer be used. Process a group immediately, or store it with `list(group)`.
 </Callout>
 
-If you only want to collect items by a key, a [`defaultdict(list)`](/learn/data-structures/dictionaries/) is usually simpler, and needs no sorting. `groupby` is best when the data is already sorted, when it is very large, or when you really mean neighbours:
+If the only aim is to collect items by a key, a [`defaultdict(list)`](/learn/data-structures/collections-and-choosing/#grouping-with-defaultdict) is usually simpler and does not require sorting. The function `groupby` is appropriate when the data is already sorted, when it is too large to be held in memory, or when consecutive runs are precisely what is of interest.
 
 <Example title="Series of equal characters">
 
@@ -177,7 +181,11 @@ print([(letter, len(list(group))) for letter, group in groupby(text)])
 
 </Example>
 
+Here the text is divided into runs of equal characters. Without a `key`, the items themselves are compared. The iterator `group` has no length, so it is converted to a list before its items are counted.
+
 ## Running totals
+
+The function `sum` returns only the final total. The function `accumulate` also supplies every intermediate result.
 
 <Example title="The balance after each payment">
 
@@ -198,9 +206,11 @@ print(list(accumulate([3, 1, 4, 1, 5], max)))
 
 </Example>
 
-`sum` gives only the last number. `accumulate` gives every step. With another function, such as `max`, you get the highest value so far.
+The first list shows the balance after each payment. With the argument `initial`, the calculation begins with a given value, which is also included in the output, so there is one more result than there are payments. By default, the values are added. Any other function with two arguments can be used instead. With `max`, each result is the highest value encountered so far.
 
 ## Combinations
+
+Several functions produce all the ways of selecting items from one or more collections. They differ in whether the order is significant and whether an item can be used repeatedly.
 
 <Compare label="Choosing from A, B and C">
 
@@ -236,11 +246,13 @@ Goa - Delhi
 
 </Example>
 
-Be careful with the number of results. 8 items have 40,320 permutations, and 12 items already have almost 480 million.
+In a tournament in which every team plays each other team once, the match between Pune and Goa is the same as that between Goa and Pune. The order is irrelevant, so `combinations` is the right function. If each pair met twice, at home and away, `permutations` would be appropriate. The function `product` combines every colour with every size and replaces two nested loops.
 
-`product` can replace nested loops, if the inner loop does not depend on the outer one. Two levels are often easier to read as normal loops.
+The number of results grows extremely quickly. Eight items have 40,320 permutations, and twelve have 479,001,600. The functions produce the results one at a time, but a program that examines all of them, or collects them in a list, may still take too long or run out of memory.
 
 ## Endless tools
+
+Three functions supply values without a natural end. The function `count` produces consecutive numbers, `cycle` repeats the items of an iterable indefinitely, and `repeat` supplies the same value again and again, or a specified number of times.
 
 <Example title="count and cycle">
 
@@ -261,11 +273,11 @@ for number, name, table in zip(count(101), names, cycle(["left", "right"])):
 
 </Example>
 
-`count` gives numbers without an end, and `cycle` repeats its items for ever. `zip` stops at the shortest, which is `names`. `repeat(value, times)` gives the same value several times.
+Infinite iterators are normally combined with a finite one. The function `zip` ends when its shortest argument is exhausted, which here is the list of names. Each person receives a number, beginning with 101, and the tables alternate between left and right.
 
 ## Lists of different length
 
-`zip` silently ignores what is left over. `zip_longest` fills the gaps:
+When `zip` ends at the shortest iterable, the remaining items of the others are ignored. If they are needed, `zip_longest` continues to the end of the longest one and uses a specified value for the missing items.
 
 <Example title="Nothing is lost">
 
@@ -287,7 +299,7 @@ for pair in zip_longest(january, february, fillvalue=0):
 
 </Example>
 
-If the lengths **should** be equal, use `zip(a, b, strict=True)`, which raises an error for a difference.
+February has only one value, so 0 is used for the other two. If the lengths are supposed to be equal and a difference would indicate a mistake, use `zip(a, b, strict=True)`, which raises an exception in that case.
 
 ## Which tool
 
@@ -306,4 +318,4 @@ If the lengths **should** be equal, use `zip(a, b, strict=True)`, which raises a
 
 </Compare>
 
-A short, normal loop is still fine. If a line with three nested tools needs an explanation, write a generator function with a good name.
+These functions make programs shorter and clearer when each is used for its intended purpose. If several of them are nested in one expression and the result requires an explanation, an ordinary loop or a generator function with a descriptive name is preferable.

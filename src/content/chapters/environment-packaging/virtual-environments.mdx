@@ -17,13 +17,15 @@ concepts:
   - { id: recreate-an-environment, title: "Changing versions and sharing work" }
 ---
 
-A billing program needs an older release of a library. Your new reports program needs a feature added in the latest release. Installing one release over the other each morning would make both programs difficult to maintain.
+Most Python programs use libraries that are not part of the standard library and have to be installed. Difficulties arise when several programs on the same computer need different versions. A billing program may depend on an older release of a library, while a new program for reports needs a feature that was added in the latest one. If both used the same installation of Python, only one of the two versions could be installed, and one of the programs would stop working.
+
+The solution is to give each project a separate place for its libraries. This chapter explains how such environments are created and used, and how to determine which Python a program is actually running with. The commands and examples have to be run on your computer.
 
 ## One environment per project
 
-A **virtual environment** is a directory with its own Python executable or link and a separate place for installed packages. It uses the standard library of the Python installation that created it. By default, packages installed in one environment are invisible to the other.
+A **virtual environment** is a directory that contains a Python executable, or a link to one, and its own location for installed packages. The standard library is not copied. The environment uses that of the Python installation from which it was created. By default, a package installed in one environment is not visible in another.
 
-Keep your project files outside this directory. An environment is easy to recreate. Your code is the part you need to keep.
+A common arrangement places the environment in a directory called `.venv` inside each project:
 
 ```text
 billing/
@@ -34,26 +36,30 @@ reports/
     daily.py
 ```
 
-Leave the **system Python** to the operating system. Its tools may depend on particular packages. If you see an *externally managed environment* error, create a project environment. Avoid administrator privileges and overrides for project installs. A virtual environment separates packages. It cannot stop a program from reading your personal files.
+The program files are next to the environment and not inside it. An environment can be deleted and created again at any time, whereas the code of the project must be preserved.
+
+Many operating systems contain a **system Python** that is used by their own tools. Installing or replacing packages there could damage these tools. Some systems therefore refuse such an installation and report an *externally managed environment*. In that case, create a virtual environment. Do not use administrator privileges or an option that overrides the protection.
+
+A virtual environment separates packages, but it is not a security barrier. A program that runs inside one can still access your files.
 
 ## Choose the interpreter
 
-Start with [Installing Python and Running Programs](/learn/getting-started/installing-python/). Run the commands below in a terminal on your computer. Use the block for your operating system. These examples use Python 3.14.
+An environment is bound to the Python version with which it was created, so the version has to be chosen first. If Python is not installed yet, begin with [Installing Python and Running Programs](/learn/getting-started/installing-python/). The examples use Python 3.14.
 
-On Windows, list the versions available through the Python install manager and select one.
+On Windows, the Python install manager lists the installed versions and starts a particular one:
 
 ```powershell
 py list
 py -3.14 --version
 ```
 
-With the older Windows launcher, use `py -0p` to list paths. On macOS or Linux, check the versioned command.
+With the older Windows launcher, the command `py -0p` displays the versions and their paths. On macOS and Linux, the version is part of the command:
 
 ```bash
 python3.14 --version
 ```
 
-A **minor version** is the second number in a Python release. A project that needs 3.14 may use syntax that 3.12 cannot read. Compare the numbers as integers.
+In a version number such as 3.14, the second number is the **minor version**. New language features are introduced with minor versions, so a program written for 3.14 may contain syntax that 3.12 does not recognise. The parts of a version number are separate integers and not decimal places: 3.14 is newer than 3.9. A program can check the version itself.
 
 <Example title="Check the running version" runtime="local">
 
@@ -73,11 +79,13 @@ True
 
 </Example>
 
-If that version is missing, install it alongside the existing one. The [uv chapter](/learn/environment-packaging/uv/) also shows how to keep several interpreters.
+The object `sys.version_info` can be compared with a tuple. The comparison examines the numbers one after another and is therefore correct for versions such as 3.9 and 3.14.
+
+If the required version is missing, it can be installed in addition to the existing ones. The [uv chapter](/learn/environment-packaging/uv/#install-python-with-uv) shows a convenient way to do so.
 
 ## Create the environment
 
-Make a new directory called `reports` and enter it. On macOS or Linux, run these commands.
+The standard library contains the module `venv`, which creates virtual environments. On macOS or Linux, create a directory for the project and then the environment:
 
 ```bash
 mkdir reports
@@ -85,7 +93,7 @@ cd reports
 python3.14 -m venv .venv
 ```
 
-On Windows, use PowerShell.
+On Windows, use the following commands in PowerShell:
 
 ```powershell
 mkdir reports
@@ -93,13 +101,13 @@ cd reports
 py -3.14 -m venv .venv
 ```
 
-The `-m` option runs a module with the interpreter you selected. Here the standard library module `venv` creates the directory named by the last argument. Many editors recognise the name `.venv`. You can choose another name.
+The option `-m` instructs Python to execute a module as a program. The last argument is the name of the directory to be created. Any name is possible, but `.venv` is a widely used convention, and many editors recognise it automatically.
 
-Open `.venv/pyvenv.cfg` in an editor. The `home` entry points towards the base Python installation. The `include-system-site-packages` setting controls access to its installed packages. Leave the default isolation in place.
+The new directory contains a file called `pyvenv.cfg`, which can be opened in an editor. The entry `home` refers to the Python installation on which the environment is based. The entry `include-system-site-packages` determines whether packages installed there are also visible. It is `false` by default and should normally remain so.
 
 ## Activate it in a terminal
 
-A shell searches a list of directories called `PATH` to find a command. Activation puts the environment's directory of commands first for the current shell.
+When a command such as `python` is entered, the shell searches for a program with this name in a list of directories called `PATH`. **Activating** an environment places its directory at the beginning of this list, so that `python` refers to the interpreter of the environment.
 
 <Compare label="Activation by shell">
 
@@ -112,19 +120,19 @@ A shell searches a list of directories called `PATH` to find a command. Activati
 
 </Compare>
 
-Run `python --version` and `python -m pip --version`. The second command should show a path inside your environment. Opening another terminal starts a separate shell. Activate the environment there as well.
+After activation, check the result with `python --version` and `python -m pip --version`. The second command displays a path, which should lie inside the environment. The activation applies only to the current terminal. In a new window, the environment must be activated again.
 
-Activation is optional. If PowerShell blocks the activation script, or if a scheduled task starts your program, use the executable directly.
+Activation is a convenience and not a requirement. The interpreter of the environment can also be started with its full path. This is useful for programs that are started automatically, or if PowerShell does not permit the activation script to be executed.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip --version
 ```
 
-On macOS or Linux the equivalent is `.venv/bin/python -m pip --version`.
+On macOS and Linux, the corresponding command is `.venv/bin/python -m pip --version`.
 
 ## Check the running program
 
-Save this example as `daily.py` alongside `.venv`. Run `python daily.py` after activation.
+Many problems with installed packages have the same cause: the package was installed for one interpreter, and the program is being run with another. It is therefore useful to know how to determine the interpreter in use. Save the following example as `daily.py` next to the directory `.venv`, and start it with `python daily.py` after activation.
 
 <Example title="Is this a virtual environment?" runtime="local">
 
@@ -143,13 +151,17 @@ True
 
 </Example>
 
-`sys.prefix` points to the active installation and `sys.base_prefix` to the base installation. The folder name depends on what you chose. To see the full path, run the following command.
+The value `sys.prefix` is the directory of the current environment, and `sys.base_prefix` is that of the underlying Python installation. If the two differ, the program is running in a virtual environment. Outside an environment, they are equal. The second line displays the name of the environment's directory, which depends on the name you chose.
+
+The complete path of the interpreter is available as `sys.executable`:
 
 ```bash
 python -c "import sys; print(sys.executable)"
 ```
 
-Try `print(sys.executable)` in your editor as well. If the terminal finds a package and the editor cannot, select the interpreter inside the project's `.venv` in the editor. Checking only the prompt can miss this difference.
+If a program works in the terminal but the editor reports that a package is missing, display `sys.executable` in both. The editor is probably using a different interpreter. In that case, select the one inside `.venv` in its settings.
+
+Installed packages are stored in a directory called `site-packages`. Its location can be determined as well.
 
 <Example title="Find the directory used for Python packages" runtime="local">
 
@@ -170,12 +182,16 @@ True
 
 </Example>
 
+The result `True` confirms that the directory belongs to the environment and not to the underlying installation.
+
 ## Recreate an environment
 
-Run `deactivate` to restore the previous shell settings. This leaves the files in place. To try a different version, create a second environment, for example `python3.13 -m venv .venv313` if you have 3.13. Run the same tests with both interpreters before changing the version your project supports.
+The command `deactivate` ends the activation and restores the previous settings of the shell. The environment itself is not deleted and can be activated again.
 
-Keep environment directories out of Git. Add `.venv/` and any other local environment names to `.gitignore`. Python 3.13 and later also create a Git ignore file inside new environments by default.
+The Python version of an existing environment should not be changed. To test a program with a different version, create a second environment, for example with `python3.13 -m venv .venv313`. Run the same tests in both before you change the version that the project requires.
 
-Scripts installed in an environment may contain absolute paths. After moving a project or replacing its base Python, create a fresh environment and reinstall from the project's [dependency file](/learn/environment-packaging/pip/). Never keep your only copy of a program inside `.venv`.
+Environments should not be stored in a version control system such as Git. They are large, and they depend on the operating system and on paths of the computer. Add `.venv/` to the file `.gitignore`. Since Python 3.13, `venv` by default also creates a file inside the environment that causes Git to ignore it.
 
-The [venv documentation](https://docs.python.org/3.14/library/venv.html) lists activation commands and the files created for each platform.
+For the same reason, an environment should not be moved or copied. Programs installed in it may contain absolute paths that would no longer be correct. After moving a project, create a new environment, and install the packages again from the [dependency file](/learn/environment-packaging/pip/#record-and-restore-the-packages). This works reliably only if the project records which packages it needs, which is the subject of the next chapter.
+
+The [venv documentation](https://docs.python.org/3.14/library/venv.html) contains the activation commands for further shells and describes the files that are created.

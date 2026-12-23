@@ -21,11 +21,15 @@ concepts:
   - { id: changing-size-during-a-loop, title: Changing a dictionary during a loop }
 ---
 
-To find a phone number, you look up a name. You do not read the whole list from the beginning. A **dictionary** works in this way: you give a **key**, and Python finds the **value** at once, even among millions of entries.
+Lists and tuples identify their elements by position. In many cases, however, a program needs to find a value by something more meaningful: the price of a product by its name, or a customer's details by their account number. Searching a list for such information requires examining the elements one after another, and remembering that the price is "the second element" is a likely source of errors.
+
+A dictionary solves both problems. It stores associations between **keys** and **values**, and given a key, it returns the corresponding value directly. This kind of structure is known as a **mapping**. Its familiar model is a printed dictionary, in which you look up a word to find its meaning, without reading all the entries before it.
+
+Dictionaries are used throughout Python, both in ordinary programs and in the implementation of the language itself. This chapter covers the basic operations, the treatment of missing keys, and the patterns for counting and grouping that appear in many programs.
 
 ## Keys and values
 
-Write pairs of `key: value` in curly brackets.
+A dictionary is written in curly brackets as a sequence of `key: value` pairs. A value is accessed by placing its key in square brackets, where a list would have an index.
 
 <Example title="A product">
 
@@ -48,15 +52,15 @@ print(len(product))
 
 </Example>
 
-The same form, `product[key] = value`, changes an existing value or adds a new pair. Each key exists only once. If you assign to it again, the old value is replaced.
+The expression `product["price"]` returns the value associated with the key `"price"`. The two assignments have the same form but different effects. The key `"price"` already exists, so its value is replaced. The key `"colour"` does not, so a new pair is added. Each key can occur only once, which is why an assignment to an existing key never creates a duplicate.
 
-A dictionary keeps the order in which the keys were added. This is part of the language since Python 3.7.
+The output also shows that the pairs keep the order in which their keys were added. Changing the value of `"price"` did not change its place. Python has guaranteed this order since version 3.7.
 
-`dict` is another way to create one: `dict(name="Pen", price=10)`, or from pairs, `dict([("a", 1), ("b", 2)])`.
+A dictionary can also be created with the function `dict`, either from keyword arguments, as in `dict(name="Pen", price=10)`, or from a collection of pairs, as in `dict([("a", 1), ("b", 2)])`.
 
 ## Missing keys
 
-Reading a key that does not exist is an error.
+A program may request a key that the dictionary does not contain. With square brackets, this raises a `KeyError`.
 
 <Example title="No such key" raises="KeyError">
 
@@ -71,7 +75,7 @@ KeyError: 'discount'
 
 </Example>
 
-`get` gives a default value instead of an error. Without a second argument, the default is `None`.
+An exception may seem inconvenient, but it reports the problem at the place where it occurs. When the absence of a key is a normal possibility, there is an alternative. The method `get` returns the value if the key exists and a default value otherwise. If no default is specified, it returns `None`.
 
 <Example title="Reading with a default">
 
@@ -91,20 +95,17 @@ True
 
 </Example>
 
-`in` checks the **keys**, not the values.
+The second call returns 0 because the product has no discount. The dictionary itself is not modified, so the key is still absent afterwards. The operator `in` tests whether a **key** exists and does not examine the values.
 
-Which one should you use?
-
-- If the key **must** be there, use `product["price"]`. A missing price is a mistake in the data, and a `KeyError` shows it immediately.
-- If the key is **optional**, use `get` with a sensible default.
+The choice between the two forms of access should reflect the meaning of the data. If a key must be present, use square brackets. A product without a price indicates faulty data, and the `KeyError` reveals it immediately. If a key is optional, use `get` with a default that makes sense in the calculation.
 
 <Callout type="mistake" title="using get everywhere">
-`get` can hide a spelling mistake. `product.get("pirce", 0)` gives `0`, and the customer gets the product for free. An error would have been better.
+The method `get` can conceal a spelling mistake. The expression `product.get("pirce", 0)` returns 0 without any indication that something is wrong, and the customer is charged nothing. For a required key, an exception is the better outcome.
 </Callout>
 
 ## Looping over a dictionary
 
-A loop over a dictionary gives the keys. With `items`, you get the key and the value together.
+A `for` loop over a dictionary supplies its keys. In most cases, the values are needed as well, and the method `items` supplies both as pairs that can be unpacked.
 
 <Example title="Keys and values in a loop">
 
@@ -132,13 +133,15 @@ juice: 50
 
 </Example>
 
-`keys()`, `values()` and `items()` give **views**, not copies. A view always shows the present content of the dictionary. If you need a separate list, write `list(prices)`.
+The first loop receives only the names. The second unpacks each pair into `name` and `price`. When only the values are relevant, as in the sum, use `values`.
+
+The methods `keys`, `values` and `items` return objects called **views**. A view does not contain a copy of the data. It shows the current contents of the dictionary, so a later change to the dictionary is visible through an existing view. To obtain an independent list of the keys, write `list(prices)`.
 
 ## Counting and grouping
 
-These two tasks appear in almost every program that works with data.
+Many programs have to summarise a collection: how often each word occurs, or which orders belong to each customer. A dictionary is well suited to this. Each key represents a category, and its value holds the result for that category so far.
 
-To **count**, keep a number for each key.
+To **count**, the value is an integer. For every item, the program reads the current count, adds 1 and stores the new number.
 
 <Example title="How many of each?">
 
@@ -158,9 +161,9 @@ print(counts)
 
 </Example>
 
-When a colour appears for the first time, `get` gives `0`. After that, it gives the present number.
+When a colour appears for the first time, there is no entry for it yet. The call `counts.get(colour, 0)` returns 0 in that case, so the assignment stores 1. For the second red vote, `get` returns 1, and the assignment stores 2. Using `counts[colour]` on the right-hand side would raise a `KeyError` for the first occurrence of each colour.
 
-To **group**, keep a list for each key. `setdefault` gives the value of a key. If the key is missing, it first stores the default that you give.
+To **group**, the value is a list that collects the items belonging to the category. The first item in each category again requires special treatment, because the list must exist before anything can be added to it. The method `setdefault` handles this. It returns the value of a key, and if the key does not exist, it first stores the given default.
 
 <Example title="Names by city">
 
@@ -180,9 +183,13 @@ print(by_city)
 
 </Example>
 
-`Counter` and `defaultdict` make both tasks even shorter. See [The collections Module and Choosing a Structure](/learn/data-structures/collections-and-choosing/).
+When the program processes Asha, there is no entry for Pune. The method stores an empty list under that key and returns it, and `append` adds the name. When it processes Meera, the entry exists, so `setdefault` returns the existing list, and the second name is added to it. The method returns the list that is stored in the dictionary and not a copy, which is why the change is retained.
+
+These patterns are so common that the standard library provides specialised types for them. [The collections Module and Choosing a Structure](/learn/data-structures/collections-and-choosing/) introduces `Counter` and `defaultdict`.
 
 ## Removing and merging
+
+Dictionaries are often used for settings. A program has default values, and a user may replace some of them. This requires combining two dictionaries, and sometimes removing entries that are no longer needed.
 
 <Example title="pop, update and the merge operator">
 
@@ -207,12 +214,15 @@ True not set
 
 </Example>
 
-- `pop` removes a key and gives its value. With a second argument, a missing key is not an error.
-- `del settings["size"]` also removes a key, without giving the value.
-- `a | b` creates a **new** dictionary. If both have the same key, the right side wins. So write the defaults first, and the user's own values second.
-- `update` changes the dictionary itself.
+The method `pop` removes a key and returns its value. If a second argument is given, it is returned when the key does not exist. Without it, a missing key raises a `KeyError`. The statement `del settings["size"]` also removes an entry but does not return the value.
+
+The operator `|` creates a **new** dictionary that contains the entries of both operands. When a key occurs in both, the value from the right-hand operand is used. The expression `settings | user` therefore starts with the defaults and applies the user's choices to them. The last line of output shows that `settings` still has the light theme, so it was not modified by the merge.
+
+The method `update` performs the same combination in place. It changes the dictionary on which it is called and returns `None`.
 
 ## More dictionary methods
+
+The remaining methods are needed less often. The following example uses them to manage a small stock register.
 
 <Example title="fromkeys, popitem, copy and clear">
 
@@ -240,13 +250,12 @@ print(stock, saved)
 
 </Example>
 
-- `dict.fromkeys(keys, value)` creates a dictionary in which every key has the same starting value.
-- `popitem` removes the **last** added entry and gives it as a pair. It is useful when you process entries one by one until the dictionary is empty.
-- `copy` gives a new dictionary. As with lists, the values inside are shared.
-- `clear` empties the dictionary for every name that refers to it.
+The call `dict.fromkeys(keys, value)` creates a dictionary in which all keys have the same initial value. The method `popitem` removes the entry that was added **last** and returns it as a pair, which is why the cap was removed. It is useful when a program processes entries one at a time until none remain.
+
+The method `copy` creates a new dictionary with the same entries, so clearing `stock` does not affect `saved`. As with lists, the copy is shallow, and mutable values are shared between the two dictionaries.
 
 <Callout type="mistake" title="fromkeys with a list">
-`dict.fromkeys(["a", "b"], [])` does not give each key its own list. All keys share **one** list, so appending to `d["a"]` also changes `d["b"]`. For a separate list per key, use a comprehension, `{key: [] for key in keys}`, or a `defaultdict`.
+The call `dict.fromkeys(["a", "b"], [])` evaluates `[]` once and uses the resulting list as the value for **every** key. Appending to `d["a"]` therefore changes `d["b"]` as well. To create a separate list for each key, use a comprehension, `{key: [] for key in keys}`, or a `defaultdict`.
 </Callout>
 
 <Compare label="Dictionary methods">
@@ -267,7 +276,9 @@ print(stock, saved)
 
 ## What can be a key
 
-A key must be **hashable**. In practice, this means that its value can never change: numbers, strings, booleans, and tuples of such values. Python calculates a number, called a **hash**, from the key, and uses it to find the place of the value. If the key could change, Python would search in the wrong place.
+A dictionary finds a value quickly because it does not search through its entries. It calculates a number from the key, called a **hash**, and uses that number to determine where the entry is stored. Looking up a key in a dictionary with a million entries therefore takes about as long as in one with ten.
+
+This method depends on one condition. If the hash of a key could change after the entry was stored, Python would look in the wrong place and fail to find it. Keys must therefore be **hashable**: their hash must remain the same for as long as they exist. Immutable built-in types such as numbers and strings satisfy this requirement. A tuple does as well, if all of its elements are hashable. A list is mutable and does not.
 
 <Example title="A list cannot be a key" raises="TypeError">
 
@@ -285,13 +296,13 @@ TypeError: cannot use 'list' as a dict key (unhashable type: 'list')
 
 </Example>
 
-Use a tuple in place of the list. Values have no such limit, and can be anything.
+The tuple `("A", 1)` works as a key and identifies a seat by row and number. The list with the same structure is rejected. Values are not subject to any such restriction and may be of any type.
 
-Keys that are equal are the same key. `1`, `1.0` and `True` are equal, so a dictionary keeps only one of them. `1` and `"1"` are different keys, which often causes a `KeyError` after reading input as text.
+Keys are considered the same if they are equal. Since `1`, `1.0` and `True` are equal in Python, a dictionary can contain only one of them as a key. The integer `1` and the string `"1"` are not equal and are therefore different keys. This often leads to a `KeyError` when a key has been read as text but the dictionary contains numbers.
 
 ## Nested dictionaries
 
-A value can be a dictionary or a list. Data from web services usually looks like this.
+A value can itself be a dictionary or a list. Data received from web services usually has such a nested structure.
 
 <Example title="Reading nested data">
 
@@ -322,13 +333,15 @@ pen
 
 </Example>
 
-Read such an expression from left to right, one step at a time. If it fails, print each step to see where the shape is different from what you expected.
+A nested value is reached one step at a time. The expression `order["items"]` returns a list, `[0]` selects its first element, which is a dictionary, and `["name"]` returns the value stored in it. If an expression of this kind fails, evaluate it step by step and examine the type of each intermediate result.
 
-If a whole part can be missing, give `get` an empty dictionary as the default: `order.get("address", {}).get("pin")`. The second `get` is then safe. But if the key exists with the value `None`, this still fails.
+In the loop, `item` refers to one of the inner dictionaries at a time. Five pens at 10 rupees and one bag at 900 give a total of 950.
+
+Parts of such data may be missing. The expression `order.get("address", {}).get("pin")` handles this by using an empty dictionary as the default, so that the second `get` has something to work with. This covers only the case in which the key is absent. If the key exists but its value is `None`, the second call still fails.
 
 ## Changing size during a loop
 
-You can change the **values** while you loop over a dictionary. You cannot add or remove keys.
+[Loops](/learn/control-flow/loops/#changing-a-list-during-a-loop) showed that removing elements from a list during iteration produces a wrong result without any warning. Dictionaries are safer in this respect. Python detects that entries have been added or removed and raises an exception.
 
 <Example title="Removing keys in a loop" raises="RuntimeError">
 
@@ -346,4 +359,4 @@ RuntimeError: dictionary changed size during iteration
 
 </Example>
 
-Loop over a copy of the keys: `for name in list(stock):`. Or build a new dictionary with only the items you want to keep, which is usually clearer. [Comprehensions](/learn/data-structures/comprehensions/) do this in one line.
+Replacing the value of an existing key during a loop is allowed, because it does not change the set of keys. To remove entries, iterate over a separate list of the keys, as in `for name in list(stock):`. It is often clearer to build a new dictionary that contains only the entries you want to keep, and [Comprehensions](/learn/data-structures/comprehensions/) can do so in one line.

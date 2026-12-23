@@ -22,11 +22,15 @@ concepts:
 
 import SharedRows from '~/components/diagrams/SharedRows.astro';
 
-A **list** keeps items in order: the orders of a day, the lines of a file, the moves of a game. It can grow and shrink, and it is the structure you will use most in Python.
+A list is a built-in data structure that stores an ordered collection of objects. Without lists, a program would need a separate variable for each value, and it could not handle a collection whose size is unknown when the program is written. A list groups any number of related values under one name, so they can be stored, passed around and processed together.
+
+Lists have two defining characteristics. They are **ordered**, which means that every element has a position and that the same value can occur more than once. They are also **mutable**, which means that elements can be added, removed and replaced after the list has been created. These qualities make lists suitable for collections that change while a program is running, such as the contents of a shopping cart or a queue of waiting customers.
+
+Mutability is also the main difference between lists and strings, and it affects almost every operation in this chapter. For each one, it is worth asking whether it modifies the existing list or creates a new one.
 
 ## Creating and reading
 
-Write the items in square brackets. Indexes and slices work as they do for [strings](/learn/data-types/strings/#indexes-and-slices).
+A list is written as a sequence of elements in square brackets, separated by commas. An empty list is written as `[]`. Elements are accessed by index, and ranges of elements by slices, following the same rules as for [strings](/learn/data-types/strings/#indexes-and-slices).
 
 <Example title="Reading a list">
 
@@ -48,11 +52,11 @@ Pune Surat
 
 </Example>
 
-`list` makes a list from any iterable, such as a string or a `range`. An empty list is `[]`.
+The first element has index 0, and `-1` refers to the last one. The slice `cities[1:3]` creates a new list that contains the elements at positions 1 and 2. The function `list` creates a list from any iterable, here from the characters of a string.
 
-A list can contain values of different types, but one kind of item for each list is easier to use. If you want to store the name, age and city of one person together, a [tuple](/learn/data-structures/tuples-and-unpacking/) or a [dictionary](/learn/data-structures/dictionaries/) is better.
+A list may contain objects of different types, but lists are easiest to work with when all elements are of the same kind, so that each can be processed in the same way. To store different facts about one thing, such as the name, age and city of a person, a [tuple](/learn/data-structures/tuples-and-unpacking/) or a [dictionary](/learn/data-structures/dictionaries/) is more suitable.
 
-Unlike a string, a list is **mutable**. You can change it after you create it.
+Because lists are mutable, an index can also appear on the left-hand side of an assignment. This replaces the element at that position.
 
 <Example title="Changing items">
 
@@ -69,9 +73,11 @@ print(cities)
 
 </Example>
 
-Assigning to a slice replaces that part. The new part can have a different length.
+The assignment `cities[1] = "Jaipur"` replaces one element, and the length of the list stays the same. An assignment to a slice replaces a whole range, and the new range may have a different length. Here the last two elements are replaced by one. In both cases the existing list is modified. The name `cities` continues to refer to the same object.
 
 ## Adding items
+
+Elements can be added in several ways. They differ in the position of the new elements, in how many are added, and in whether the original list is modified.
 
 <Compare label="Ways to add items">
 
@@ -104,13 +110,17 @@ print(len(cart), cart[-1])
 
 </Example>
 
-The last `append` added **one** item, which is itself a list. If you wanted two separate items, `extend` was the right method.
+The most common operation is `append`, which adds a single element at the end. The method `extend` takes an iterable and adds each of its elements separately. The method `insert` places an element before a given position, and the following elements move one place to the right.
+
+The final part of the example illustrates the difference between `append` and `extend`. The call `cart.append(["tape", "glue"])` adds **one** element, which happens to be a list. The cart therefore has six elements and not seven. To add the two items separately, `extend` would have been the right choice.
 
 <Callout type="mistake" title="extending with a string">
-`cart.extend("tea")` adds three items: `'t'`, `'e'` and `'a'`. A string is an iterable of characters. Use `append("tea")` for one word.
+The call `cart.extend("tea")` adds three elements: `'t'`, `'e'` and `'a'`. A string is an iterable of characters, so `extend` adds each character. To add a single word, use `append("tea")`.
 </Callout>
 
 ## Removing items
+
+The appropriate way to remove an element depends on what you know about it. You may know its position, or you may know its value. You may also want to continue working with the element after it has been removed.
 
 <Example title="Four ways to remove">
 
@@ -140,13 +150,17 @@ John Asha
 
 </Example>
 
-- `pop` removes an item by its position, and **gives it to you**. Without a position, it takes the last one.
-- `remove` searches for a value, and removes only the **first** one. If the value is not there, you get a `ValueError`.
-- `del` removes by position or slice, and gives nothing back.
+The method `pop` removes an element by position and **returns** it. Without an argument, it removes the last one. Here the returned names are assigned to variables and displayed afterwards.
 
-Do not remove items from a list while you loop over it. [Loops](/learn/control-flow/loops/#changing-a-list-during-a-loop) explains why some items are skipped. Build a new list instead.
+The method `remove` searches for a value and removes the first element that is equal to it. The name `"Ravi"` occurred twice, so one occurrence remains. If the value is not present, `remove` raises a `ValueError`.
+
+The statement `del` removes an element by position, or a range of elements when used with a slice, and does not return anything. Finally, `clear` removes all elements but keeps the list itself.
+
+Do not remove elements from a list while a loop is iterating over it. As [Loops](/learn/control-flow/loops/#changing-a-list-during-a-loop) explains, some elements would be skipped. Create a new list with the elements you want to keep.
 
 ## Searching in a list
+
+The operator `in` tests whether a value occurs in a list. Two methods provide more information: `index` returns the position of the first occurrence, and `count` returns the number of occurrences.
 
 <Example title="Is it there, and where?">
 
@@ -168,14 +182,13 @@ True
 
 </Example>
 
-`index` gives the first position, and raises a `ValueError` if the value is missing. So check with `in` first.
+The value 82 occurs at positions 1 and 3, so `index` returns 1. If a value does not occur at all, `index` raises a `ValueError`. When its absence is possible, test with `in` first.
+
+The last line uses built-in functions that examine every element and calculate one result. They do not modify the list.
 
 ## Sorting
 
-There are two ways to sort, and the difference matters.
-
-- `items.sort()` changes the list itself.
-- `sorted(items)` leaves the list as it is, and gives you a **new** sorted list.
+A list can be sorted in two ways, and the difference between them follows directly from mutability. The method `sort` rearranges the elements of the existing list. The function `sorted` leaves its argument unchanged and returns a **new** sorted list.
 
 <Example title="sort and sorted">
 
@@ -198,13 +211,19 @@ print(marks)
 
 </Example>
 
+After the call to `sorted`, the original list still has its original order, as the second line of output shows. With `reverse=True`, the result is in descending order. The method `sort` then modifies the list itself. An operation that modifies an object directly is said to work **in place**.
+
+Use `sorted` when the original order is still needed, for example when marks must be displayed both in the order of submission and by rank. It also accepts iterables other than lists. Use `sort` when only the sorted order matters.
+
 <Callout type="mistake" title="keeping the result of sort">
-`marks = marks.sort()` destroys your data. `sort` gives `None`, so `marks` becomes `None`. The same is true for `append`, `extend`, `remove` and `reverse`. In Python, a method that changes the object normally gives `None`, to remind you that there is no new object.
+The method `sort` modifies the list in place and returns `None`. The statement `marks = marks.sort()` therefore sorts the list and then rebinds `marks` to `None`. The program loses its reference to the sorted list. Write `marks.sort()` on a line of its own, or use `marks = sorted(marks)`.
 </Callout>
 
-Use `sorted` when you still need the original order, or when the items are not in a list. [Sorting and Searching](/learn/data-structures/sorting-and-searching/) shows how to sort by any rule.
+[Sorting and Searching](/learn/data-structures/sorting-and-searching/) explains how to sort by other criteria, such as the length of a string or the price of a product.
 
 ## Reversing, copying and clearing
+
+Three further methods complete the set. They also provide a good opportunity to observe the difference between modifying a list and creating a new one.
 
 <Example title="reverse, copy and clear">
 
@@ -228,11 +247,13 @@ print(marks, backup)
 
 </Example>
 
-- `reverse` changes the list itself and gives `None`. `items[::-1]` and `reversed(items)` leave the list as it is.
-- `copy` gives a new list with the same items. Changing one list does not change the other. Inner lists are still shared, which [Shallow copies](/learn/data-structures/mutability-and-copying/#shallow-copies) explains.
-- `clear` removes every item. Other names for the same list see the empty list too. `marks = []` is different: it makes only `marks` point to a new list.
+The method `copy` creates a new list with the same elements. After that, the two lists are independent: reversing or clearing `marks` has no effect on `backup`. An assignment such as `backup = marks` would not have achieved this, because it would only have bound a second name to the same list. The copy is a **shallow** one, which means that the elements themselves are not copied. This matters when the elements are mutable, as [Shallow copies](/learn/data-structures/mutability-and-copying/#shallow-copies) explains.
 
-These are all the methods that a list has:
+The method `reverse` works in place and returns `None`. To obtain a reversed version without changing the original, use the slice `items[::-1]`, or iterate over `reversed(items)`.
+
+The method `clear` differs from the assignment `marks = []`. The method empties the existing list, so every name that refers to it sees an empty list. The assignment creates a new empty list and rebinds only the one name.
+
+The following table lists all the methods of a list, together with their return values.
 
 <Compare label="List methods">
 
@@ -252,11 +273,11 @@ These are all the methods that a list has:
 
 </Compare>
 
-The pattern is easy to remember: a method that changes the list gives `None`. Only `pop` changes the list and also gives a value. Functions such as `len`, `sum`, `min`, `max` and `sorted` are not methods, because they work with any collection. [Built-in Functions](/learn/data-structures/built-in-functions/) describes them.
+A pattern is visible in the last column. Methods that modify a list return `None`, which indicates that the change has been made to the list itself. The exception is `pop`, whose purpose is to return the removed element. Functions such as `len`, `sum` and `sorted` are not methods, because they work with many types of collection. [Built-in Functions](/learn/data-structures/built-in-functions/) describes them.
 
 ## Lists inside lists
 
-A list can contain lists. This is a simple way to store a table or a game board.
+The elements of a list can be lists themselves. This is a simple way to represent a table or a game board. Each inner list is one row.
 
 <Example title="Rows and columns">
 
@@ -282,11 +303,11 @@ for row in table:
 
 </Example>
 
-The first index chooses the row, and the second one chooses the item in that row.
+The expression `table[1][2]` is evaluated from left to right. The part `table[1]` returns the second row, which is a list, and `[2]` then selects the third element of that row. The loop processes one row at a time, so `sum(row)` calculates the total of each.
 
 ### A grid with shared rows
 
-`[0] * 3` gives `[0, 0, 0]`, so this looks like a short way to create a grid. Look what happens when one cell changes.
+The operator `*` repeats the elements of a list, so `[0] * 3` produces `[0, 0, 0]`. It is tempting to create a grid by applying it twice.
 
 <Example title="One change, three rows">
 
@@ -302,11 +323,11 @@ print(grid)
 
 </Example>
 
-There is only **one** row here. The multiplication repeated the reference to it three times.
+Only one element was assigned, but all three rows appear to have changed. The grid does not contain three rows. The inner expression `[0] * 2` creates **one** list, and the multiplication by 3 repeats the reference to that list. All three positions refer to the same object, so a change made through one is visible through the others.
 
 <SharedRows />
 
-Create a new row in each round of a loop:
+To obtain independent rows, a new list has to be created for each of them.
 
 <Example title="Separate rows">
 
@@ -325,11 +346,11 @@ print(grid)
 
 </Example>
 
-`[0] * 2` itself is safe, because a number can never change. The problem appears only when you multiply a list that contains mutable objects. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains the general rule.
+The expression `[0] * 2` is now evaluated in every iteration, and each evaluation creates a separate list. The multiplication is safe at this inner level, because its elements are integers, which cannot be modified. The problem arises only when the repeated elements are mutable. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) develops the general rule.
 
 ## The cost of list operations
 
-A list keeps its items side by side in memory, like numbered seats in a row. This makes some operations fast and others slow.
+List operations that look equally simple can require very different amounts of work. In CPython, a list stores references to its elements in adjacent positions in memory. This arrangement explains the costs shown below.
 
 <Compare label="Cost of list operations">
 
@@ -342,6 +363,10 @@ A list keeps its items side by side in memory, like numbered seats in a row. Thi
 
 </Compare>
 
-"Slow" means that the time grows with the length of the list. Programmers write this as **O(n)**. For a hundred items you will not notice it. For a million items inside a loop, you will.
+Because the positions are adjacent and of equal size, Python can calculate the location of any element from its index. Access is therefore equally fast at the beginning, in the middle and at the end. Adding an element at the end is also fast, because CPython usually keeps some free space there.
 
-If you often add and remove at the beginning, use a `deque`, described in [The collections Module and Choosing a Structure](/learn/data-structures/collections-and-choosing/). If you often ask whether a value is present, use a [set](/learn/data-structures/sets/).
+At the beginning of the list, the situation is different. To insert an element at position 0, all the others must be moved one place to the right to make room. Removing the first element requires them to be moved back. The work therefore increases with the length of the list. The same is true of a search with `in`, since Python has to compare the value with one element after another.
+
+Programmers describe work that grows in proportion to the number of elements as **O(n)**, and work that does not depend on it as **O(1)**. For a list of a hundred elements, the difference is insignificant. In a loop over a list of a million, it can determine whether a program finishes in a second or in hours.
+
+When a program frequently adds or removes elements at the beginning, use a `deque`, which [The collections Module and Choosing a Structure](/learn/data-structures/collections-and-choosing/) describes. When it frequently tests whether a value is present, use a [set](/learn/data-structures/sets/).

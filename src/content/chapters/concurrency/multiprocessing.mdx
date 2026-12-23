@@ -21,17 +21,15 @@ concepts:
   - { id: the-cost-of-a-process, title: Start-up and data transfer }
 ---
 
-Suppose you have a month of sales records. You can calculate each day's total independently and add the totals at the end. If each calculation takes several seconds of Python code, different CPU cores can help.
+In the standard build of CPython, only one thread at a time can execute Python code, so dividing a long calculation among threads does not make it faster. The [overview](/learn/concurrency/concurrency-overview/) explains the reason. The `multiprocessing` module avoids this limit by using separate processes. Each has its own interpreter, so several can calculate at the same time on different processor cores.
 
-Run each example in this chapter from a file on your computer. Save it as `main.py` and run `python main.py`. A child process needs to be able to import your functions. A browser, an interactive prompt or a notebook may be unable to do this.
+This works well when a calculation can be divided into independent parts. A month of sales records is a good example: the total for each day can be calculated without reference to any other day, and the daily totals are added at the end. The separation that makes parallel execution possible also has a cost. Processes do not share ordinary Python objects, so all input and all results must be transferred between them. Much of this chapter concerns how that transfer works and when it is worthwhile.
+
+Run each example from a file on your computer. Save it as `main.py` and execute `python main.py`. A child process has to be able to import your functions, which may not be possible in a browser, an interactive prompt or a notebook.
 
 ## A separate process
 
-Why not use threads? Because in standard Python, only one thread at a time can run Python code, so threads do not make calculations faster. The [overview](/learn/concurrency/concurrency-overview/) explains this limit. Processes avoid it. Each process is a complete, separate copy of Python, with its own memory, so each one can keep a CPU core busy.
-
-The price is that processes do not share memory. Think of two cooks in two separate kitchens: they can both cook at full speed, but if one adds salt to their pot, the other pot does not change. To share anything, they must pass it explicitly.
-
-The original process is called the **parent**. A process it starts is a **child**. Each has its own Python interpreter and its own ordinary Python objects.
+The process that starts another is called the **parent**, and the process it starts is the **child**. The `Process` class resembles `Thread` closely. You supply a target function and its arguments, call `start` to begin execution, and call `join` to wait for the end. This similarity in the interface conceals an important difference in behaviour, which the following program demonstrates by modifying a list in the child.
 
 <Example title="Whose list changed?" runtime="local">
 
@@ -62,19 +60,17 @@ Exit code 0
 
 </Example>
 
-Let us read the parts that are new:
+The child prints a list with three elements, while the parent's list still has two. If `add_sale` had run in a [thread](/learn/concurrency/threading/), both would have used the same list and the parent would have seen the change. Here the child received a **copy** of the list. The call to `append` modified the copy, which disappeared when the child ended. For the same reason, assigning to a global variable in a child does not affect the parent.
 
-- `if __name__ == "__main__":` is the main guard. The code inside it runs only when you start this file directly. The next sections explain why it is required here.
-- `mp.get_context("spawn")` chooses how the child process is created. We come back to this below.
-- `ctx.Process(target=add_sale, args=(sales,))` works like `Thread`: the function to run, and its arguments as a tuple.
+Returning the new list from `add_sale` would not help either, because `join` only waits and always returns `None`. A result must be sent back by one of the methods described later in the chapter.
 
-As with a [thread](/learn/concurrency/threading/), `start` begins the work and `join` waits for it to finish. The surprise is in the output. The child printed a list with `300`, but the parent's list is unchanged. The child received a **copy** of `sales`, and added `300` to that copy, in its own kitchen. The parent sees no change. Even if `add_sale` returned the new list, `join()` would still return `None`.
+The attribute `exitcode` shows how the child ended. Zero indicates normal completion, and an unhandled exception produces a non-zero value. The exception is not raised in the parent, so a program that uses `Process` directly must check the exit code to detect a failure.
 
-An exit code of zero means the process finished normally. An unhandled exception in the child gives a non-zero exit code. The parent must check it or use a pool that reports errors when you ask for results.
+Two parts of this program have not yet been explained: the call to `get_context("spawn")` and the condition `if __name__ == "__main__":`. Both are related to the way in which a child process is created.
 
 ## How a child starts
 
-`get_context("spawn")` gives you a set of tools that use one **start method**. Make the processes, queues and locks that work together from the same context.
+An operating system can create a process in more than one way, and `multiprocessing` calls each of these a **start method**. The choice affects how quickly the child starts and which parts of the parent's state are available to it.
 
 <Compare label="Ways to start a process">
 
@@ -86,13 +82,17 @@ An exit code of zero means the process finished normally. An unhandled exception
 
 </Compare>
 
-Windows and macOS use `spawn` by default. From Python 3.14, `fork` is no longer the default on any platform. On Linux the usual default is now `forkserver`. Older Linux examples often assume `fork` and use global data created by the parent. They can fail when you move them to another system or Python version.
+Windows and macOS use `spawn` by default. On Linux the default was `fork` until Python 3.14, which changed it to `forkserver`. The change was made because `fork` is unsafe in a process with several threads. The child receives a copy of the parent's memory, including any locks that are held at that moment, but the threads that would release them do not exist in the child.
 
-The examples choose `spawn` explicitly so you can follow the same steps on all three systems. Avoid forking a process that already has several threads.
+This history has a practical consequence. Older examples written for Linux often rely on global data that the child inherits through `fork`. Such programs can fail on another operating system or after an upgrade. Passing all the necessary data as arguments avoids the problem.
+
+`multiprocessing.get_context("spawn")` returns an object that provides the same classes as the module, all configured for one start method. The examples in this chapter request `spawn` explicitly so that they behave in the same way on every system. Queues, locks and processes that are used together should be created from the same context.
 
 ## The main guard
 
-When you run a file directly, `__name__` is `"__main__"`. Under `spawn`, the child loads the file again under another name. This is why we put the code that starts processes inside the [main guard](/learn/modules/modules-and-imports/#program-or-module).
+Under `spawn`, a child begins as a new interpreter that knows nothing about your program. To find the target function, it imports the file from which the program was started. Importing a file executes its top-level statements, as [Modules and Imports](/learn/modules/modules-and-imports/#program-or-module) explains.
+
+This creates a difficulty. If the statement that starts the child were at the top level, the child would execute it too while loading the file, and would attempt to start a child of its own. The main guard prevents this. When you run a file directly, its `__name__` is `"__main__"`. When a child loads the file, the name is different, so the guarded block is skipped.
 
 <Example title="What runs in the child?" runtime="local">
 
@@ -120,15 +120,17 @@ Finished
 
 </Example>
 
-The child can find `report` because its definition is outside the guard. It skips the lines that create a process. Without the guard, it would attempt to start another child while it was still starting up itself. Python raises a `RuntimeError` in this situation.
+`report` is defined outside the guard, so the function exists after the child has loaded the file. The statements that print messages and create the process are inside it, so only the parent executes them. The messages `Starting` and `Finished` therefore appear only once.
+
+Without the guard, Python detects that a process is being started while the current one is still initialising, and raises a `RuntimeError` in the child.
 
 <Callout type="mistake" title="putting the worker inside the guard">
-Put the **definition** of the worker at the top level of the module. Put the **call** that starts the work under the guard. Follow this rule on every platform, including Windows and macOS.
+Place the **definition** of the worker function at the top level of the module, and the code that **starts** the work inside the guard. A function defined inside the guard does not exist in a spawned child. Follow this arrangement on every platform, even where a different start method would allow the program to work without it.
 </Callout>
 
 ## What can travel to a worker
 
-To send Python objects to another process, `multiprocessing` often turns them into a sequence of bytes. This is called **serialisation**. Python's `pickle` module does this for many kinds of objects. The receiving end rebuilds the objects from the bytes.
+An object exists only in the memory of its own process, so it cannot be handed to another process directly. It must be converted into a sequence of bytes, transferred, and reconstructed on the other side. Converting an object into bytes is called **serialisation**. For this purpose `multiprocessing` uses the standard library's `pickle` module, and the operation is commonly called **pickling**.
 
 <Example title="A small job description" runtime="local">
 
@@ -149,17 +151,21 @@ False
 
 </Example>
 
-A function is usually pickled by its module and name. The other process must be able to import that module and find the name. A top-level `def` works. A lambda or a function defined inside another function usually fails with the standard pickler. The same restriction applies to the work you send to a pool, even with `fork`.
+`dumps` produces the bytes and `loads` creates an object from them. The result is equal to the original but is a different object. This explains the behaviour of the first example: the child's list was reconstructed from bytes, so it had no connection to the parent's list.
 
-Send plain data such as numbers, strings and lists. To read a file in a worker, pass its path and open it there. A live file object usually cannot be pickled.
+Serialisation also limits what can be sent. A function is not pickled as code. Only the name of its module and its own name are recorded, and the receiving process imports the module and looks up the name. A function defined with `def` at the top level can be found in this way. A lambda, or a function defined inside another function, cannot, and the standard pickler rejects it. Work submitted to a pool is subject to this rule under every start method.
+
+Objects connected to the current process are also unsuitable. An open file, for example, represents a resource that belongs to the process and generally cannot be pickled. Send the path instead, and open the file in the worker. Numbers, strings, and lists or dictionaries of such values can always be sent.
 
 <Callout type="warning" title="untrusted data">
-Loading a pickle can run code. Only unpickle data from sources you trust. Use a format such as [JSON](/learn/files/json-csv-toml/) for data that comes from a user.
+Loading a pickle can execute arbitrary code. Unpickle data only when you trust its source. For data received from users or other systems, use a format such as [JSON](/learn/files/json-csv-toml/), which describes values and cannot contain instructions.
 </Callout>
 
 ## A pool of processes
 
-Starting one process per day would create 31 processes for a month. A `Pool` lets you start a few processes and reuse them. Its `map` gives one input to each call and returns a list in input order.
+Starting a separate process for each day of a month would create 31 processes, far more than the number of cores in most computers. Each would also need time to start. A **pool** starts a fixed number of worker processes and reuses them, giving each a new job as soon as it has finished the previous one.
+
+`Pool.map` resembles the built-in `map`. It applies a function to each input, distributes the calls among the workers, and returns a list of results in the order of the inputs. The next example counts prime numbers. A prime is an integer greater than 1 with no divisors other than 1 and itself, and it is sufficient to test divisors up to the square root.
 
 <Example title="Count prime numbers in separate ranges" runtime="local">
 
@@ -197,13 +203,15 @@ if __name__ == "__main__":
 
 </Example>
 
-A prime number has no divisor from 2 up to its square root. Each worker does all the divisions for its range. Only two integers go in and one count comes back. The stop of one range is the start of the next, so no number is tested twice.
+The range from 0 to 100,000 is divided into four parts, and each is described by a tuple of two integers. The end of one range is the beginning of the next, and because `range` excludes its end, each number is tested exactly once. The jobs are processed by two workers, and the four partial counts are added in the parent.
 
-`pool.map` waits for all the results. If a worker function raises an exception, `map` reports the error to the caller. Use `with` to release the pool's resources when the work is over.
+The amount of data transferred is very small compared with the calculation. Only two integers are sent for each job and one is returned, while the worker tests 25,000 numbers. This proportion is what makes a problem suitable for multiple processes.
+
+Unlike `Process`, a pool reports failures. If the function raises an exception in a worker, `map` raises it in the parent. The `with` statement stops the workers at the end of the block, so all the results should be collected inside it. `map` satisfies this requirement, because it returns only when every result is available.
 
 ## Sending results back
 
-When workers produce several results over time, they can put them in a `multiprocessing.Queue`. It can carry picklable objects between processes. The `queue.Queue` used for threads lives in one process.
+`Pool.map` produces one result for each input. When workers run for longer and produce results at different times, a `multiprocessing.Queue` is more flexible. It has a similar interface to the `queue.Queue` used with threads, but the two are not interchangeable. The thread version exists in the memory of one process, whereas this version pickles each item and transfers it between processes.
 
 <Example title="One result per branch" runtime="local">
 
@@ -239,13 +247,15 @@ if __name__ == "__main__":
 
 </Example>
 
-Either worker may finish first. Including the branch name in the message lets the parent identify the result. We sort the pairs only for display.
+The two workers run independently, so either may finish first. Each message therefore includes the name of the branch, which allows the parent to identify it regardless of the order of arrival. The pairs are sorted only to make the output predictable.
 
-Read the results **before** joining the workers. A worker sending a large result may have to wait for the parent to read some bytes before it can finish. If the parent is waiting in `join`, both can get stuck. A timed `get` raises `queue.Empty` if no result arrives in time. Check for a failed worker instead of waiting forever for its message.
+The parent reads the results **before** it joins the workers, and this order is important. The connection between processes can hold only a limited amount of data. A worker that sends a large result may be unable to finish until the parent has read some of it. If the parent is waiting in `join` at that moment, the worker waits for the parent and the parent waits for the worker, which is a deadlock.
+
+The `timeout` in `results.get(timeout=10)` provides protection of a different kind. If a worker fails before sending its result, the parent would otherwise wait indefinitely. With a timeout, `get` raises `queue.Empty`, and the program can then investigate which worker failed.
 
 ## A pipe between two processes
 
-A `Pipe` gives you two ends of a connection. With `duplex=False`, the first end receives and the second end sends. This suits one sender talking to one receiver.
+When communication involves only two processes, a `Pipe` is a simpler and more direct option. It returns two connection objects that represent the ends of a channel. With `duplex=False`, data travels in one direction only: the first object receives and the second sends.
 
 <Example title="Send one total through a pipe" runtime="local">
 
@@ -275,11 +285,13 @@ if __name__ == "__main__":
 
 </Example>
 
-The parent closes its own copy of the sending end after the child starts. Otherwise, if the child closes without sending anything, the receiver can keep waiting because one sender is still open. Once all senders close, a read with no data left raises `EOFError`.
+The child calls `send` to transfer an object, and the parent calls `recv` to receive it. As with a queue, the object is pickled during the transfer. The connections also act as context managers, which close them at the end of the block.
+
+The statement `sender.close()` in the parent requires some explanation. After the child has started, both processes hold a copy of the sending end. A receiver learns that no more data will arrive only when **every** copy of the sending end has been closed, at which point `recv` raises an `EOFError`. If the parent kept its unused copy open and the child ended without sending anything, `recv` would continue to wait.
 
 ## Sharing a block of memory
 
-If several workers need the same large array of bytes, copying it into every job can be expensive. `SharedMemory` gives a block of bytes a name. Another process can open the same block using that name.
+Queues and pipes copy the data they transfer. For small messages this cost is insignificant, but copying an array of several hundred megabytes to each of eight workers takes considerable time and memory. `SharedMemory` provides an alternative. It allocates a block of memory that has a name, and any process that knows the name can access the same bytes.
 
 <Example title="Change one byte in a shared block" runtime="local">
 
@@ -315,16 +327,18 @@ if __name__ == "__main__":
 
 </Example>
 
-Here the parent finishes writing before the child starts and waits for it to finish before reading. If two workers must write, give them separate parts of the block or protect changes with a process lock.
+Only the name of the block is sent to the child. The child opens the block and changes the second byte, and the parent then sees the new value, because both are using the same memory. This differs from the first example of the chapter, where each process had its own list.
 
-Each process calls `close` on its own handle. One process, usually the creator, calls `unlink` once when the block is no longer needed. On Windows, the system removes the block when the last handle closes.
+The shared block contains raw bytes and not Python objects, so it suits numerical data more than lists and dictionaries. Libraries such as NumPy can treat such a block as an array.
+
+Sharing memory also brings back the need for coordination. This example is safe because the parent writes before the child starts, and reads only after it has ended. If several workers write at the same time, give each its own section of the block or protect the changes with a process lock.
+
+The block must also be released explicitly. Each process calls `close` when it has finished using the block. One process, normally the creator, then calls `unlink` once to remove the block itself. Placing these calls in `finally` ensures that they run after an error. On Windows, the system removes the block when the last process closes it.
 
 ## The cost of a process
 
-For each job, consider how much time goes into starting workers, importing modules, copying data, doing the calculation and sending the result back.
+Using several processes does not automatically make a program faster. The total time includes starting the interpreters, importing modules in each of them, pickling and transferring the inputs, performing the calculation, and returning the results. Only the calculation benefits from additional cores. The rest is additional work that a simple loop does not have.
 
-- Sending one number at a time to a worker to square it will usually cost more than squaring it yourself.
-- Sending a range of a million numbers as two bounds can be cheap, even when the calculation is expensive.
-- Reuse the same pool across batches. If the work is mostly waiting for a service, try threads first.
+The relationship between calculation and transfer is therefore more important than the number of jobs. Sending a million integers to workers one at a time to be squared will almost certainly be slower than squaring them in a loop, because each transfer costs far more than the multiplication. Sending the two ends of a range that requires a second of calculation is efficient, because the transfer is negligible by comparison. If your jobs are very small, combine them into larger ones. If the program processes several batches, keep the same pool, so that the start-up cost is paid only once.
 
-Compare the complete run with an ordinary loop on the same data. Even the prime example above may run faster in one process for that small input. For a new program that needs a pool, the next chapter shows a common interface for [threads and processes](/learn/concurrency/concurrent-futures/).
+Compare the complete run with an ordinary loop on realistic data before accepting the additional complexity. Even the prime example may run faster in a single process, since its input is small. If the program spends most of its time waiting for a service, threads are more suitable. When you do need a pool, the next chapter presents a common interface for [threads and processes](/learn/concurrency/concurrent-futures/), which is the recommended starting point for most new programs.

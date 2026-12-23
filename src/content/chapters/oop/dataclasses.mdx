@@ -21,9 +21,13 @@ concepts:
   - { id: which-container, title: Comparison with other types }
 ---
 
-Many classes mainly store values. For each of them, you write the same three methods: `__init__`, `__repr__` and `__eq__`. Every attribute appears again and again. If you add one, you must change all three places. A **dataclass** writes these methods for you.
+Many classes exist mainly to hold data. A product has a name and a price, and an order line has a product and a quantity. For such a class, the same methods are needed again and again: an initialiser that stores the values, a `__repr__` that displays them, and an `__eq__` that compares them. Writing these by hand is repetitive, and it is easy to forget one of them when a new attribute is added.
+
+A **dataclass** generates these methods automatically. You state which fields the class has, and Python derives the methods from this list. In every other respect, a dataclass is an ordinary class, which can also contain methods and properties of its own.
 
 ## Less to write
+
+A dataclass is an ordinary class definition with the decorator `@dataclass` above it. In its body, each **field** is declared by a name, a colon and a type.
 
 <Example title="A class in four lines">
 
@@ -52,9 +56,9 @@ True
 
 </Example>
 
-Each line such as `name: str` defines a **field**. Read it as "an attribute called `name`, which should hold a `str`". There is no `=` and no value: the value comes later, when an object is created.
+The line `name: str` declares that instances have an attribute `name`, which is expected to contain a string. The notation after the colon is a [type hint](/learn/typing/type-hints-basics/). No value is given here, because the values are supplied when an object is created.
 
-The decorator `@dataclass` reads the fields, and writes three methods for you. Without it, you would have to type this yourself:
+The decorator reads the fields and adds three methods to the class. Written by hand, they would look approximately like this:
 
 ```python
 class Product:
@@ -69,15 +73,13 @@ class Product:
         return (self.name, self.price) == (other.name, other.price)
 ```
 
-That is why `Product("pen", 10)` works, why `print(pen)` shows the values, and why two products with the same values are equal. A normal class would print something like `<Product object at 0x...>`, and `==` would be `False`.
+The actual version of `__eq__` additionally verifies that both objects have the same class. The example shows the effect of all three methods. The object is created with two arguments, displayed with its field names, and equal to another product with the same values.
 
-Apart from this, it is a normal class. You can add methods and properties, and use inheritance.
-
-The part after the colon is a type hint. It is required for a field, but Python does **not** check it. `Product(5, "ten")` creates an object without an error. A name without a type, such as `count = 0`, is not a field but a simple class attribute.
+Two properties of type hints are important here. They are **required**, because a name without a type, such as `count = 0`, is treated as an ordinary class attribute and not as a field. They are **not checked**, however. The call `Product(5, "ten")` creates an object without any error.
 
 ## Fields and defaults
 
-A field can have a default value. As with function parameters, fields with a default come last.
+A field can have a default value, which makes the corresponding argument optional. It is written after the type.
 
 <Example title="Default values">
 
@@ -106,11 +108,13 @@ Task(title='Write report', minutes=30, done=True)
 
 </Example>
 
-If a field without a default follows one with a default, you get a `TypeError` when the class is defined.
+The call specifies the title and one of the optional fields, and the duration receives its default of 30 minutes. The method `finish` is an ordinary method, which shows that a dataclass can contain behaviour as well as data.
+
+The order of the fields determines the order of the parameters of `__init__`. The same rule applies as for functions: fields without a default must come before fields with one. A violation raises a `TypeError` when the class is defined.
 
 ## A list as a default
 
-A list as a default value would be shared by all objects, as you know from [functions](/learn/functions/function-arguments/#mutable-default-arguments) and [class attributes](/learn/oop/attributes-and-methods/#the-shared-list). Dataclasses do not allow it:
+A mutable default value would be shared by all instances, as you have seen with [functions](/learn/functions/function-arguments/#mutable-default-arguments) and [class attributes](/learn/oop/attributes-and-methods/#the-shared-list). Dataclasses detect the most common cases and reject them.
 
 <Example title="Refused for a good reason" raises="ValueError">
 
@@ -129,7 +133,7 @@ ValueError: mutable default <class 'list'> for field items is not allowed: use d
 
 </Example>
 
-The message contains the solution. `default_factory` is a function that is called for **each new object**:
+The message names the solution, `default_factory`. It is a function that is called for each new object and returns the default value for it. It is specified by means of the function `field`.
 
 <Example title="A new list for each cart">
 
@@ -157,11 +161,13 @@ Cart(owner='Ravi', items=[])
 
 </Example>
 
-Write `list` without brackets, because you give the function itself. `field` has other options too. For example, `field(repr=False)` hides a password or a very long value in the output.
+When a cart is created without items, the generated initialiser calls `list()`, which returns a new empty list. The two carts therefore have separate lists. Note that `list` is written without parentheses, because the function itself is being passed.
+
+The function `field` accepts further options. For example, `field(repr=False)` excludes a field from the output of `__repr__`, which is appropriate for a password or a very long value.
 
 ## Checks and calculated fields
 
-`__post_init__` runs directly after the created `__init__`. It is the place for checks and for values that depend on other fields.
+Because `__init__` is generated, there is no obvious place for additional steps such as validation. For this purpose, the generated initialiser calls the method `__post_init__`, if it exists, after it has assigned all the fields.
 
 <Example title="Checking and calculating">
 
@@ -196,11 +202,13 @@ quantity must be at least 1, got 0
 
 </Example>
 
-`init=False` means that `total` is not a parameter. But be careful: `total` becomes wrong if somebody changes `quantity` later. A [property](/learn/oop/properties/#a-property-that-calculates) does not have this problem. A stored value is safe only when the object cannot change, which is the next topic.
+The method first checks the quantity and then calculates the total. The field `total` is declared with `field(init=False)`, so it is not a parameter of the initialiser, but it is still displayed and compared like the others.
+
+A stored total has a weakness. If the quantity is changed later, the total is not updated. A [property](/learn/oop/properties/#a-property-that-calculates), which is calculated each time it is read, avoids this problem. Storing a derived value is safe if the object cannot change, which the next section makes possible.
 
 ## Objects that do not change
 
-With `frozen=True`, the fields cannot be changed after the creation.
+With the argument `frozen=True`, the fields of an object can no longer be assigned after its creation.
 
 <Example title="A frozen point" raises="FrozenInstanceError">
 
@@ -227,13 +235,15 @@ dataclasses.FrozenInstanceError: cannot assign to field 'x'
 
 </Example>
 
-A frozen dataclass also gets a matching `__hash__`. So you can use its objects in sets and as dictionary keys. Choose `frozen=True` for values such as points, dates, settings and amounts of money. Nobody can change them by accident.
+The attempt to change `x` raises an exception. In return, the objects are [hashable](/learn/data-structures/dictionaries/#what-can-be-a-key), because the decorator also generates a `__hash__` method from the fields. They can be stored in a set or used as dictionary keys. The set in the example contains only one point, because the two are equal. All the fields must themselves be hashable for this to work.
 
 <Callout type="note" title="frozen is shallow">
-Only the fields are protected, not the objects in them. If a field contains a list, `cart.items.append("pen")` still works. Use a tuple for a field that must not change at all.
+Only the assignment to fields is prevented. An object to which a field refers can still be modified if it is mutable, so `cart.items.append("pen")` would work. Use a tuple for a sequence that must not change.
 </Callout>
 
 ## Useful options
+
+The decorator accepts several arguments that modify the generated class.
 
 <Compare label="Options of dataclass">
 
@@ -274,9 +284,13 @@ Version(major=2, minor=7) Version(major=3, minor=14)
 
 </Example>
 
-A normal class would silently accept `mayor` as a new attribute. `slots` and `kw_only` are available from Python 3.10. [Memory Usage](/learn/performance/memory-usage/) explains what slots are.
+With `order=True`, objects are compared field by field, like tuples. The order of the fields therefore determines the criterion: versions are compared by `major` first and then by `minor`.
+
+The option `slots=True` restricts the attributes to the declared fields. The misspelled name `mayor` raises an exception, whereas an ordinary class would create a new attribute without any warning. The options `slots` and `kw_only` have been available since Python 3.10. [Memory Usage](/learn/performance/memory-usage/) explains slots in more detail.
 
 ## Helpers for dataclasses
+
+The module `dataclasses` also contains functions that work with existing objects. The function `replace` creates a copy in which some fields have different values. The function `asdict` converts an object to a dictionary.
 
 <Example title="To a dictionary, and a changed copy">
 
@@ -306,9 +320,13 @@ Settings(theme='light', size=20)
 
 </Example>
 
-`replace` creates a copy with some changes. This is the normal way to "change" a frozen object. `asdict` also converts dataclasses inside other dataclasses.
+The original settings are not modified by `replace`, which makes it the usual way to obtain a changed version of a frozen object. The dictionary produced by `asdict` can be passed to `json.dumps`. It includes any dataclasses nested inside the object, which are converted as well.
+
+The last line performs the reverse operation. The dictionary read from JSON is [unpacked](/learn/functions/function-arguments/#unpacking-in-a-call) into keyword arguments, and the missing field receives its default value.
 
 ## Which container
+
+Python offers several ways to group related values, and the dataclass is only one of them.
 
 <Compare label="Types for data that belongs together">
 
@@ -323,4 +341,4 @@ Settings(theme='light', size=20)
 
 </Compare>
 
-A dataclass does not check types. If wrong data can arrive, check it in `__post_init__`, or use the library [Pydantic](/learn/libraries/popular-libraries/), which does this from the type hints. [Type Hint Basics](/learn/typing/type-hints-basics/) covers `TypedDict`.
+A dataclass is a good default when the fields are known in advance. It does not verify the types of its values, so data from outside the program must be checked, either in `__post_init__` or with the library [Pydantic](/learn/libraries/popular-libraries/), which performs validation based on the type hints. [Type Hint Basics](/learn/typing/type-hints-basics/) covers `TypedDict`.

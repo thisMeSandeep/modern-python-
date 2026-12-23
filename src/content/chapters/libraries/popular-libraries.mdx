@@ -23,31 +23,33 @@ concepts:
   - { id: notebooks-machine-learning-and-images, title: 'Jupyter, scikit-learn, PyTorch and Pillow' }
 ---
 
-The **Python Package Index**, PyPI, holds several hundred thousand projects. A small number of them appear in job descriptions, tutorials and other people's code again and again. This chapter tells you what each of these is for and shows a few lines of the code. Use it as a map. Each library has its own documentation, which teaches it properly.
+The standard library covers many common tasks, but not all of them. For websites, large tables, charts or machine learning, most programmers use **third-party libraries**, which are developed independently of Python and installed separately. The **Python Package Index**, or PyPI, contains several hundred thousand projects, and a beginner cannot easily tell which of them are important.
 
-The NumPy, pandas, Matplotlib and Pydantic examples run here in the browser. The first run takes longer, because the library has to load. For the others, save the code as `main.py` and run it on your computer with `uv run --with requests main.py`, using the package named in the text. [uv](/learn/environment-packaging/uv/) then installs the package in a separate environment.
+A relatively small number appear again and again in job descriptions, tutorials and existing programs. This chapter explains what each of them is for, shows a short example of the most important ones, and describes when a simpler solution is sufficient. It is an overview and not a course in each library. For actual work, use the documentation of the library concerned.
+
+The examples for NumPy, pandas, Matplotlib and Pydantic run in the browser. The first run takes longer, because the library has to be loaded. Save the others as `main.py`, and run them on your computer with a command such as `uv run --with requests main.py`, using the package named in the text. The tool [uv](/learn/environment-packaging/uv/) then installs the package in a separate environment.
 
 ## Before you install
 
-Every package you add is code that you trust, update and depend on. Start with the [standard library](/learn/stdlib/stdlib-tour/). If it needs a lot of extra work for your task, look for a library and check these points.
+Every additional package is code that your program depends on. It has to be updated, it may contain errors or security problems, and its development may end. Begin with the [standard library](/learn/stdlib/stdlib-tour/). If the task would require a considerable amount of additional work, search for a library and examine the following points.
 
-- **Maintenance.** When was the last release? Do the maintainers answer bug reports?
-- **Documentation.** Can you find your own task in it within a few minutes?
-- **Dependencies and size.** A small script may not be worth fifty extra packages.
-- **Licence.** Does it allow the use you have in mind, such as a commercial product?
-- **Python version and type hints.** Does it support your version? Does it help your [type checker](/learn/typing/static-type-checking/)?
+- **Maintenance.** When was the last version released, and do the developers respond to reported problems?
+- **Documentation.** Can you find instructions for your own task within a few minutes?
+- **Dependencies and size.** For a small script, fifty additional packages may be out of proportion.
+- **Licence.** Does it permit the intended use, for example in a commercial product?
+- **Python version and type hints.** Does the library support your version, and does it provide information for a [type checker](/learn/typing/static-type-checking/)?
 
-The number of downloads tells you that many people use a package. It does not tell you that the package suits your task.
+A high number of downloads shows that a package is widely used. It does not show that the package is suitable for your task.
 
 <Callout type="warning" title="check the name before you install">
 Anyone can publish on PyPI, and some harmful packages have names that differ from a popular one by a single letter. Copy the install command from the project's own documentation. The install name can also differ from the import name. You install `beautifulsoup4` and import `bs4`. You install `pillow` and import `PIL`.
 </Callout>
 
-A new major version, such as 2.0 after 1.9, can remove functions you use. Read the release notes and run your tests before you upgrade. A [lock file](/learn/environment-packaging/uv/#resolve-and-install) keeps the versions the same until you decide to change them.
+A new major version, such as 2.0 after 1.9, may remove functions that your program uses. Before an update, read the release notes and run your tests. A [lock file](/learn/environment-packaging/uv/#resolve-and-install) ensures that versions change only when you decide to change them.
 
 ## Calling an API
 
-Many services give out their data over HTTP, the protocol that browsers use. **Requests** is the best-known library for this. This program asks PyPI about a package and reads the [JSON](/learn/files/json-csv-toml/) reply.
+Many services make their data available to programs over HTTP, the protocol that browsers also use. Such an interface is called a **web API**. The best-known library for sending HTTP requests is **Requests**. The following program asks PyPI for information about a package. The reply is in [JSON](/learn/files/json-csv-toml/) format.
 
 <Example title="Ask PyPI about a package" runtime="local">
 
@@ -65,9 +67,9 @@ Python HTTP for Humans.
 
 </Example>
 
-Always give a `timeout`. Without one, the program can wait forever for a server that does not answer. `raise_for_status` raises an exception for a reply such as 404, so that you do not read an error page as data.
+The method `json` converts the reply into dictionaries and lists, from which the program selects the description. Two details should be part of every such program. The argument `timeout` limits the waiting time. Without it, Requests may wait indefinitely for a server that does not reply. The method `raise_for_status` raises an exception for an unsuccessful status such as 404, so that an error page is not processed as if it were data.
 
-**Beautiful Soup** finds the parts you want in an HTML page.
+Some information is available only as a web page. **Beautiful Soup** reads HTML and finds particular elements in it.
 
 <Example title="Take the prices out of a page" runtime="local">
 
@@ -92,6 +94,8 @@ Rs 150
 
 </Example>
 
+The expression `"li.book b"` is a CSS selector. It finds every `b` element inside a list item of the class `book`. The library only analyses the text. To obtain the page from the internet, a library such as Requests is needed in addition.
+
 <Compare label="HTTP and web pages">
 
 | Library | Choose it when | Think again when |
@@ -103,11 +107,11 @@ Rs 150
 
 </Compare>
 
-HTTPX shows why maintenance matters. In 2026, when it was seeing little activity, the team behind Pydantic began to publish a continuation called [HTTPX2](https://pypi.org/project/httpx2/). Some projects already recommend the new package. Look at the release history of both before you choose one for a new project.
+HTTPX is an example of why the maintenance of a project should be examined. In 2026, when there was little activity in the project, the team behind Pydantic began to publish a continuation called [HTTPX2](https://pypi.org/project/httpx2/). Some projects already recommend the new package. Compare the release history of both before choosing one for a new project.
 
 ## Building a web application
 
-A **web framework** receives a request, calls one of your functions and sends back what it returns. In **FastAPI**, the type hints decide how the request is read. The example needs `fastapi` and `httpx2`. `TestClient` calls the application directly, so there is no server to start.
+A web application receives requests and returns responses. A **web framework** handles the technical part of this. It interprets each request, calls the appropriate function of your program and converts the result into a response. In **FastAPI**, type hints determine how the data of a request is interpreted. The example requires the packages `fastapi` and `httpx2`. The class `TestClient` calls the application directly, so no server has to be started.
 
 <Example title="An address that returns an order" runtime="local">
 
@@ -135,7 +139,7 @@ print(client.get("/orders/abc").status_code)
 
 </Example>
 
-The hint `number: int` turned the text `42` into an integer. For `abc`, FastAPI refused the request with the status 422, and `read_order` was not called.
+The decorator connects the function with an address, in which `{number}` is a variable part. The hint `number: int` has an effect here, because FastAPI reads it while the program is running. The text `42` is converted to an integer. For `abc`, this is impossible, so FastAPI replies with the status 422, which indicates invalid data, and `read_order` is not called.
 
 <Compare label="Web frameworks">
 
@@ -150,7 +154,7 @@ The hint `number: int` turned the text `42` into an integer. For `abc`, FastAPI 
 
 ## Arrays and tables
 
-**NumPy** gives you an array whose items all have the same type. One expression works on every item, and the loop runs in compiled code.
+Calculations with large amounts of data are slow in ordinary Python loops, because every number is a separate object. **NumPy** provides an array whose elements all have the same type and are stored compactly. An operation applies to all the elements at once, and the loop is executed in compiled code.
 
 <Example title="Change every price at once">
 
@@ -171,9 +175,9 @@ print(prices.mean())
 
 </Example>
 
-`prices > 100` gives an array of true and false values. Using it as an index keeps the items where the value is true. [Going Beyond Pure Python](/learn/performance/beyond-pure-python/#working-on-whole-arrays) looks at the speed.
+The expression `prices > 100` produces an array of Boolean values, one for each price. If this array is used as an index, only the elements for which the value is true are selected. [Going Beyond Pure Python](/learn/performance/beyond-pure-python/#working-on-whole-arrays) examines the speed of such operations.
 
-**pandas** works with tables. A table is called a **DataFrame**, and each column has a name.
+Data often has the form of a table with named columns of different types. **pandas** is intended for this. Its table is called a **DataFrame**.
 
 <Example title="Total sales per shop">
 
@@ -197,9 +201,9 @@ Name: amount, dtype: float64
 
 </Example>
 
-The column contains decimal numbers, because pandas stored the missing amount as a special float value, `NaN`. Replacing it with zero is a decision about your data. Sometimes a missing amount should stop the report.
+The method `groupby` forms a group for each shop, and `sum` adds the amounts in each. One amount is missing, and pandas represents it by the special float value `NaN`, which stands for "not a number". This is why the column contains floats. The program replaces the missing value with zero. This is a decision about the meaning of the data and not a technical necessity. In some reports, a missing amount should be treated as an error.
 
-**Polars** does similar work with a different style. You describe the whole query first, and Polars arranges the steps and uses several cores.
+**Polars** performs similar tasks in a different style. A query can first be described as a whole. Polars then optimises the sequence of the steps and distributes the work over several processor cores.
 
 <Example title="A query in Polars" runtime="local">
 
@@ -224,6 +228,8 @@ print(totals.to_dicts())
 
 </Example>
 
+The method `lazy` begins the description, and nothing is calculated until `collect` is called. The amount of 45 is excluded by the filter, so the total for shop A is 120.
+
 <Compare label="Numbers and tables">
 
 | Library | Choose it when | Think again when |
@@ -236,7 +242,7 @@ print(totals.to_dicts())
 
 ## Drawing a chart
 
-**Matplotlib** is the library that many other Python chart libraries build on. Run the example to see the chart below the code.
+**Matplotlib** is the basis of many Python libraries for charts. When the example is run, the chart appears below the code.
 
 <Example title="Visitors in a week">
 
@@ -255,15 +261,15 @@ plt.show()
 
 </Example>
 
-The line rises from 42 visitors on Monday to 90 on Friday, with a small drop on Tuesday. Try `axes.bar(days, visitors)` in place of the call to `plot`.
+The function `subplots` creates the figure and a pair of axes, on which the data is drawn. The line rises from 42 visitors on Monday to 90 on Friday, with a slight decrease on Tuesday. For a bar chart, replace the call of `plot` with `axes.bar(days, visitors)`.
 
-- **Matplotlib** gives you control over every part of a chart for a report or a paper.
-- **Seaborn** is built on Matplotlib. It draws common statistical charts from a DataFrame in one call.
-- **Plotly** makes charts for a web page. The reader can zoom, and can point at a value to see it.
+- **Matplotlib** provides control over every detail of a chart and is suitable for reports and publications.
+- **Seaborn** is based on Matplotlib and creates common statistical charts from a DataFrame with a single call.
+- **Plotly** creates interactive charts for web pages. Readers can enlarge a section and display individual values.
 
 ## Checking data from outside
 
-A type hint does not check anything when the program runs. **Pydantic** uses the hints of a class to check and convert the data you give it. This is useful for data that comes from a form, a file or another service.
+Python does not check [type hints](/learn/typing/type-hints-basics/#python-does-not-check-them) while a program is running. For data from a form, a file or another service, however, such a check is necessary, because the program has no control over it. **Pydantic** uses the hints of a class to validate data and to convert it where appropriate.
 
 <Example title="A good order and a bad one">
 
@@ -293,11 +299,13 @@ quantity - Input should be greater than 0
 
 </Example>
 
-The text `"3"` became the integer 3. The second call reported both problems together. For objects that your own code creates, a [dataclass](/learn/oop/dataclasses/) is simpler and faster.
+In the first call, the text `"3"` is converted to the integer 3. In the second, the item is missing and the quantity violates the condition `gt=0`, which means "greater than 0". Pydantic does not stop at the first problem but reports both, which is helpful if the messages are displayed to a user.
+
+Validation takes time. For objects that are created only by your own code, a [dataclass](/learn/oop/dataclasses/) is simpler and faster.
 
 ## Working with a database
 
-**SQLAlchemy** lets you describe tables as classes and build queries in Python. This is called an **ORM**, an object-relational mapper. The same code can work with SQLite, PostgreSQL and other databases.
+Programs communicate with most databases in the language SQL, whereas the program itself works with objects. An **object-relational mapper**, or **ORM**, connects the two. It represents tables as classes and rows as objects. The best-known in Python is **SQLAlchemy**, which supports SQLite, PostgreSQL and other databases with largely the same code.
 
 <Example title="Save two books and find the cheap one" runtime="local">
 
@@ -332,13 +340,15 @@ with Session(engine) as session:
 
 </Example>
 
-- **SQLAlchemy** helps when an application has many related tables. For a few queries on a local file, [sqlite3](/learn/stdlib/sqlite/) needs no installation. You still need to understand the SQL that an ORM sends.
-- **Alembic** works with SQLAlchemy. When you add a column to a class, Alembic keeps a small script that makes the same change in every copy of the database. Such a change is called a **migration**.
-- **redis-py** connects to Redis, a separate server that keeps data in memory. Applications use it for results that several processes share, and for queues. For one process, [a cache decorator](/learn/functional/functools-and-operator/#storing-results) may be enough.
+The class `Book` describes a table with three columns. A `Session` manages the changes and saves them with `commit`. The query is constructed from Python expressions, which SQLAlchemy translates into SQL.
+
+- **SQLAlchemy** is useful for applications with many related tables. For a few queries to a local file, [sqlite3](/learn/stdlib/sqlite/) from the standard library is sufficient. An ORM does not make knowledge of SQL unnecessary, since inefficient queries can be recognised only by examining the SQL that is sent.
+- **Alembic** complements SQLAlchemy. If a column is added to a class, the existing databases must be changed accordingly. Alembic records such a change, called a **migration**, in a small script that can be applied to every copy of the database.
+- **redis-py** provides access to Redis, a separate server that holds data in memory. It is used for results that several processes share, and for queues. Within a single process, [a cache decorator](/learn/functional/functools-and-operator/#storing-results) is often sufficient.
 
 ## Command-line tools
 
-In [Command-Line Programs](/learn/stdlib/system-and-cli/) you described each option to `argparse`. **Typer** reads them from the function's parameters. **Click**, the older library that Typer grew from, uses decorators for the same job.
+With `argparse`, as described in [Command-Line Programs](/learn/stdlib/system-and-cli/), every argument has to be defined individually. **Typer** derives the arguments from the parameters of a function and their type hints. **Click**, an older library whose design Typer follows, uses decorators for this purpose.
 
 <Example title="Options from type hints" runtime="local">
 
@@ -358,9 +368,9 @@ if __name__ == "__main__":
 
 </Example>
 
-Run `uv run --with typer main.py Asha --copies 2`. The program prints `To Asha` twice. With `--copies many` it reports an invalid value, and `--help` shows the docstring.
+A parameter without a default value becomes a required argument, and one with a default value becomes an option. The command `uv run --with typer main.py Asha --copies 2` displays `To Asha` twice. For `--copies many`, the program reports an invalid value, and `--help` displays a help text that includes the docstring.
 
-**Rich** writes tables, colours and progress bars in the terminal.
+**Rich** formats output in the terminal, for example with tables, colours and progress bars.
 
 <Example title="A table in the terminal" runtime="local">
 
@@ -388,13 +398,15 @@ Console().print(table)
 
 </Example>
 
-Choose `argparse` for a script that should run without installing anything. Click and Typer save work when a tool has many commands. Use Rich for text that a person reads. If another program reads the output, keep it plain.
+The widths of the columns are determined automatically, and the numbers are aligned to the right.
+
+Use `argparse` for scripts that should run without any installation. Click and Typer reduce the effort for tools with many commands. Rich is intended for output that is read by people. If another program processes the output, use plain text.
 
 ## Tools for developers
 
-These packages work on your code. Your program does not import them, so put them in a [dependency group](/learn/environment-packaging/pyproject-toml/#three-kinds-of-dependency).
+The following packages are used during development and are not imported by the finished program. They therefore belong in a [dependency group](/learn/environment-packaging/pyproject-toml/#three-kinds-of-dependency).
 
-**pytest** runs functions whose names start with `test_` and reports every `assert` that fails. Save this as `test_fee.py`.
+**pytest** executes automated tests. It finds functions whose names begin with `test_` and reports every `assert` statement that fails. Save the following example as `test_fee.py`:
 
 ```python
 import pytest
@@ -409,17 +421,17 @@ def test_fee(days, expected):
     assert fee(days) == expected
 ```
 
-Run `uv run --with pytest pytest -q test_fee.py`. It reports `3 passed`, one for each pair of values. The standard library has `unittest`, which needs more code for the same test.
+The decorator `parametrize` executes the test once for each pair of values. The command `uv run --with pytest pytest -q test_fee.py` therefore reports `3 passed`. The standard library contains `unittest` for the same purpose, but it usually requires more code.
 
-- **Ruff** finds common mistakes and formats the code. Try `uvx ruff check .` and `uvx ruff format .` in a project. It can replace several older tools.
-- **mypy** and **Pyright** check type hints without running the program. Pylance, the Python support in VS Code, is built on Pyright. [Static Type Checking in Practice](/learn/typing/static-type-checking/) compares them.
-- **pre-commit** runs chosen checks each time someone makes a Git commit, so that a mistake is found before it is shared.
+- **Ruff** finds common mistakes and formats code consistently. In a project, use `uvx ruff check .` and `uvx ruff format .`. It can replace several older tools.
+- **mypy** and **Pyright** check type hints without running the program. Pylance, the Python support in VS Code, is based on Pyright. [Static Type Checking in Practice](/learn/typing/static-type-checking/) describes how such checkers are used.
+- **pre-commit** executes selected checks before every Git commit, so that mistakes are found before the code is shared.
 
 ## Notebooks, machine learning and images
 
-- **Jupyter** gives you a **notebook**, a page that mixes code, results, charts and notes. It suits exploring data. Cells can run in any order, so move code that you want to keep into a module.
-- **scikit-learn** offers the classical methods of machine learning, such as predicting a price from past sales or grouping similar customers. Start here for data in a table.
-- **PyTorch** builds and trains neural networks, usually on a graphics processor. It is a large installation, and many tasks with tables do not need it.
+- **Jupyter** provides **notebooks**, documents that combine code, results, charts and text. They are well suited to exploring data. The individual sections of code can be executed in any order, which can lead to results that are difficult to reproduce. Move code that is to be kept into a module.
+- **scikit-learn** contains the classical methods of machine learning, for example for predicting a price from earlier sales or for grouping similar customers. For data in tables, it is a good starting point.
+- **PyTorch** is used to construct and train neural networks, usually on a graphics processor. The installation is large, and many tasks with tables do not require it.
 - **Pillow** opens, resizes, crops and saves images.
 
-You will meet many libraries that are not in this list. The same questions apply to all of them. What does it save you from writing? Who maintains it? How difficult would it be to remove it later?
+There are many other useful libraries, and new ones appear constantly. The questions for evaluating them remain the same: how much work the library saves, who maintains it, and how difficult it would be to replace it later.

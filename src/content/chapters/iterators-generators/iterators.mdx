@@ -22,9 +22,13 @@ concepts:
 
 import IteratorProtocol from '~/components/diagrams/IteratorProtocol.astro';
 
-A `for` loop works with a list, a string, a dictionary and a file. These are very different objects. How does the loop know how to get the next item? All of them follow the same small agreement, the **iteration protocol**.
+A `for` loop works with lists, strings, dictionaries, files and many other objects, although these store their data in entirely different ways. A list holds all its elements in memory, whereas a file supplies its lines as they are read. The loop does not need to know about these differences, because all of these objects follow the same rules.
+
+These rules are called the **iteration protocol**. This chapter explains how it works, how to apply it directly, and how to define objects of your own that can be used in loops. It also explains why some objects can be iterated over only once, a frequent cause of unexpectedly missing data.
 
 ## What a for loop does
+
+The protocol involves two built-in functions. The function `iter` accepts an object such as a list and returns an **iterator**, which keeps track of the current position. The function `next` accepts the iterator and returns the next item. When no items remain, `next` raises the exception `StopIteration`.
 
 <Example title="A for loop, and the same by hand">
 
@@ -52,19 +56,15 @@ milk
 
 </Example>
 
-The loop does three things:
-
-1. It calls `iter(drinks)`, and gets an **iterator**.
-2. It calls `next(iterator)` again and again. Each call gives one item.
-3. When nothing is left, `next` raises `StopIteration`. The loop catches it and ends.
+The two loops are equivalent. The second one performs explicitly what a `for` loop does internally. It obtains an iterator, requests one item after another, and ends when `StopIteration` is raised.
 
 <IteratorProtocol />
 
-So `StopIteration` is not really an error. It is the signal for "finished".
+The exception `StopIteration` does not indicate a mistake. It is the agreed signal that there are no more items, and a `for` loop handles it automatically.
 
 ## Using next yourself
 
-You can call `next` directly, for example to take the first line of a file separately:
+Calling `next` directly is useful when one item has to be treated differently from the rest. The first line of a table, for example, contains the names of the columns.
 
 <Example title="First the heading, and then the rest">
 
@@ -89,33 +89,33 @@ nothing left
 
 </Example>
 
-The loop continues where `next` stopped. The second argument of `next` is a default value. With it, there is no `StopIteration` at the end. A common use is to find the first match:
+The call `next(lines)` retrieves the first line. The loop then uses the same iterator, which has already advanced, and therefore begins with the second line. After the loop, the iterator has no more items. The second argument of `next` is a default value that is returned in this case, so no exception is raised.
+
+This form of `next` provides a concise way to find the first item that satisfies a condition:
 
 ```python
 first_active = next((user for user in users if user.active), None)
 ```
 
-Read it in two parts. The inner part, `(user for user in users if user.active)`, is a generator expression that produces only the active users, one at a time. `next(..., None)` asks it for just **one** item. So Python checks users until it finds the first active one, and stops there. If there is no active user, `next` returns the default, `None`, instead of raising `StopIteration`. Here the generator expression needs its own brackets, because it is not the only argument of `next`.
+The inner expression is a [generator expression](/learn/data-structures/comprehensions/#without-building-a-list) that supplies the active users one at a time. The function `next` requests only one of them, so the search ends as soon as a match is found. If there is no active user, the result is `None`.
 
 ## Iterable or iterator
 
-These two words sound similar, but they mean different things.
+The two terms are similar but must be distinguished. An **iterable** is an object that can be iterated over, which means that `iter` can obtain an iterator from it. An **iterator** is an object that performs one particular iteration and remembers its position. A book and a bookmark are in a similar relationship: the book can be read many times, while a bookmark marks the position of one reading.
 
 <Compare label="Iterable and iterator">
 
-|                    | Iterable                             | Iterator                                  |
+|                    | Reusable iterable (e.g. a list)      | Iterator                                  |
 | ------------------ | ------------------------------------ | ----------------------------------------- |
-| Meaning            | A collection that can be gone through | The position in one such walk            |
+| Meaning            | A source of independent traversals | The position in one such walk            |
 | Examples           | `list`, `str`, `dict`, `range`       | `iter(a_list)`, `zip`, `enumerate`, files |
 | Methods            | `__iter__`                           | `__iter__` and `__next__`                 |
 | Can be used again  | Yes, as often as you like            | No, only once                             |
-| `len` and index    | Often                                | No                                        |
+| `len` and index    | Often                                | Not required                                        |
 
 </Compare>
 
-Think of a book and a bookmark. The book is the iterable. Each reader has a separate bookmark, the iterator.
-
-Every iterator is also an iterable: `iter(iterator)` gives the iterator itself. This is why you can use it in a `for` loop.
+Every iterator is also iterable, because `iter` can be applied to it. The result, however, is the iterator itself and not a new one.
 
 <Example title="New or the same?">
 
@@ -134,9 +134,11 @@ True
 
 </Example>
 
+For the list, each call to `iter` creates a new iterator that starts at the beginning. For the iterator `walk`, the call returns the same object with its current position. This difference explains the behaviour described in the next section.
+
 ## Used only once
 
-When an iterator has reached its end, it stays empty. There is **no error**, and this makes the bug hard to find.
+An iterator can move only forward. When it has reached the end, it is said to be **exhausted**, and it supplies no more items. A list can be iterated over repeatedly because every loop obtains a new iterator. If a variable refers directly to an iterator, all loops share it.
 
 <Example title="The second loop finds nothing">
 
@@ -160,15 +162,17 @@ print(sum(prices))
 
 </Example>
 
-`max` used all the numbers, so `sum` gets nothing, and gives `0`. If you need the items more than once, make a list first: `prices = list(map(int, texts))`.
+The function `zip` returns an iterator. The first call to `list` consumes all the pairs, and the second finds none. No exception is raised, because an iterator without items is perfectly valid. In the second part, `max` examines all the numbers, and `sum` receives an empty sequence, for which the correct result is 0.
+
+If the items are needed more than once, store them in a list: `prices = list(map(int, texts))`.
 
 <Callout type="mistake" title="checking with in">
-`"pen" in iterator` also moves the position forward. All items up to the match are gone afterwards. Use `in` with a list or a set.
+The expression `"pen" in iterator` also advances the iterator. All items up to and including the match are consumed. Use `in` with a list or a set.
 </Callout>
 
 ## Your own iterator
 
-An iterator class needs two methods. `__iter__` returns the object itself, and `__next__` returns the next item or raises `StopIteration`.
+A class can implement the protocol by defining two special methods. The function `next` calls `__next__`, which must return the next item or raise `StopIteration`. The function `iter` calls `__iter__`, which for an iterator returns the object itself.
 
 <Example title="A countdown">
 
@@ -200,13 +204,13 @@ print(list(countdown))
 
 </Example>
 
-Here is what `list(countdown)` does with this class. It calls `iter(countdown)`, and `__iter__` returns the object itself. Then it calls `next` again and again, which runs `__next__`. Each time, `__next__` remembers the current number in `value`, lowers `self.current` by one, and returns `value`: first `3`, then `2`, then `1`. On the fourth call, `self.current` is `0`, so `__next__` raises `StopIteration`, and `list` knows it is finished. The second `list(countdown)` gets nothing, because `self.current` is still `0`.
+The attribute `current` stores the position. Each call to `__next__` remembers the present value, reduces the attribute, and returns the value. When it reaches 0, the method raises `StopIteration`.
 
-Because the object follows the protocol, `list`, `sum`, `sorted`, unpacking and `for` all work with it. But it can be used only once, like every iterator.
+Because the class follows the protocol, its objects work with `for`, `list`, `sum`, unpacking and all other constructs that accept an iterable. Like every iterator, a `Countdown` can be used only once. The second call to `list` continues with the exhausted object.
 
 ## An object for many loops
 
-A collection should be usable again and again. Then `__iter__` must return a **new** iterator each time. The easiest way is to give the iterator of an inner list:
+An object that represents a collection should support any number of iterations. Its method `__iter__` must then return a **new** iterator each time. The simplest way is to obtain one from an internal collection.
 
 <Example title="A team that can be read twice">
 
@@ -237,15 +241,14 @@ Ravi Ravi
 
 </Example>
 
-The two nested loops work, because each has its own iterator. With an object that returns `self`, the inner loop would use up everything.
+Every loop over `team` calls `iter(self._names)` and receives its own iterator. The nested loops demonstrate that these are independent. For each name in the outer loop, the inner loop goes through the whole team, without affecting the position of the outer one. With a single shared iterator, the inner loop would have consumed the remaining items, and the outer loop would have ended after its first iteration.
 
-In practice, you will rarely write `__next__`. A [generator](/learn/iterators-generators/generators/) does the same with much less code. But now you know what happens behind it.
+In practice, it is seldom necessary to write `__next__` yourself. The next chapter introduces [generators](/learn/iterators-generators/generators/), which achieve the same with much less code.
 
 ## Where you meet iterators
 
-- `zip`, `map`, `filter`, `enumerate` and `reversed` return iterators. They calculate each item only when it is needed.
-- A **file** object is an iterator over its lines. For this reason, a second loop over the same file finds nothing.
-- `range` is **not** an iterator. It is an iterable that calculates its numbers, so you can use it many times.
-- `dict.items()`, `keys()` and `values()` are iterables too. They can be used again.
+Knowing which objects are iterators helps to avoid the problem of exhaustion. The functions `zip`, `map`, `filter`, `enumerate` and `reversed` return iterators, which calculate each item only when it is requested. A **file** object is also an iterator, which is why a second loop over the same file finds no lines.
 
-If you write a function that receives "something to go through", remember that it may be an iterator. Go through it once, or make a list at the beginning.
+A `range`, on the other hand, is **not** an iterator. It calculates its numbers when they are needed, but it can be iterated over any number of times. The same is true of the views returned by the dictionary methods `items`, `keys` and `values`.
+
+When you write a function that accepts an iterable, remember that the caller may pass an iterator. Either iterate over the argument only once, or convert it to a list at the beginning of the function.

@@ -26,13 +26,15 @@ concepts:
 
 import PriceBounds from '~/components/diagrams/PriceBounds.astro';
 
-In [Measuring Performance](/learn/performance/measuring-performance/#reading-the-report), the shop spent nearly all its time checking membership. There were 10,000 orders and 5,000 members. Why should that take so long?
+In [Measuring Performance](/learn/performance/measuring-performance/#reading-the-report), a profile showed that a sales report spent almost all its time checking whether customers were members. The report processed 10,000 orders and a list of 5,000 members. Neither number seems large for a modern computer.
+
+The explanation lies in the amount of work and not in the speed of the individual steps. The most effective improvements usually come from doing less: choosing a data structure that requires fewer comparisons, not repeating a calculation, or stopping as soon as the answer is known. This chapter presents such techniques and explains how to verify that a change is really an improvement.
 
 ## How the work grows
 
-A list checks its items in order. For a customer who is absent, it must go all the way to the end. With 10,000 such orders that would mean 50 million checks.
+To determine whether a customer is in a list, Python compares the customer with one element after another. If the customer is absent, all 5,000 elements are examined. For 10,000 such orders, this would amount to 50 million comparisons.
 
-[Big O](/learn/data-structures/collections-and-choosing/#the-cost-of-common-operations) describes how the work grows as the input grows. To see the difference, count the steps when both the order list and the membership list grow together.
+What matters most is how this number changes as the shop grows. The notation known as [Big O](/learn/data-structures/collections-and-choosing/#the-cost-of-common-operations) describes this relationship. The following program counts the steps for two approaches when the numbers of orders and members increase together.
 
 <Example title="Twice as much data">
 
@@ -57,7 +59,7 @@ A full search for every order 160000
 
 </Example>
 
-The first cost is **linear**, O(n). Doubling the input doubles the number of steps. The second is **quadratic**, O(n²). Doubling the input gives four times the work. The steps in the two versions can cost different amounts, so these counts tell us about growth. A clock tells us how long one run takes.
+In the first approach, each list is read once. If the input doubles, the number of steps doubles as well. This growth is called **linear** and is written O(n). In the second, the whole member list is searched for every order. Doubling the input leads to four times as many steps. This growth is **quadratic**, written O(n²).
 
 <Compare label="What happens when n doubles?">
 
@@ -71,11 +73,13 @@ The first cost is **linear**, O(n). Doubling the input doubles the number of ste
 
 </Compare>
 
-The two lists in our report actually have different lengths. With `n` orders and `m` members, checking each order against a list can take O(n × m) work.
+The notation describes growth and not duration. A step of one approach may take longer than a step of another, so for small inputs a quadratic solution can be faster. As the input grows, however, the difference in growth eventually outweighs everything else.
+
+In the sales report, the two lists have different lengths. With `n` orders and `m` members, searching the list for every order takes up to n × m steps, written O(n × m).
 
 ## One set for the whole report
 
-The shop only needs to know whether a customer is a member. A set can answer that question in constant time on average.
+The report only has to determine whether a customer is a member. The position in the list is irrelevant. A [set](/learn/data-structures/sets/) is designed for this question. It calculates from the value where an element must be stored and finds it, on average, in constant time, regardless of the number of elements.
 
 <Example title="Keep the repeated orders">
 
@@ -98,7 +102,9 @@ print(discount([], [12]))
 
 </Example>
 
-The set takes one pass over the members. Then each order needs one lookup. The expected cost is now O(m + n), with extra memory for the set. A single search in a short list may be cheaper than building a set.
+The set is built once, which requires one pass over the members. After that, each order requires a single lookup. The expected cost is therefore O(m + n) in place of O(n × m). In return, the set occupies additional memory. For a single search in a short list, building a set would not be worthwhile.
+
+The second and third calls check special cases. A customer with two orders receives the discount twice, a member who is listed twice does not receive it twice for one order, and an empty list of orders gives 0.
 
 <Callout type="mistake" title="changing the wrong list">
 Converting the orders to a set would lose the second order from customer 12. Converting the members to a set is safe here because a duplicate membership gives no extra discount.
@@ -106,7 +112,7 @@ Converting the orders to a set would lose the second order from customer 12. Con
 
 ## Measuring the change
 
-Here are the two versions together. Both receive the same lists. The faster version has to build its set on every call. The example checks the result before comparing the times.
+An analysis of the growth suggests that the new version is faster, but only a measurement can confirm it. A fair comparison uses the same input for both versions and includes the cost of building the set. It must also verify that the results are equal, because a faster program with a wrong result is not an improvement.
 
 <Example title="Time both versions on the same orders">
 
@@ -140,15 +146,15 @@ Discount 25000
 
 </Example>
 
-Remove the `#` on the last line to see both times in seconds. Divide the old time by the new time to get the speed-up. If the clock gives a zero reading, increase `number` equally in both calls and compare the batch times.
+Remove the `#` in the last line to display both times in seconds. The old time divided by the new time gives the speed-up. If a time is displayed as zero, increase `number` by the same amount in both calls.
 
-On one run with CPython 3.14, the list version took 283.76 ms and the set version took 0.26 ms, including the time to build the set. That made this calculation about 1090 times as fast. The exact factor depends on the data and the machine.
+In one run with CPython 3.14, the version with the list took 283.76 ms and the version with the set 0.26 ms, including the construction of the set. The calculation was about 1090 times as fast. The exact factor depends on the data and the computer.
 
-Change `size` to 10 and set `number=1000` in both calls. With 10 orders and 5 members, the cost of making the set matters much more. The file reading and printing in the full report still take the same time, so the complete job will usually improve by a smaller factor.
+Two qualifications are necessary. First, the advantage depends on the size of the input. Change `size` to 10 and use `number=1000` in both calls. With 10 orders and 5 members, the construction of the set accounts for a much larger share of the time. Second, the factor applies only to this calculation. Reading the file and printing the report take as long as before, so the complete program improves by a smaller factor.
 
 ## Moving work out of a loop
 
-It is easy to lose the saving by writing `if customer in set(members)` inside the loop. That expression rebuilds the set for each order. Look for any part of the calculation that stays the same from one item to the next.
+The advantage of the set would be lost if it were built inside the loop, as in `if customer in set(members)`. This expression creates a new set for every order. In general, a calculation whose result is the same in every iteration should be performed once, before the loop.
 
 <Example title="Prepare the search word once">
 
@@ -167,11 +173,11 @@ print(matching(["Pune Central", "Kochi", "PUNE East"], " Pune "))
 
 </Example>
 
-The search word stays the same, so we clean it once. The names change, so each one still needs its own call to `casefold`. If the user searches the same names many times, storing their folded forms may be worth the extra memory.
+The search word does not change, so spaces are removed and letters converted once. The names are different in each iteration, and `casefold` must be called for every one of them. If the same names are searched many times, it may be worthwhile to store the converted names as well, at the cost of additional memory.
 
 ## Stopping early
 
-If the question is whether **any** order is unpaid, one unpaid order is enough. The built-in `any` stops as soon as it sees a true value. `all` stops at the first false one.
+Sometimes the answer is known before all the data has been examined. To determine whether **any** order is unpaid, a single unpaid order is sufficient. The built-in function `any` stops at the first true value, and `all` stops at the first false one.
 
 <Example title="How many orders do we read?">
 
@@ -198,11 +204,13 @@ True
 
 </Example>
 
-In the second call, Python finishes the whole list before `any` gets it. The generator in the first call lets `any` decide when to stop. To get the first matching item itself, use `next((x for x in amounts if x > 0), None)`.
+The first call receives a generator expression, which produces its values one at a time. After the amount 25 has been checked, the answer is known, and 70 is never examined. In the second call, the square brackets create a complete list before `any` is called. All three amounts are checked, and the ability of `any` to stop early has no effect.
+
+If you need the first matching item itself, use `next((x for x in amounts if x > 0), None)`. The second argument is returned if there is no such item.
 
 ## Built-ins and comprehensions
 
-Use a built-in when it already says what you want to do. For a single largest item, `max` takes one pass. Sorting the whole list to read the last item does extra work.
+For many common operations, a built-in function exists that performs exactly the required amount of work. In CPython, these functions are implemented in C and avoid much of the overhead of a loop written in Python. To find the largest element, for example, `max` reads the data once. Sorting the whole list in order to take its last element would do considerably more than is necessary.
 
 <Example title="The largest paid bill">
 
@@ -221,13 +229,15 @@ print(max(paid, key=lambda bill: bill[1], default=None))
 
 </Example>
 
-The list comprehension makes sense because we read `paid` twice. With a single pass, a generator may save memory. An ordinary loop is clearer if each item needs several checks and updates.
+The variable `paid` contains a list, because the values are used twice, first by `sum` and then by `max`. If they were used only once, a generator expression could save memory. If every element requires several checks and changes, an ordinary loop is often easier to read, and a small difference in speed does not justify a complicated expression.
 
-Notice the tie. `max` gives the first maximum. Sorting by amount and taking the last item would give D. Decide which result the business needs before changing the code.
+Alternatives must also agree in special cases. Bills C and D have the same amount. The function `max` returns the first of them, whereas sorting by amount and taking the last element would return D. Determine which result is required before replacing one version with the other.
 
 ## Building a string
 
-Strings are immutable. Growing a long string with `+=` in a loop can involve copying the text already built, again and again. CPython can avoid some copies in simple cases, so the timings depend on the exact code.
+Strings are immutable, so an expression such as `text += line` generally creates a new string and copies the existing text into it. In a loop, the same text may be copied again and again, and the total work can grow quadratically. CPython avoids the copying in some simple cases, but this is a detail of the implementation that a program should not rely on.
+
+The recommended approach is to collect the parts and combine them once with `join`.
 
 <Example title="One line for each order">
 
@@ -245,13 +255,13 @@ Order 63
 
 </Example>
 
-`join` can work out how much space the result needs and copy the pieces into it. The separator appears only between pieces. If the file needs a final newline, add it deliberately.
+The method `join` can determine the total length in advance and copies each part only once. The separator is inserted between the parts and not after the last one. If a file is to end with a line break, it has to be added explicitly.
 
-For two or three values, an f-string is usually clearer. If the output is a large file, write each line to the open file as you go. Then you never have to hold the entire report as one string.
+For two or three values, an f-string is clearer, and the difference in speed is irrelevant. For a very large file, write each line as soon as it has been created, so that the complete text never has to be held in memory.
 
 ## Remembering results
 
-Sometimes a calculation varies with the input but the same input comes back often. The [cache decorator](/learn/functional/functools-and-operator/#storing-results) can save the results of those calls.
+If a function is called repeatedly with the same arguments and always returns the same result, the result can be stored and reused. This is called **caching**. The [cache decorator](/learn/functional/functools-and-operator/#storing-results) adds it to a function.
 
 <Example title="Read each distinct date once">
 
@@ -277,11 +287,15 @@ print(weekday.cache_info().hits, weekday.cache_info().misses)
 
 </Example>
 
-The second occurrence of the first date is a hit. Only two dates needed parsing. With a different date every time, a cache would add a lookup and retain a result for each call. Use a bounded cache for a long-running program when the set of inputs can grow. A changing account balance needs a way to discard old answers.
+The first two dates are new, so the function is executed. They are counted as **misses**. The third is equal to the first, and its result comes from the cache, which counts as a **hit**.
+
+A cache is useful only if arguments are repeated. If every date were different, each call would require an additional lookup and leave a further result in memory. In a program that runs for a long time, limit the size with `lru_cache(maxsize=...)`. A cache is unsuitable for values that can change, such as the balance of an account, unless outdated results are discarded.
 
 ## Searching sorted data
 
-A set is useful for an exact match. What if you need all prices from Rs 50 to Rs 100, including both ends? On an already sorted list, the `bisect` module finds the two boundaries by repeatedly halving the search range.
+A set can determine whether a particular value is present, but not which values lie between two limits. If the data is sorted, the module `bisect` offers an efficient solution. It uses **binary search**, which compares the value sought with the middle element and then continues in only one half of the data. The range is halved in every step, so even a million elements require only about 20 comparisons.
+
+The following example finds all prices from 50 to 100, including both limits.
 
 <Example title="Include both copies of 100">
 
@@ -304,13 +318,15 @@ print(prices[start:stop])
 
 <PriceBounds />
 
-`bisect_left` gives the insertion position before equal items. `bisect_right` gives the position after them. Both return positions even when the requested price is absent. To test for an exact match at position `i`, check `i < len(prices) and prices[i] == target`.
+Both functions return a position at which a value could be inserted without disturbing the order. They differ if the value is already present: `bisect_left` returns the position before the equal elements, and `bisect_right` the position after them. The slice between the two positions therefore contains both the prices of 50 and those of 100.
 
-Each search takes O(log n) steps. Copying the slice takes time and space for every selected item. If you need only the count, use `stop - start`. `insort` can insert a new price in order, but shifting the later items in a list can still take O(n) time.
+A position is returned even if the value does not occur. To check for an exact match at position `i`, use `i < len(prices) and prices[i] == target`.
+
+Each search takes O(log n) steps. Creating the slice takes additional time in proportion to its length. If only the number of prices is needed, `stop - start` is sufficient. The function `insort` inserts a new value at the correct position, but the elements after it have to be moved, which takes O(n) time.
 
 ## A few items in order
 
-A **heap** keeps the smallest item at the front without sorting every other item. The `heapq` module uses a list for this.
+Some programs repeatedly need the smallest element while new ones are being added, as when deliveries are processed in order of their time. Sorting the list again after every addition would be wasteful. A **heap** is an arrangement in which the smallest element is always at the front, while the others are only partially ordered. The module `heapq` maintains such an arrangement in an ordinary list.
 
 <Example title="Serve the earliest delivery first">
 
@@ -332,9 +348,11 @@ print(jobs[0])
 
 </Example>
 
-The first number is the delivery hour. `heapify` rearranges the list in place. `heappush` adds an item and `heappop` removes the smallest. Both take O(log n) time in the usual analysis. For equal hours, the tuple comparison uses the city name next.
+The function `heapify` rearranges an existing list in place. The function `heappush` adds an element, and `heappop` removes and returns the smallest. Both need O(log n) time. The elements are tuples, which are compared by their first component, the hour. If two hours are equal, the name of the city is compared next.
 
-If you already have the data and need only the largest few items, there is a shorter form.
+The list must be modified only through these functions, because other changes can destroy the arrangement. Note also that only `jobs[0]` has a defined meaning. The remaining elements are not in sorted order.
+
+If the data is already complete and only a few of the largest or smallest elements are needed, the module provides a shorter form.
 
 <Example title="The two largest bills">
 
@@ -351,10 +369,10 @@ print(nlargest(2, bills, key=bills.get))
 
 </Example>
 
-`nlargest` and `nsmallest` are useful when the number you want is small compared with the input. If you need almost everything in order, use `sorted`. For just one item, use `max` or `min`.
+The functions `nlargest` and `nsmallest` are appropriate if the number of elements required is small in comparison with the total. For a single element, use `max` or `min`. If most of the elements are needed in order, use `sorted`.
 
 ## When to stop
 
-A **micro-optimisation** is a small change intended to save a little time on one operation. Replacing a clear expression with a clever one, saving a method in a local name or rewriting every loop as a comprehension may save nothing on your Python version.
+A change that is intended to make a single operation slightly faster is called a **micro-optimisation**. Examples are storing a method in a local variable, or replacing every loop with a comprehension. Such changes often have no measurable effect, may lose their benefit with the next version of Python, and usually make the code more difficult to read.
 
-For the sales report, one change removed millions of comparisons. After that, measure again. If reading the file now takes most of the time, changing the spelling of the loop will hardly affect the manager's wait.
+In the sales report, one change of the data structure removed millions of comparisons. After such an improvement, measure again, because the bottleneck is now somewhere else. If reading the file takes most of the remaining time, further work on the loop will make no noticeable difference. Once the program meets its target, additional optimisation only adds complexity.

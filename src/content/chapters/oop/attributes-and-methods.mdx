@@ -20,11 +20,13 @@ concepts:
   - { id: a-method-is-bound-to-its-object, title: Method binding }
 ---
 
-In the last chapter, each object had its own data. Some data is the same for **all** objects: the interest rate of a bank, or the list of allowed sizes. Such data belongs to the class itself.
+In the previous chapter, every attribute belonged to an individual instance, and every method worked with one instance. Some information, however, concerns a class as a whole. An interest rate may apply to all accounts, and a counter may record how many objects have been created. Some operations also belong to the class and not to a particular object, such as creating an instance from a string.
+
+Python supports these cases with class attributes and two further kinds of method. To use them correctly, you need to know where attributes are stored and in what order Python searches for them.
 
 ## Class attributes
 
-A name that you assign directly in the class body is a **class attribute**. There is only one, and all objects use it.
+An attribute that is assigned directly in the body of a class, outside any method, is a **class attribute**. It is stored once, in the class, and all instances can read it. An attribute assigned through `self` is an **instance attribute** and is stored separately in each object.
 
 <Example title="One rate for all accounts">
 
@@ -54,19 +56,19 @@ print(asha.yearly_interest(), ravi.yearly_interest())
 
 </Example>
 
-`balance` is an **instance attribute**, because it is created with `self.` for each object.
+Each account has its own `balance`, but there is only one `interest_rate`. When the rate is changed through the class, the interest of both accounts changes, because both read the same attribute.
 
-Class attributes are useful for constants and default values. Constants that never change are often written in capital letters, such as `MAX_SIZE = 10`.
+Class attributes are suitable for constants and for default values that apply to all instances. Constants that are not intended to change are conventionally written in capital letters, for example `MAX_SIZE = 10`.
 
 ## How Python finds an attribute
 
-When you read `asha.interest_rate`, Python searches in this order:
+In the example above, the method reads `self.interest_rate`, although the instance has no such attribute. This works because Python searches in several places. For an ordinary attribute such as `asha.interest_rate`, the order is:
 
-1. in the object `asha`
-2. in its class `Account`
-3. in the parent classes, which the [next chapter](/learn/oop/inheritance/) explains
+1. the object `asha` itself
+2. its class, `Account`
+3. the parent classes, which the [next chapter](/learn/oop/inheritance/) introduces
 
-The first match wins. Methods are found in the same way, because they are attributes of the class too. If nothing is found, you get an `AttributeError`.
+The search ends at the first match. If there is none, Python raises an `AttributeError`.
 
 <Example title="Looking inside">
 
@@ -92,11 +94,11 @@ False True
 
 </Example>
 
-`vars(asha)` shows the attributes that are stored in the object itself.
+The function `vars` returns the attributes stored in an object as a dictionary. The instance contains only `balance`. The interest rate is stored in the class, where Python finds it in the second step. Methods are found in the same way, since they are functions stored in the class.
 
 ## Assigning through an object
 
-Reading goes up to the class. **Writing does not.** An assignment with `self.` or `asha.` always creates or changes an attribute of this one object.
+Reading and assigning do not follow the same rule. An assignment such as `asha.interest_rate = 7` does not search for an existing attribute in the class. It creates or changes an attribute **in the object itself**.
 
 <Example title="Only one account changes">
 
@@ -122,9 +124,9 @@ print(asha.interest_rate)
 
 </Example>
 
-The new attribute of `asha` hides the one of the class. After `del`, the class attribute is visible again. This is useful on purpose, for a default value with exceptions.
+After the assignment, `asha` has an instance attribute of its own, which is found before the class attribute. The other account and the class are unaffected. When the instance attribute is deleted, the search continues to the class again, and the value 4 reappears.
 
-It is a bug when you want to **count** something for the whole class:
+This behaviour can be used intentionally to provide a default value from which individual objects may deviate. It leads to mistakes when the intention is to change the value for the whole class, as with a counter.
 
 <Example title="Counting the objects">
 
@@ -148,11 +150,11 @@ print(Visitor.count)
 
 </Example>
 
-With `self.count += 1`, the class attribute would stay `0`, and each object would have its own `count` of `1`. To change a class attribute, write the name of the class.
+The assignment names the class explicitly, so the class attribute is increased. If the initialiser contained `self.count += 1`, Python would read 0 from the class, add 1, and store the result in the instance. Every object would have its own `count` of 1, and `Visitor.count` would remain 0.
 
 ## The shared list
 
-A mutable class attribute is one of the most famous bugs in Python.
+A class attribute that refers to a mutable object requires particular care. The object is created once, when the class is defined, and all instances share it.
 
 <Example title="The wrong cart">
 
@@ -176,9 +178,9 @@ print(ravi.items)
 
 </Example>
 
-Ravi has bought nothing, but there is a pen in the cart. `self.items.append` does not assign. It reads the only list that exists, which is in the class, and changes it.
+An item was added to Asha's cart, but it appears in Ravi's. Neither object has an instance attribute called `items`, so both find the list in the class. The method `append` modifies this list and does not assign anything. The rule from the previous section, by which an assignment creates an instance attribute, therefore does not apply.
 
-Create the list in `__init__`, so that each object gets its own:
+The list has to be created separately for each object, and the initialiser is the appropriate place.
 
 <Example title="A list for each cart">
 
@@ -203,13 +205,15 @@ print(asha.items, ravi.items)
 
 </Example>
 
-It is the same trap as a [mutable default argument](/learn/functions/function-arguments/#mutable-default-arguments): one object, created once, used by everybody.
+The statement `self.items = []` is executed for every new cart, and each execution creates a new list. The problem is closely related to that of [mutable default arguments](/learn/functions/function-arguments/#mutable-default-arguments). In both cases, an object that was expected to be created repeatedly is created only once.
 
 ## Class methods
 
-Sometimes a method needs the class, and not one object. The decorator `@classmethod` passes the **class** as the first argument, with the usual name `cls`.
+An ordinary method receives an instance as its first argument. Some operations have no instance to work with, because their purpose is to create one. A **class method** receives the **class** as its first argument. It is marked with `@classmethod`, and its first parameter is called `cls` by convention.
 
-The most common use is an **alternative constructor**: a second way to create an object.
+The line `@classmethod` is a **decorator**, which modifies the function defined below it. [Decorators](/learn/decorators-context-managers/decorators/) explains the mechanism, but no knowledge of it is needed here.
+
+The most common use of class methods is to provide **alternative constructors**, which create an instance from a different kind of input.
 
 <Example title="Three ways to create a date">
 
@@ -247,20 +251,15 @@ Day(2027, 1, 1)
 
 </Example>
 
-`@classmethod` is a decorator, a line with `@` above a `def`. It changes what Python passes as the first argument. Follow `Day.from_text("2026-12-17")`:
+The initialiser accepts a year, a month and a day as numbers. The method `from_text` accepts a string instead. It is called through the class, as in `Day.from_text("2026-12-17")`, and Python supplies `Day` as `cls`. The method divides the text, converts the parts to integers, and calls `cls(...)`, which creates an instance in the normal way.
 
-1. We call the method on the **class** `Day`, not on an object. There is no object yet.
-2. Because of `@classmethod`, Python passes the class `Day` itself as `cls`, and the text as `text`.
-3. `text.split("-")` gives `["2026", "12", "17"]`, and the three parts are unpacked into `year`, `month` and `day`.
-4. `cls(int(year), int(month), int(day))` is the same as `Day(2026, 12, 17)`. It creates a normal object through `__init__`, and the method returns it.
+This arrangement keeps `__init__` simple. It accepts the final values, and each conversion has a separate method with a descriptive name. The standard library uses the same pattern, for example in `dict.fromkeys` and `datetime.fromisoformat`.
 
-Keep `__init__` simple, and let it take the final values. Put the conversion into a class method with a clear name. You know this style from `dict.fromkeys` and `datetime.fromisoformat`.
-
-Inside, use `cls(...)` and not `Day(...)`. If somebody later creates a subclass, `cls` is the subclass, and the method creates the right type.
+A class method should create the object with `cls(...)` and not with `Day(...)`. If the method is later called through a subclass, `cls` refers to that subclass, and the resulting object has the correct type.
 
 ## Static methods
 
-`@staticmethod` passes neither the object nor the class. It is a normal function that is stored in the class, because it belongs to the topic.
+A **static method** receives neither an instance nor the class. It is an ordinary function that is placed in a class because it is closely related to it. It is marked with `@staticmethod`.
 
 <Example title="A helper without self">
 
@@ -287,7 +286,9 @@ True
 
 </Example>
 
-You will need this rarely. A function outside the class, in the same file, is usually just as good.
+The method `is_strong` needs only the text. It can be called through the class before any object exists, and also through `self` inside the initialiser.
+
+Static methods are seldom necessary. A function defined outside the class in the same module usually serves the purpose equally well.
 
 ## Choosing the kind of method
 
@@ -303,11 +304,11 @@ You will need this rarely. A function outside the class, in the same file, is us
 
 </Compare>
 
-Ask one question: what does the method need? If it needs the object, it is an instance method. If it needs only the class, it is a class method. If it needs neither, it can be a function.
+The decision depends on what the method needs. If it uses the data of an object, it must be an instance method. If it needs only the class, for example to create an object, it should be a class method. If it needs neither, it can be a static method or an ordinary function.
 
 ## A method is bound to its object
 
-`asha.deposit` without brackets is also a value. It is a **bound method**: the function together with its object.
+A method can be accessed without being called. The expression `asha.deposit`, without parentheses, returns a **bound method**, an object that combines the function with the instance through which it was accessed.
 
 <Example title="A method as a value">
 
@@ -335,4 +336,6 @@ print(asha.balance)
 
 </Example>
 
-`save` remembers `asha`. So you can pass a method as a callback, for example `download(files, on_finish=window.show_message)`.
+The name `save` refers to the method together with the account. Each call `save(amount)` therefore has the same effect as `asha.deposit(amount)`, and the amounts are added to the correct balance.
+
+This makes it possible to pass a method wherever a function is expected. A [callback](/learn/functions/first-class-functions/#passing-a-function), for example, can be a method of an object, as in `download(files, on_finish=window.show_message)`. The receiving function does not need to know that an object is involved.

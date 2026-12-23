@@ -21,11 +21,13 @@ concepts:
   - { id: a-preview-of-with, title: __enter__ and __exit__ }
 ---
 
-Why does `len` work with a string, a list and a dictionary? Because each of these types has a method `__len__`, and `len(x)` calls it. If your class has this method, `len` works with your objects as well.
+The function `len` works with strings, lists and dictionaries. The operator `+` adds numbers and joins strings, and a `for` loop accepts any collection. These operations are not limited to the built-in types. A class of your own can support them too, so that its objects can be used in the same way as those Python provides.
+
+The connection is established by methods with specific names. When Python evaluates `len(playlist)`, it looks for a method called `__len__` in the class of the object. If the class defines this method, the function works. This chapter introduces the most important methods of this kind and the rules that they are expected to follow.
 
 ## The data model
 
-Methods with two underscores at both ends are called **special methods**, or **dunder** methods, from "double underscore". Python calls them for you. The complete set of these rules is the **data model** of Python.
+Methods whose names begin and end with two underscores are called **special methods**. They are also known as **dunder methods**, from "double underscore". You have already defined two of them, `__init__` and `__repr__`. The complete set of rules that connects such methods with the syntax of the language is called the **data model**.
 
 <Compare label="What you write, and what Python calls">
 
@@ -44,11 +46,11 @@ Methods with two underscores at both ends are called **special methods**, or **d
 
 </Compare>
 
-You define these methods, but you normally do not call them directly. Write `len(x)`, not `x.__len__()`. And never invent new names with two underscores at both ends. They are reserved for Python.
+Special methods are defined by you but called by Python. Write `len(x)` and not `x.__len__()`. Do not invent new names of this form, because they are reserved for the language and may acquire a meaning in a future version.
 
 ## Equality
 
-Without `__eq__`, two objects are equal only if they are the same object.
+By default, two instances are equal only if they are the same object. For classes that represent a value, such as an amount of money or a point, this is not appropriate. Two amounts of 50 rupees should be equal even if they were created separately. The method `__eq__` defines what equality means for a class.
 
 <Example title="When are two amounts equal?">
 
@@ -77,13 +79,15 @@ False
 
 </Example>
 
-Comparing two tuples is a short way to compare several attributes. `!=` works automatically.
+For the comparison `a == b`, Python calls `a.__eq__(b)`. The method compares two tuples, which is a convenient way to compare several attributes at once. The operator `!=` uses the same method and reverses its result.
 
-`NotImplemented` is a special value. It means "I do not know how to compare with this type". Python then asks the other object, and if it does not know either, the result is `False`. Do not confuse it with the exception `NotImplementedError`.
+The method first checks the type of the other object. If it is not an amount of money, the method returns the special value `NotImplemented`. This does not mean "unequal". It informs Python that this class does not know how to perform the comparison. Python then gives the other object an opportunity to decide. If neither can, the objects are regarded as equal only if they are identical, so the last line displays `False`.
+
+Do not confuse `NotImplemented` with `NotImplementedError`, which is an exception.
 
 ## Equality and hash
 
-Sets and dictionary keys need a **hash**, a number that is calculated from the object. When you define `__eq__`, Python removes the standard hash:
+Defining equality has a consequence that is easy to overlook. Objects of the class can no longer be stored in a set or used as dictionary keys.
 
 <Example title="No longer usable in a set" raises="TypeError">
 
@@ -106,7 +110,9 @@ TypeError: cannot use 'Point' as a set element (unhashable type: 'Point')
 
 </Example>
 
-There is a good reason. Equal objects must have the same hash, and the standard hash uses the identity. So if you need a hash, define it with the **same attributes** as `__eq__`:
+Sets and dictionaries locate their elements by a [hash](/learn/data-structures/dictionaries/#what-can-be-a-key). They depend on the rule that equal objects have equal hashes. The hash that a class has by default is based on identity. Two separate points with the same coordinates would be equal but would usually have different hashes, and a set could contain both. To prevent this inconsistency, Python removes the default hash from any class that defines `__eq__`.
+
+If objects of the class should be hashable, define `__hash__` as well. It must be calculated from the same attributes that `__eq__` compares, and the simplest way is to use the hash of a tuple.
 
 <Example title="Equality and hash together">
 
@@ -135,15 +141,17 @@ print(len(visited), Point(1, 2) in visited)
 
 </Example>
 
+The two points with the coordinates 1 and 2 are now equal and have the same hash. The set therefore contains only one of them, and a third point with these coordinates is found in it.
+
 <Callout type="mistake" title="changing an object inside a set">
-If you change `x` while the point is in a set, its hash changes, and Python looks in the wrong place. The object seems to be lost. Define `__hash__` only for objects that do not change after their creation.
+If the attribute `x` is changed while the point is in a set, its hash changes as well. Python then searches in the wrong place and does not find the point, although it is still there. Define `__hash__` only for objects that do not change after their creation.
 </Callout>
 
-A frozen [dataclass](/learn/oop/dataclasses/) creates both methods correctly.
+A frozen [dataclass](/learn/oop/dataclasses/#objects-that-do-not-change) generates both methods consistently from its fields.
 
 ## Ordering
 
-For `sorted`, `min` and `max`, the method `__lt__` ("less than") is enough. For all four comparisons, add the decorator `total_ordering`. It creates the missing ones from `__eq__` and `__lt__`.
+Sorting requires that two objects can be compared with `<`. The corresponding method is `__lt__`, for "less than", and it is sufficient for `sorted`, `min` and `max`. For the operators `<=`, `>` and `>=`, there are further methods. The decorator `total_ordering` derives them from `__eq__` and `__lt__`, so they do not all have to be written.
 
 <Example title="Versions in the right order">
 
@@ -182,9 +190,13 @@ True
 
 </Example>
 
-As text, `"3.14"` would come before `"3.9"`. Define an order only if there is **one** natural order. Persons can be sorted by name, by age or by city. For them, `sorted(people, key=...)` is better.
+A version number cannot be compared correctly as text, because `"3.14"` would come before `"3.9"`. The class converts the parts to integers and stores them in a tuple. The comparison of versions is thereby reduced to a comparison of tuples, which proceeds element by element.
+
+Define an order only if the objects have a single natural one. People can be sorted by name, age or city, and none of these is more natural than the others. For such objects, specify the criterion when sorting, as in [`sorted(people, key=...)`](/learn/data-structures/sorting-and-searching/#sorting-by-a-key).
 
 ## Acting like a collection
+
+A class that contains a collection of things can offer the operations that users of a collection expect. Each of them requires a separate method: `__len__` for the length, `__getitem__` for access by index, `__iter__` for loops and `__contains__` for the operator `in`.
 
 <Example title="A playlist that works like a list">
 
@@ -223,17 +235,21 @@ True
 
 </Example>
 
-Each method passes the work on to the list inside. Because `__iter__` exists, many other functions work too: `list(playlist)`, `sorted(playlist)`, and unpacking.
+The songs are stored in an internal list, and most of the methods simply pass the operation on to it. Because `__getitem__` receives the index unchanged, negative indexes work without additional effort.
 
-Without `__contains__`, `in` goes through all items with `__iter__`. Here it is defined, because capital letters should not matter. [Iterables and Iterators](/learn/iterators-generators/iterators/) explains `__iter__` completely.
+The method `__iter__` returns an iterator over the list. This makes the object usable in a `for` loop and also in every function that accepts an iterable, such as `list` and `sorted`. [Iterables and Iterators](/learn/iterators-generators/iterators/) explains this method in detail.
+
+Without `__contains__`, the operator `in` would iterate over the songs and compare each one. The class defines the method explicitly because the comparison should ignore capital letters, so `"rain"` is found although the title is `"Rain"`.
 
 ## True or false
 
-`if playlist:` calls `__bool__`. If this method is missing, Python uses `__len__`, and an object with length 0 is false. If both are missing, every object is true.
+When an object is used as a condition, Python determines its truth value by calling `__bool__`. If the class does not define this method, Python calls `__len__` and regards a length of 0 as false. If neither exists, the object is always true.
 
-So a class with `__len__` already behaves like a list: empty means false. Define `__bool__` only if another meaning is completely clear to every reader.
+A class with `__len__` therefore behaves like the built-in collections: `if playlist:` tests whether there are any songs. Define `__bool__` only if a different meaning would be obvious to every reader.
 
 ## Adding objects
+
+Operators such as `+` and `*` also correspond to methods. Defining them for your own classes is called **operator overloading**.
 
 <Example title="Adding money">
 
@@ -272,13 +288,15 @@ unsupported operand type(s) for +: 'Money' and 'int'
 
 </Example>
 
-Return a **new** object from `__add__`, and do not change `self`. Nobody expects that `a + b` changes `a`. For an unknown type, return `NotImplemented`. Python then creates the normal error message.
+The expression `Money(100) + Money(50) * 2` follows the usual precedence. The multiplication calls `__mul__` and produces a new amount of 100. The addition then calls `__add__`.
 
-Use operators only where the meaning is obvious: money, vectors, durations. If somebody must ask what `user + order` means, write a method with a name.
+Both methods return a **new** object and leave their operands unchanged, as is expected of an arithmetic operation. The method `__add__` distinguishes between two problems. If the other operand is not an amount of money, it returns `NotImplemented`, and Python raises a `TypeError` with the usual message. If the currencies differ, the types are correct but the values are incompatible, so the method raises a `ValueError`.
+
+Overload an operator only if its meaning is evident, as it is for money, vectors and durations. An expression such as `user + order` has no obvious interpretation, and a method with a descriptive name is clearer.
 
 ## Calling an object
 
-With `__call__`, an object can be used like a function, and it can remember something between the calls.
+The method `__call__` makes the instances of a class callable. An object can then be used like a function, while retaining data between the calls.
 
 <Example title="A function with settings">
 
@@ -305,10 +323,12 @@ print(student.used)
 
 </Example>
 
-A [closure](/learn/functions/first-class-functions/#returning-a-function) can often do the same with less code. The class is better when you want to read or change the stored values from outside.
+The call `student(price)` is translated into `student.__call__(price)`. The object stores the percentage and also counts how often it has been used.
+
+A [closure](/learn/functions/first-class-functions/#returning-a-function) can achieve a similar result with less code. The class is preferable if the stored values should be accessible from outside, like the attribute `used` in this example.
 
 ## A preview of with
 
-An object works in a `with` statement if it has the methods `__enter__` and `__exit__`. The first runs at the beginning of the block, and the second in every case at the end. Files use this to close themselves. [Context Managers](/learn/decorators-context-managers/context-managers/) shows how to write your own.
+The `with` statement is also based on special methods. An object can be used with it if its class defines `__enter__`, which is called at the beginning of the block, and `__exit__`, which is called at the end. File objects use them to ensure that they are closed. [Context Managers](/learn/decorators-context-managers/context-managers/) explains how to write your own.
 
-You do not need all these methods. Begin with `__repr__`, add `__eq__` if you compare objects, and add others only when your program uses them.
+A class does not have to define all of these methods. Begin with `__repr__`, which is useful for almost every class. Add `__eq__` if objects are compared by value, and the others only when the program actually uses the corresponding operation.

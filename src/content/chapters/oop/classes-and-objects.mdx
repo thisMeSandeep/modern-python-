@@ -22,11 +22,13 @@ concepts:
 
 import ClassAndObjects from '~/components/diagrams/ClassAndObjects.astro';
 
-Strings have methods such as `upper`. Lists have methods such as `append`. In both cases, the data and the functions for it belong together. With a **class**, you create your own type of this kind.
+Every value in Python is an object of a certain type, and the type determines what can be done with it. A list can be extended with `append`, and a string can be converted with `upper`. So far, you have used types that Python provides. A **class** allows you to define a type of your own.
+
+This is useful when a program deals with things that have both data and behaviour. A bank account has an owner and a balance, and it also has rules: money can be deposited, but no more can be withdrawn than is available. A class brings the data and the operations together in one definition. This style of programming is called **object-oriented programming**, and this section of the course explains how Python supports it.
 
 ## Why classes
 
-Here is a bank account as a dictionary with two functions:
+An account can be represented with the tools you already know, namely a dictionary for the data and functions for the operations:
 
 ```python
 account = {"owner": "Asha", "balance": 500}
@@ -42,11 +44,13 @@ def withdraw(account, amount):
     account["balance"] -= amount
 ```
 
-This works, but nothing holds the parts together. Somebody can write `account["balance"] -= 1000` and skip the check. A spelling mistake in a key creates a new entry. And the functions may be in another file, so nobody finds them.
+This works, but nothing connects the parts. The functions accept any dictionary, including one without a balance. A reader has to discover which functions belong to accounts, and any part of the program can create a dictionary with a misspelled key.
 
-A class brings three things together: which data an account has, what you can do with it, and which rules must be followed.
+A class makes the connection explicit. It states which data an account has and which operations it supports. The operations are then available through the object itself, as in `account.withdraw(100)`.
 
 ## Your first class
+
+A class is a description from which individual objects can be created. An object created from a class is called an **instance** of that class. The values stored in an instance are its **attributes**, and the functions defined in the class are its **methods**. One class can have any number of instances, each with its own attribute values.
 
 <Example title="A bank account">
 
@@ -73,29 +77,17 @@ Asha 700
 
 </Example>
 
-- `class Account:` defines a new type. The names of classes begin with a capital letter in each word, such as `BankAccount`.
-- `Account("Asha", 500)` creates an **object** of this type. It is also called an **instance**.
-- `__init__` runs automatically for each new object. It stores the first values.
-- `self.owner` is an **attribute**: a name that belongs to this one object.
-- `deposit` is a **method**: a function that belongs to the class.
+The class contains two methods. The first, `__init__`, has a special role. Python calls it automatically whenever an instance is created, so that the new object receives its initial attributes. It is called the **initialiser**.
 
-Now follow what happens when the program runs, because a class has more moving parts than a function:
+The expression `Account("Asha", 500)` looks like a function call. Python first creates a new, empty instance. It then calls `__init__` with this instance as `self` and the two arguments as `owner` and `balance`. The statement `self.owner = owner` stores the value of the parameter as an attribute of the instance. This is necessary because the parameter itself, like every local variable, ceases to exist when the method ends. The finished instance is the value of the expression, and it is assigned to `asha`.
 
-1. The `class Account:` block runs once. It does not create any account. It only defines the type, together with its two methods, like a `def` defines a function without calling it.
-2. `Account("Asha", 500)` looks like a function call, and in a way it is. Python creates a new, empty `Account` object, and then calls `__init__` with that object as `self`, `"Asha"` as `owner` and `500` as `balance`.
-3. Inside `__init__`, `self.owner = owner` stores `"Asha"` **on the object**, under the name `owner`. `self.balance = balance` does the same for `500`. When `__init__` ends, Python gives the finished object back, and it gets the name `asha`.
-4. `asha.deposit(200)` calls the method `deposit`. Python passes `asha` as `self`, and `200` as `amount`. `self.balance += amount` changes the balance of this object from `500` to `700`.
-5. `asha.owner` and `asha.balance` read the two attributes back.
+The call `asha.deposit(200)` then executes the second method for this particular account and increases its balance to 700.
 
-The two leading and trailing underscores in `__init__` mark it as a **special method**: a name that Python itself calls at a certain moment. You never write `asha.__init__(...)`. Python calls it for you when an object is created.
-
-The class is the plan, and the objects are built from it. One plan is enough for a thousand accounts.
-
-Create all attributes in `__init__`, even if a value is not known yet. Then the reader sees in one place what an object contains.
+By convention, class names are written with a capital letter at the beginning of each word and without underscores, as in `SavingsAccount`.
 
 ## What self means
 
-`self` is the object on which the method was called. For `asha.deposit(200)`, Python calls the function `deposit` of the class, and passes `asha` as the first argument:
+A method is defined once in the class but must work for every instance. It therefore needs to know which instance it has been called for. Python provides this information as the first argument of every ordinary method. The corresponding parameter is called `self` by convention.
 
 <Example title="The same call in two forms">
 
@@ -120,9 +112,9 @@ print(account.balance)
 
 </Example>
 
-Nobody writes the second form, but it shows that there is nothing secret. `self` is a normal parameter. Other names would work too, but everybody uses `self`.
+The two calls have the same effect. The first is the usual form, in which Python supplies `account` as the first argument automatically. The second calls the function through the class and passes the instance explicitly. It is rarely written in practice, but it shows what happens in the first form.
 
-Two mistakes are very common at the beginning. Without `self` in the parameter list, you get a confusing message:
+If the parameter is omitted from the definition, the automatically supplied argument has nowhere to go.
 
 <Example title="self is missing" raises="TypeError">
 
@@ -141,11 +133,13 @@ TypeError: Account.show() takes 0 positional arguments but 1 was given
 
 </Example>
 
-You gave no argument, but Python did: the object. The second mistake is `balance += amount` without `self.`. This is a local name of the method, and has nothing to do with the object.
+The message is confusing at first, because the call `show()` contains no arguments. The one argument that "was given" is the instance.
+
+Within a method, attributes must always be accessed through `self`. The expression `self.balance` refers to the attribute of the instance, whereas `balance` alone would refer to a local variable. Forgetting `self` is one of the most common mistakes in first classes.
 
 ## Methods that change the object
 
-A method can check the rules before it changes anything.
+An important advantage of a class is that its rules can be enforced in one place. A method can check whether an operation is permitted before it changes any attribute.
 
 <Example title="Rules in one place">
 
@@ -183,11 +177,11 @@ balance is only 180
 
 </Example>
 
-`transfer` calls another method of the same object with `self.withdraw(amount)`. So the rule is written once, and it also applies here.
+The method `withdraw` raises an exception if the amount exceeds the balance, and the balance then remains unchanged. The method `transfer` receives a second account as an argument. It calls `self.withdraw(amount)`, another method of the same object, so the rule also applies to transfers without being written again. If the withdrawal fails, the exception ends `transfer` before the other account is credited.
 
 ## Showing an object
 
-Without help, Python does not know how to show your object. It prints something like `<__main__.Account object at 0x104c3f2b0>`. The method `__repr__` changes this.
+If an instance is displayed with `print`, Python does not know which of its attributes are important. It shows only the class and an address, as in `<__main__.Account object at 0x104c3f2b0>`. A class can provide a better description by defining the method `__repr__`.
 
 <Example title="A useful description">
 
@@ -213,16 +207,13 @@ Account('Asha', 500)
 
 </Example>
 
-There are two such methods:
+Python calls `__repr__` whenever it needs a textual representation of the object, including when the object is an element of a list. The method must **return** a string and not print it. The conversion `!r` inserts the owner's name with quotation marks, so the text resembles the expression that would create the object.
 
-- `__repr__` is for **developers**. It appears in lists, in error messages and in the interactive Python. If possible, it looks like the code that creates the object. `!r` adds the quotes to the text.
-- `__str__` is for **users**. `print` and f-strings use it. If it is missing, they use `__repr__`.
-
-So write `__repr__` for almost every class. Add `__str__` only if users should see another text. Both must **return** a string. They do not print.
+There is a second method with a similar purpose. While `__repr__` is intended for developers and should be precise, `__str__` is intended for users. The functions `print` and `str` use `__str__` if it is defined, and otherwise `__repr__`. For most classes, `__repr__` alone is sufficient, and it is a considerable help in finding errors.
 
 ## Objects are separate
 
-Each call of the class creates a new object with its own attributes.
+Each call of a class creates a new instance with attributes of its own. Changing one instance does not affect the others.
 
 <ClassAndObjects />
 
@@ -251,13 +242,13 @@ False True
 
 </Example>
 
-`same = first` does not copy the object, as you know from [lists](/learn/data-structures/mutability-and-copying/#two-names-for-one-object).
+The names `first` and `second` refer to two different points that initially have the same coordinates. The assignment `same = first` does not create a third point. It binds another name to the first one, as with [lists](/learn/data-structures/mutability-and-copying/#two-names-for-one-object). The change through `same` is therefore visible through `first`, and `second` is unaffected.
 
-`==` compares the identity at first. Two objects with the same content are not equal, until you say what "equal" means. [Special Methods](/learn/oop/special-methods/) shows how, and a [dataclass](/learn/oop/dataclasses/) does it for you.
+The last line of output concerns equality. By default, instances of a class are equal only if they are the same object, and Python does not compare their attributes. If two objects with the same content should be regarded as equal, the class has to define this. [Special Methods](/learn/oop/special-methods/#equality) explains how, and a [dataclass](/learn/oop/dataclasses/) does so automatically.
 
 ## When you do not need a class
 
-Python does not force you to use classes. Often something simpler is better:
+Unlike some other languages, Python does not require programs to be organised in classes. A simpler construct is often sufficient.
 
 <Compare label="Which one is enough?">
 
@@ -270,7 +261,7 @@ Python does not force you to use classes. Often something simpler is better:
 
 </Compare>
 
-Look critically at a class with `__init__` and only one other method. It is usually a function:
+A class that contains only `__init__` and one other method deserves particular scrutiny, because it can usually be replaced by a function:
 
 ```python
 class TaxCalculator:
@@ -285,4 +276,4 @@ def tax(price, rate):
     return price * rate / 100
 ```
 
-The function is shorter and easier to use. On the other hand, if you pass the same three arguments to five functions again and again, these functions ask for a class.
+The function performs the same calculation, is shorter, and can be used without first creating an object. The opposite situation also occurs. If several functions repeatedly receive the same group of arguments, these values probably belong together, and a class would express this relationship.

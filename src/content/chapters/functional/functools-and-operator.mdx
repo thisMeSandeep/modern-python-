@@ -22,11 +22,15 @@ concepts:
   - { id: completing-comparisons, title: total_ordering }
 ---
 
-The module `functools` contains tools that work **with functions**. The module `operator` contains the operators of Python as functions. Both save you from writing small helpers yourself. The most useful of all is a decorator with one word: `@cache`.
+Since functions are objects, a program can create new functions from existing ones. A function can be wrapped so that it remembers its results, or combined with some of its arguments so that callers supply only the rest. The standard library module `functools` provides tested tools for operations of this kind.
+
+The module `operator` complements it. Operators such as `+` and `[]` are part of Python's syntax and cannot be passed as arguments. `operator` supplies functions that perform the same operations, so they can be given to `sorted`, `reduce` and other higher-order functions. Together, the two modules replace many small helpers that you would otherwise write yourself.
 
 ## Storing results
 
-If a [pure function](/learn/functional/functional-concepts/#pure-functions) is called again with the same arguments, the result must be the same. So why calculate it again? `@cache` stores every result. This is called **memoisation**.
+A [pure function](/learn/functional/functional-concepts/#pure-functions) returns an equal result whenever it is called with equal arguments. Once a result has been calculated, repeating the calculation provides no new information. **Memoisation** takes advantage of this: the function stores each result together with its arguments, and returns the stored result when the same arguments appear again. The decorator `functools.cache` adds this behaviour to a function without changing its body.
+
+The example uses the Fibonacci numbers, in which each number is the sum of the two before it. The definition leads directly to a recursive function, and that function repeats a large amount of work.
 
 <Example title="From thousands of calls to a few">
 
@@ -60,15 +64,15 @@ print(fast(90))
 
 </Example>
 
-Both functions calculate Fibonacci numbers, where each number is the sum of the two before it. The body `n if n < 2 else slow(n - 1) + slow(n - 2)` is a [conditional expression](/learn/control-flow/conditionals/#choosing-a-value): for `0` and `1`, return `n` itself, otherwise add the two smaller results.
+The body `n if n < 2 else slow(n - 1) + slow(n - 2)` is a [conditional expression](/learn/control-flow/conditionals/#choosing-a-value). It returns `n` for 0 and 1, and otherwise adds the two preceding numbers.
 
-Why does `slow(20)` need 21,891 calls? Because it asks the same questions again and again. `slow(20)` calls `slow(19)` and `slow(18)`. But `slow(19)` also calls `slow(18)`, so `slow(18)` is worked out twice, `slow(17)` three times, and so on. The work almost doubles with each step.
+The 21,891 calls arise because the same subproblems are solved repeatedly. `slow(20)` calls `slow(19)` and `slow(18)`, but `slow(19)` calls `slow(18)` as well. That value is therefore calculated twice, `slow(17)` three times, and smaller values far more often. Each increase of 1 in `n` multiplies the number of calls by about 1.6. At that rate, `slow(90)` would need more than nine quintillion calls and could not finish in any useful time.
 
-`fast` has the same body. The only difference is the line `@cache` above it. Now, the first time `fast(18)` is calculated, the result is stored. Every later call of `fast(18)` returns the stored value at once. So each number from 0 to 20 is calculated only once: 21 calculations.
+`fast` has the same body and differs only in the decorator. The first time a particular argument appears, the function runs and its result is stored. This is called a **cache miss**. When the same argument appears again, the stored result is returned without running the body, which is a **cache hit**. The function therefore runs once for each number from 0 to 20, giving 21 misses.
 
-`slow(90)` would not finish in your lifetime. The decorator changes nothing in the idea of the function, only the number of calculations.
+The recursive calls benefit from the cache because of how names are resolved. The decorator rebinds the name `fast` to the wrapped version, so the calls to `fast` inside the body go through the cache too.
 
-`@cache` never deletes anything. `@lru_cache(maxsize=...)` has a limit. When it is full, it removes the result that was not used for the longest time. "LRU" stands for "least recently used".
+A cache exchanges memory for time. `@cache` keeps every result for as long as the decorated function exists, unless you clear it. If the set of possible arguments is large, the cache can grow without limit. `@lru_cache(maxsize=...)` stores at most the given number of results. When it is full, it discards the entry that has gone unused for the longest time. This policy is known as **least recently used**, which gives the decorator its name.
 
 <Example title="A cache with a limit">
 
@@ -101,11 +105,13 @@ CacheInfo(hits=1, misses=4, maxsize=2, currsize=2)
 
 </Example>
 
-The second `bag` is calculated again, because `lamp` had pushed it out. Use `cache` when the number of different arguments is small, and `lru_cache` in a program that runs for a long time.
+After the first two calls, the cache holds the results for `"pen"` and `"bag"`. The third call finds `"pen"` and also marks it as recently used. When `"lamp"` arrives, the cache is full and `"bag"` is the least recently used entry, so it is discarded. The final request for `"bag"` must therefore run the function again. The report from `cache_info` agrees with this sequence: one hit, four misses and two stored results.
+
+Use `cache` when the number of distinct arguments is known to be small. In a program that runs for a long time and receives varied input, `lru_cache` with a suitable limit keeps memory use under control.
 
 ## Limits of a cache
 
-**The arguments must be hashable.** They are the keys of a dictionary, so a list is not allowed:
+The cache is a dictionary whose keys are built from the arguments. Dictionary keys must be [hashable](/learn/data-structures/dictionaries/), so every argument of a cached function must be hashable as well. A list does not qualify, and the call fails before the function body runs.
 
 <Example title="A list is not accepted" raises="TypeError">
 
@@ -129,19 +135,23 @@ TypeError: unhashable type: 'list'
 
 </Example>
 
-**The result can become old.** If a function reads a file or a price from a service, the cache still gives the first answer after the source has changed. `functools` has no time limit for results. Use a cache only for pure functions, or clear it with `cache_clear()`.
+Passing a tuple solves the problem here. The requirement is reasonable: if a mutable argument could serve as a key, it might change after the result was stored, and the entry would no longer correspond to its contents.
 
-**All callers get the same object.** If the result is a list, and one caller changes it, the next caller sees the change. Return a tuple.
+Two further limitations produce incorrect behaviour without raising an exception. The first concerns results that become outdated. If a function reads a file or requests a price from a service, its result depends on something other than its arguments. The cache cannot detect a change in the source, so it continues to return the original answer. Neither decorator offers an expiry time. Cache such a function only if an old answer is acceptable, and call its `cache_clear()` method when the data must be refreshed.
+
+The second concerns mutable results. The cache stores a reference to the returned object, and every hit returns that same object. If one caller appends to a cached list, all later callers receive the modified list. Returning an immutable object, such as a tuple, prevents this kind of interference.
 
 ## A cache on a method
 
-With `@cache` above a method, `self` is a part of the key. So the cache holds a reference to every object that was ever used, and these objects **stay in memory** as long as the class exists. The objects must also be hashable.
+A method receives its instance as the first argument, `self`. When `@cache` decorates a method, the instance therefore becomes part of every key. This has two consequences. The instance must be hashable, and the cache holds a strong reference to it.
 
-For a value that belongs to one object, use `cached_property`.
+The second consequence is easy to overlook. The decorated function belongs to the class, so there is a single cache shared by all instances, and it exists for as long as the class does. An instance that has been used in a cached call cannot be freed, even after the rest of the program has finished with it. In a program that creates many instances, memory use grows steadily. With `lru_cache`, instances are retained only until their entries are discarded, which limits the problem but does not remove it.
+
+When the value belongs to one instance and depends on no other arguments, it should be stored on that instance instead.
 
 ## A stored property
 
-`cached_property` is like [`@property`](/learn/oop/properties/), but it calculates only once, and then stores the value in the object itself.
+`cached_property` serves this purpose. Like [`@property`](/learn/oop/properties/), it allows a method to be accessed as an attribute. The difference is that the method runs only on the first access. Its result is then stored in the instance's own `__dict__` under the same name, and later accesses read the stored value directly.
 
 <Example title="Calculated at the first use">
 
@@ -180,11 +190,13 @@ calculating
 
 </Example>
 
-When the object disappears, the stored value disappears with it. But the third line shows the danger: the value does not follow a change. `cached_property` is right for objects that do not change. It needs a `__dict__`, so it does not work in a class with `__slots__`.
+The word `calculating` appears once for the first three accesses. The second access is a normal use of the stored value. The third reveals the disadvantage: `report.numbers` has a new element, but the stored total is still 6, because nothing connects the list to the calculated value. The statement `del report.total` removes the stored value, and the next access calculates it again.
+
+Because the value is stored on the instance, it is released together with the instance, which avoids the retention problem of a cached method. `cached_property` is most suitable when the underlying data does not change after the object has been created. It requires instances to have a `__dict__`, so it does not work in a class whose `__slots__` definition removes it.
 
 ## Filling in arguments
 
-`partial` takes a function and some of its arguments. The result is a new function that needs only the rest.
+A general function often has more parameters than a particular use requires. Suppose every message sent by one part of a program goes through the same channel and is marked as urgent. Repeating these arguments in each call adds noise and creates opportunities for error. `functools.partial` accepts a function and some of its arguments, and returns a callable object that supplies those arguments automatically.
 
 <Example title="New functions from old ones">
 
@@ -212,15 +224,15 @@ sms: Test
 
 </Example>
 
-Read `partial(int, base=2)` as "the function `int`, with `base=2` already filled in". So `read_binary("1010")` is the same as `int("1010", base=2)`, which reads the text as a binary number and gives `10`.
+`partial(int, base=2)` does not call `int`. It records the function and the argument `base=2`. When `read_binary("1010")` is called, the recorded argument is added, and the effective call is `int("1010", base=2)`, which interprets the text as a binary number.
 
-In the same way, `alarm` is `send` with `channel` set to `"sms"` and `urgent` set to `True`. `alarm("The door is open")` becomes `send("sms", "The door is open", urgent=True)`.
+Similarly, `alarm("The door is open")` becomes `send("sms", "The door is open", urgent=True)`. Positional arguments given to `partial` are placed before those of the later call, so they fill parameters from the left. Keyword arguments act as defaults and can be overridden, as the last call shows. Python 3.14 adds `functools.Placeholder`, which reserves a positional parameter so that a later one can be filled in first.
 
-Arguments without a name are filled from the left, and those with a name can still be replaced. `partial` stores the **value** at once. So in a loop, `partial(show, number)` does not have the [late binding problem](/learn/decorators-context-managers/closures/#functions-in-a-loop) of a `lambda`.
+A `lambda` can achieve a similar result, but it differs in when its values are determined. `partial` evaluates its arguments immediately and stores the resulting objects. A lambda looks up the names in its body each time it is called. For this reason, `partial(show, number)` created in a loop keeps the current number, whereas a lambda that refers to `number` is affected by [late binding](/learn/decorators-context-managers/closures/#functions-in-a-loop).
 
 ## Ready key functions
 
-`sorted`, `max` and `groupby` often need a very small function. `operator` has it ready.
+Functions such as `sorted`, `max` and `itertools.groupby` accept a `key` function that extracts the value to be compared. In many cases this function only reads one element or one attribute. The `operator` module can create such functions for you.
 
 <Example title="itemgetter and attrgetter">
 
@@ -253,15 +265,15 @@ Asha
 
 </Example>
 
-- `itemgetter(1)` is like `lambda x: x[1]`. With several keys, it gives a tuple.
-- `attrgetter("age")` is like `lambda x: x.age`. It also accepts `"address.city"`.
-- `methodcaller("strip")` calls a method: `lambda x: x.strip()`.
+`itemgetter(1)` returns a callable. When that callable receives an object, it returns the element at index 1, as `lambda item: item[1]` would. With several arguments it returns a tuple, so `itemgetter(1, 0)` produces `(price, name)`. Tuples are compared element by element, which means that orders with equal prices are then arranged by name. This explains why the pen precedes the cap in the first result and follows it in the second: the first sort finds them equal and preserves their original order, while the second has a further value to compare.
 
-A `lambda` is not wrong. Use what is easier to read in your line.
+`attrgetter("age")` does the same for an attribute and accepts a dotted path such as `"address.city"`. A related function, `methodcaller("strip")`, creates a callable that calls the named method on its argument. As `itemgetter("city")` demonstrates, `itemgetter` also works with dictionaries, because it uses the same square bracket operation.
+
+A `lambda` remains entirely acceptable for this purpose. Choose the form that makes the purpose of the line clearer.
 
 ## Operators as functions
 
-`operator.add(a, b)` is `a + b`. There is a function for every operator. They are useful with `reduce` and `accumulate`, or when the operator is data:
+The expression `a + b` can be evaluated but cannot be passed to another function. `operator.add` is a function object that performs the same addition, and the module contains equivalents for the other operators. They are useful with `reduce` and `itertools.accumulate`, and when a program needs to select an operation from data.
 
 <Example title="A small calculator">
 
@@ -288,13 +300,17 @@ True
 
 </Example>
 
-`OPERATIONS[sign](int(left), int(right))` has two steps in one line. `OPERATIONS[sign]` looks up the sign and gives a function, for example `operator.mul` for `"*"`. The brackets after it call that function with the two numbers. So `calculate("6 * 7")` becomes `operator.mul(6, 7)`, which is `6 * 7`.
+The dictionary maps each symbol to a function. In `calculate("6 * 7")`, the lookup `OPERATIONS[sign]` evaluates to `operator.mul`, and the second pair of parentheses calls that function with the two integers. A new operation requires only one more entry in the dictionary, whereas an `if` chain would need another branch.
 
-A dictionary of functions is shorter than a long `if` chain. It is also safer than `eval`, which would run any code that a user enters.
+This design is also considerably safer than passing the text to `eval`, which executes any Python expression that a user supplies. Here only the listed operations can be performed, and an unknown symbol raises a `KeyError`.
+
+The last line reduces a list of sets with `operator.or_`, the function form of `|`. The trailing underscore is necessary because `or` is a keyword. The reduction forms the union of all the sets.
 
 ## One name for several types
 
-`singledispatch` chooses the version of a function by the type of its **first** argument.
+Some operations have the same meaning for many types but require a different implementation for each. Displaying a value is one example, since a number may need rounding while a list needs separators. A chain of `isinstance` tests can handle this, but the chain has to be edited whenever a new type is added.
+
+`functools.singledispatch` separates these implementations. It turns a function into a **generic function**, which selects an implementation according to the type of its **first** argument.
 
 <Example title="Different types, different texts">
 
@@ -330,21 +346,17 @@ tea
 
 </Example>
 
-Take the syntax piece by piece:
+The function decorated with `@singledispatch` is the default implementation, used when no more specific one is available. The integers and strings in this example reach it. It also provides the name that callers use, in this case `show`.
 
-- `@singledispatch` above the first `show` makes it the **default** version. It is used for any type that has no version of its own, such as `str` and `int` here.
-- `@show.register` adds another version to the same `show`. Python looks at the type hint of the first parameter, `value: float`, to know which type this version is for.
-- The new versions are named `_`. The name does not matter, because you always call `show`. `_` is the usual name for "a name I will never use".
+Each `@show.register` adds an implementation to the same generic function. The type is taken from the [annotation](/learn/typing/type-hints-basics/) of the first parameter. This is one of the situations in which an annotation affects execution, because the decorator reads it deliberately. The registered functions are named `_` by convention, to indicate that they are not intended to be called by that name.
 
-So `show(3.14159)` finds the version for `float`, and `show([1, 2.5, "x"])` finds the version for `list`. That version calls `show` again on each item, and each item gets the right version.
+When `show([1, 2.5, "x"])` is called, the implementation for `list` is selected. It calls `show` for each element, and every one of those calls is dispatched separately. The integer 1 uses the default implementation, 2.5 is formatted to two decimal places, and `"x"` is returned as it is. Selection also respects inheritance: an instance of a subclass uses the implementation registered for its closest parent class.
 
-The first function is the general case. Each `register` adds a version for the type in its [annotation](/learn/typing/type-hints-basics/). The name `_` says that nobody calls these functions directly.
-
-The advantage over `isinstance` chains: another module can add its own type without changing your code. For types in your own program, a method in each class is usually simpler.
+The main advantage is that a different module can register an implementation for its own type without modifying the original function. If all the types belong to your own program, defining a method in each class is generally simpler and keeps the behaviour with the data.
 
 ## Completing comparisons
 
-For `<`, `<=`, `>` and `>=`, a class normally needs [four methods](/learn/oop/special-methods/). With `total_ordering`, you write `__eq__` and **one** of the others.
+A class that supports ordering normally needs [four methods](/learn/oop/special-methods/): `__lt__`, `__le__`, `__gt__` and `__ge__`. They are closely related, since any of them can be derived from one of the others together with `__eq__`. The class decorator `total_ordering` performs this derivation. You define `__eq__` and one ordering method, and it supplies the missing three.
 
 <Example title="Versions can be compared">
 
@@ -375,4 +387,8 @@ False
 
 </Example>
 
-If all fields are simply compared in order, `@dataclass(order=True)` is even shorter.
+Version numbers show why a custom ordering is needed. Compared as strings, `"3.9"` is greater than `"3.14"`, because the character `9` is greater than the character `1`. The class converts each part to an integer and compares tuples, so the parts are compared numerically and 9 is less than 14. The class defines only `__lt__`, and the `>=` comparison uses the method added by the decorator.
+
+The example is kept short and assumes that both operands are `Version` objects. In production code, each comparison method should return `NotImplemented` when the other operand has an unsupported type, as [Special Methods](/learn/oop/special-methods/) explains.
+
+If the ordering simply compares all the fields from first to last, `@dataclass(order=True)` generates the methods from the field definitions and requires even less code.

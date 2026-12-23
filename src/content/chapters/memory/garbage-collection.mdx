@@ -22,11 +22,13 @@ concepts:
 
 import ReferenceCycle from '~/components/diagrams/ReferenceCycle.astro';
 
-A book has a cover. The cover has a link back to the book, so that you can find the title from the cover. When you finish with the book, what happens to these two objects?
+Reference counting frees an object as soon as its last reference is removed. This simple rule handles most objects in a typical program, but it cannot handle a group of objects that refer to one another. Such a group can keep itself in memory after the rest of the program has lost every means of reaching it.
+
+CPython therefore has a second mechanism, the cyclic garbage collector, which searches for these groups. It solves the problem of unreachable objects. It cannot solve a related problem, in which a program accidentally keeps a reference to something it no longer needs. This chapter covers both situations, and introduces weak references, which allow a program to refer to an object without preventing it from being freed.
 
 ## Reference cycles
 
-A **reference cycle** is a chain of references that leads back to the object where you started.
+A **reference cycle** is a chain of references that begins and ends at the same object. Cycles arise naturally whenever two objects need to know about each other. A parent node in a tree may refer to its children while each child refers to its parent. In the example below, a book refers to its cover, and the cover refers back to the book.
 
 <Example title="From the book to the cover and back">
 
@@ -53,19 +55,19 @@ True
 
 </Example>
 
-Before the last line, there are two references to the book. One is the name `book`. The other is the attribute `book` on the cover. The last line removes only the first one.
+Before the last line, there are two references to the book: the name `book`, and the attribute `book` of the cover. The statement `del book` removes the name, but the attribute remains.
 
 <ReferenceCycle />
 
-Both counts are now one. [Reference counting](/learn/memory/object-model/#reference-counting) alone cannot free either object. Yet there is no way for the rest of the program to reach them. We say the objects are **unreachable**.
+Each object now has a count of 1. The book is kept alive by the cover, and the cover is kept alive by the book. [Reference counting](/learn/memory/object-model/#reference-counting) alone will never free them, because neither count can reach zero while the other object exists. At the same time, no name or container in the rest of the program leads to either object. They are **unreachable**, which means that the program can no longer use them in any way.
 
 ## The cyclic garbage collector
 
-CPython also runs a **cyclic garbage collector**. It checks groups of objects that can hold references to other objects. It works out which references come from within the group. If the only references to the book and its cover come from each other, the collector can break the cycle and free both.
+The **cyclic garbage collector** exists to find unreachable groups of this kind. It examines objects that are able to refer to other objects, and determines how many of the references to each one come from within the group being examined. If every reference to a group is accounted for by the group's own members, nothing outside can reach it. The collector then clears the references between the objects, and their counts fall to zero.
 
-If you first save `my_cover = book.cover`, you can still reach the book through `my_cover.book`. In that case, the collector must leave both objects alone.
+A single external reference is enough to prevent this. If the program had executed `my_cover = book.cover` before deleting the name, the cover would still be reachable. The book would be reachable too, through `my_cover.book`. The collector must then leave the whole group in place, because the program may still use it.
 
-The collector runs automatically. The `gc` module lets you inspect its work. For example, `gc.is_tracked` tells you whether the collector is watching an object for possible cycles.
+CPython runs the collector automatically, based on how many objects have been created and freed. The `gc` module provides access to it. The function `gc.is_tracked` reports whether the collector is monitoring a particular object.
 
 <Example title="Which object can be part of a cycle?">
 
@@ -84,13 +86,13 @@ False
 
 </Example>
 
-The list can hold a reference back to itself. An integer cannot. Being tracked tells you nothing about whether the list actually contains a cycle.
+A list can contain references to other objects, including itself, so it may form part of a cycle and must be tracked. An integer holds no references to other objects and can never do so. Leaving such objects out reduces the collector's work. The result `True` indicates only that the object is monitored. It does not mean that a cycle exists.
 
-`gc.collect()` asks Python to run a collection now. Its result is a count for the interpreter as a whole. To check what happened to **one particular object**, we need a way to watch it without keeping it alive.
+The function `gc.collect()` requests a complete collection immediately. It returns the number of unreachable objects it found across the interpreter as a whole, which does not show whether one specific object was freed. Checking a specific object requires a way to refer to it without keeping it alive.
 
 ## Weak references
 
-A **weak reference** lets you reach an object for as long as it is alive. The object can still be freed when only weak references remain.
+An ordinary reference is strong: as long as it exists, the object exists. A **weak reference** allows a program to reach an object but does not count as a reason to keep it. When only weak references remain, the object can be freed, and the weak references then report that it is gone. The standard library provides them in the `weakref` module.
 
 <Example title="Is the book still there?">
 
@@ -117,9 +119,9 @@ None
 
 </Example>
 
-`watch` is the weak reference. Calling `watch()` gives you the book if it is alive, and `None` once it is gone. This book has no cover, so there is no cycle. Here CPython frees the book as soon as the name goes away.
+`weakref.ref(book)` creates a weak reference object, here bound to `watch`. Calling it returns the original object if that still exists, and `None` otherwise. The first call therefore returns the book. Since this book is not part of a cycle, `del book` removes its only strong reference, CPython frees it immediately, and the second call returns `None`.
 
-Now try the same check with a cycle.
+A weak reference also makes it possible to observe the collector at work on a cycle.
 
 <Example title="Keep the cover, then let it go">
 
@@ -158,19 +160,21 @@ None
 
 </Example>
 
-The first collection cannot free the book. In the second case, even if Python has already run an automatic collection, we know that the cycle is gone by the time we print.
+The variable `my_cover` keeps the cover reachable, and the cover keeps the book reachable. The first call to `gc.collect()` therefore leaves both objects in place, even though the name `book` has been deleted. Once `my_cover` is deleted as well, only the references within the cycle remain, and the second collection frees both objects.
+
+The explicit calls make the result predictable in this example. Ordinary programs rarely need to call `gc.collect()`, because the automatic collections are sufficient.
 
 <Callout type="mistake" title="keeping the result of watch()">
-`saved = watch()` gives you a strong reference if the book is alive. This is useful when you want to work with it. In an experiment like the one above, `saved` itself would keep the book alive.
+Calling `watch()` returns an ordinary strong reference when the object still exists. After `saved = watch()`, the variable `saved` keeps the object alive. This is desirable while you are working with the object, since it cannot disappear in the middle of an operation. In an experiment like the one above, it would change the result.
 </Callout>
 
-Most instances of classes you write support weak references. A plain `list` or `dict` does not. Passing one to `weakref.ref` raises `TypeError`.
+Not every object supports weak references. Instances of the classes you define normally do, but a plain `list` or `dict` does not, and passing one to `weakref.ref` raises a `TypeError`.
 
 ## A cache with weak values
 
-Suppose two windows show the same photograph. You want both windows to use the same image in memory. Once the last window closes, you are happy to load the image again the next time.
+Weak references are most useful in structures that keep track of objects without owning them. A cache is a typical example. Suppose two windows of a program display the same photograph. The image should be loaded once and shared, but it should not remain in memory after both windows have been closed. An ordinary dictionary would hold a strong reference to the image indefinitely.
 
-A `weakref.WeakValueDictionary` keeps its keys in the usual way and holds its **values** through weak references. When a value is freed, its entry disappears.
+A `weakref.WeakValueDictionary` holds its keys in the usual way and refers to its values weakly. When a value is freed, the corresponding entry is removed automatically.
 
 <Example title="An image shared by two windows">
 
@@ -201,17 +205,19 @@ lake.jpg 1
 
 </Example>
 
+The names `left` and `right` represent the two windows, and both refer to the same image. After `del left`, the image is still in use through `right`, so the cache still has one entry. After `del right`, no strong reference remains. The image is freed, and its entry disappears from the dictionary without any code to remove it.
+
 <Callout type="mistake" title="putting a new object straight into a weak cache">
-If you write `images["lake.jpg"] = Image("lake.jpg")`, the new image may disappear immediately. Keep it in a variable and return it to the window that needs it.
+In the assignment `images["lake.jpg"] = Image("lake.jpg")`, the dictionary holds the only lasting reference to the new image, and that reference is weak. The image may therefore be freed immediately. Bind the new object to a variable first, and return it to the code that needs it.
 </Callout>
 
-If you want to keep the last 20 images ready even after all the windows close, use a bounded cache such as [lru_cache](/learn/functional/functools-and-operator/#storing-results).
+This type of cache keeps an object only while some other part of the program is using it. If recently used images should remain available after every window has closed, the cache has to own them. In that case use a cache with strong references and a size limit, such as [lru_cache](/learn/functional/functools-and-operator/#storing-results).
 
 ## Observers
 
-An **observer** is an object that wants to hear about a change. For example, a score display needs an update each time a team scores. If the scoreboard keeps every display in a normal set, even closed displays stay alive.
+A similar question of ownership arises when one object notifies others about changes. An object that asks to be notified is called an **observer**. A scoreboard, for example, may keep a collection of displays and update each of them whenever a team scores. If that collection holds strong references, a display that the user has closed stays in memory and continues to receive updates.
 
-A `weakref.WeakSet` holds its members weakly. When a display goes away, it leaves the set automatically.
+A `weakref.WeakSet` stores its members through weak references. A display is removed from the set when nothing else in the program refers to it.
 
 <Example title="Only open displays receive the score">
 
@@ -248,13 +254,15 @@ Score 120
 
 </Example>
 
-The local name `display` goes away when `announce` returns. After `del screen` there is no strong reference left. If delivery is compulsory, keep a strong reference until the observer has finished its work.
+While `screen` exists, it receives the first score. After `del screen`, the display has no strong references and is freed. The second announcement therefore finds an empty set and prints nothing. Note that the loop variable `display` inside `announce` is a strong reference as well, but it exists only until the function returns.
+
+This approach is suitable when missing a notification is harmless once the observer is no longer in use. When every notification must be delivered, the program should hold a strong reference until the observer has completed its work, and remove it explicitly.
 
 ## Finding a memory leak
 
-A **memory leak** occurs when a program keeps using memory for objects it no longer needs. A common cause is a global collection that grows with every request.
+A **memory leak** occurs when a program retains memory that it no longer needs. In Python, the usual cause is not a failure of the garbage collector. It is a strong reference that the programmer has forgotten, often in a global collection to which entries are added for each request but never removed.
 
-A shop keeps a dictionary of invoices while it prepares them for printing. After printing, the local name goes away. Does the invoice go away too?
+The next example records each invoice in a dictionary while it is being printed. A weak reference returned by the function allows us to check whether the invoice is freed afterwards.
 
 <Example title="The invoice that stays after printing">
 
@@ -295,19 +303,21 @@ True
 
 </Example>
 
-The invoice is still reachable through `pending[42]`. The collector cannot know that the printing is over. In the real function, remove the entry as soon as printing succeeds. If the dictionary serves no other purpose, leave it out altogether.
+The local name `invoice` disappears when the function returns, but the dictionary `pending` still refers to the object. Calling `gc.collect()` makes no difference, since the invoice is reachable and the collector is concerned only with unreachable objects. It has no way of knowing that the printing is finished and the entry no longer serves a purpose. Once the entry has been deleted, the invoice is freed.
 
-When you suspect a leak, try the same steps.
+In a complete program, the function should remove the entry as soon as printing succeeds. If nothing reads the dictionary, it should not exist at all.
 
-1. Choose one object that should have gone away. Keep a weak reference to it.
-2. Finish the operation and let the local names go out of scope. Run `gc.collect()` once to allow for cycles.
-3. If the object is still alive, check which collections and functions outlive the operation. Remove the unwanted reference and repeat the check.
+The example also suggests a general method for investigating a suspected leak:
 
-Running `gc.collect()` after every request costs time and leaves a growing global dictionary just as large as before.
+1. Choose one object that should have been freed, and keep a weak reference to it.
+2. Complete the operation, allow the local names to go out of scope, and call `gc.collect()` once so that cycles do not affect the result.
+3. If the object still exists, look for collections and functions that outlive the operation and could refer to it. Remove the unwanted reference and repeat the check.
+
+Calling `gc.collect()` after every request is not a solution. It takes time on each call and leaves a growing global dictionary exactly as large as it was.
 
 ## A reference inside a function
 
-A [closure](/learn/decorators-context-managers/closures/) can keep a large object alive even when it needs only one small part of it.
+Collections are not the only place where a forgotten reference can remain. A [closure](/learn/decorators-context-managers/closures/) holds references to the variables it uses from the enclosing function, and these last for as long as the closure itself. If one of the variables refers to a large object, the entire object is retained, even when the closure needs only a small part of it.
 
 <Example title="A label that keeps the whole report">
 
@@ -342,7 +352,9 @@ False
 
 </Example>
 
-Suppose the label should show the title as it was when the report was created. Save just that string.
+The inner function `label` uses the variable `report`, so the closure keeps the complete report alive, including ten thousand rows that it never reads. Deleting the outer name `report` does not affect this. The final line prints `False` because the weak reference still finds the object.
+
+If the label needs only the title as it was when the label was created, the required value can be extracted first.
 
 <Example title="A label that keeps only the title">
 
@@ -379,15 +391,17 @@ True
 
 </Example>
 
-The second label will miss a later change to the title. If the label must always show the latest title, keep the report while the label is in use and remove the label when the window closes.
+The inner function now uses the variable `title`, which refers to a short string. Nothing in the closure refers to the report, so it is freed when the outer name is deleted.
+
+The two versions do not behave identically in every situation. The first reads the title each time it is called and would show a later change. The second always shows the original title. If the label must reflect changes, keeping the report alive is correct, and the program should instead discard the label once it is no longer needed.
 
 ## Cleaning up on time
 
-A class can define `__del__`, a method called when Python is about to destroy an instance. Such a method is called a **finaliser**.
+Some objects manage resources outside Python's memory, such as open files and network connections. These must be closed, and it may seem convenient to do this when the object is freed. A class can define a method named `__del__`, called a **finaliser**, which Python calls when an instance is about to be destroyed.
 
-It is tempting to close a file in `__del__`. But an extra reference or a cycle can delay the call. Python may exit without calling it for objects that are still alive. Also, an exception in `__del__` cannot be caught by the code that used the file.
+The difficulty is that the time of destruction is not under your control. An additional reference somewhere in the program postpones it, and a cycle postpones it until the collector runs. If the object still exists when the program exits, `__del__` may not be called at all. Exceptions raised in `__del__` also cannot be handled by the code that was using the object, since Python only prints a message to standard error and continues.
 
-Use a [context manager](/learn/decorators-context-managers/context-managers/) when the time of closing matters.
+When the moment of release matters, use a [context manager](/learn/decorators-context-managers/context-managers/). It connects the release to the end of a block of code and does not depend on the lifetime of the object.
 
 <Example title="The file closes even though the name remains">
 
@@ -406,4 +420,4 @@ True
 
 </Example>
 
-You can still ask the file object whether it is closed. The `with` block has already released the open file, however long the object stays in memory.
+The name `file` still refers to the file object after the `with` block, so the object has not been freed. The underlying file has nevertheless been closed, because the block has ended. Memory and external resources are thus managed separately: Python decides when to free the object, and your program decides when to close the file.

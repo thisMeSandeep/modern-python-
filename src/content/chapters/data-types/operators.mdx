@@ -22,11 +22,13 @@ concepts:
   - { id: bitwise-operators, title: Bitwise operators }
 ---
 
-An **operator** is a sign or a word that works on values, such as `+`, `>` or `and`. The values are called **operands**. [Numbers and Booleans](/learn/data-types/numbers/#arithmetic) covered the arithmetic operators. This chapter covers the ones that programs use to make decisions.
+An operator is a symbol or word that specifies an operation, such as `+` or `and`. The values on which it acts are called its **operands**. In `7 + 2`, the operator is `+` and the operands are 7 and 2. Combining operators and operands produces expressions, which Python evaluates to a single value.
+
+[Numbers and Booleans](/learn/data-types/numbers/#arithmetic) introduced the arithmetic operators. This chapter covers the operators that a program uses to make decisions: comparing values, combining conditions, and testing whether something is present. It also explains the order in which Python evaluates an expression that contains several operators, which is a frequent source of mistakes.
 
 ## Comparing values
 
-A comparison gives `True` or `False`.
+A comparison examines the relationship between two values and produces a Boolean, `True` or `False`.
 
 <Compare label="Comparison operators">
 
@@ -39,9 +41,9 @@ A comparison gives `True` or `False`.
 
 </Compare>
 
-One `=` assigns a value, and two `==` compare. If you write `if age = 18:`, Python reports a `SyntaxError`.
+A single `=` performs an assignment, and `==` tests for equality. The two are easily confused by beginners. Python prevents the most dangerous form of the mistake: `if age = 18:` is a `SyntaxError`, because an assignment statement is not allowed where a condition is expected.
 
-You can write a range in one comparison, as in mathematics. This is called a **chained comparison**.
+A frequent requirement is to test whether a value lies within a range. Python allows this to be written in the same form as in mathematics, which is called a **chained comparison**.
 
 <Example title="Is the age in the range?">
 
@@ -58,11 +60,11 @@ True
 
 </Example>
 
-Both lines mean the same. The first is shorter, and `age` is written only once.
+Both expressions have the same meaning, and both include the limits 18 and 60. The chained form is shorter and mentions the age only once. In many other languages, a similar expression would be accepted but would not test the range correctly, so do not assume that this notation works elsewhere.
 
 ### Comparing text
 
-Strings are compared one character at a time, by the Unicode number of each character. This is close to the order in a dictionary, with two surprises.
+Strings can also be compared with `<` and `>`. Python compares the first characters of the two strings, and if they are equal, it moves on to the next pair until it finds a difference. If one string ends before a difference is found, the shorter one comes first. This is similar to the order of words in a dictionary, but characters are compared by their Unicode code points and not by the rules of a language.
 
 <Example title="Surprises with text">
 
@@ -80,16 +82,19 @@ True
 
 </Example>
 
-- All English capital letters come before all small letters, so `"Zoo"` comes before `"apple"`. To ignore the case, compare `a.lower()` with `b.lower()`.
-- `"10"` and `"9"` are text. Python compares `"1"` with `"9"` first, and stops there. Change them to numbers before you compare.
+The second result follows from the fact that all uppercase English letters have smaller code points than all lowercase ones. The letter `Z` therefore comes before `a`. To ignore the difference, compare `a.lower()` with `b.lower()`.
 
-Text and numbers have no common order. `"5" > 3` is a `TypeError`. `"5" == 5` is allowed, and it is simply `False`.
+The third result is more likely to cause a real error. The values are strings, so Python compares the characters `1` and `9`, finds that `1` is smaller, and stops. The numeric values are not considered. If text represents numbers, convert it before comparing.
+
+A string and a number have no natural order, so `"5" > 3` raises a `TypeError`. Equality is a different matter, because it is always possible to say that two values are not equal. The expression `"5" == 5` is therefore valid, and its value is `False`.
 
 ## Combining conditions
 
-- `a and b` is true when both are true.
-- `a or b` is true when at least one is true.
-- `not a` gives the opposite.
+A decision often depends on more than one condition. The logical operators combine them:
+
+- `a and b` is true only if both operands are true.
+- `a or b` is true if at least one operand is true.
+- `not a` is true if `a` is false.
 
 <Example title="Entry to a museum">
 
@@ -111,18 +116,19 @@ True
 
 </Example>
 
+The visitor has no ticket but is a member, so the first condition is satisfied. The second fails, because one of its two parts is false. The third reverses `False`.
+
+These operators combine complete conditions, and this differs from everyday language. In English we can ask whether a city is "Pune or Mumbai", and the listener understands that the comparison applies to both names.
+
 <Callout type="mistake" title="comparing with two values">
-`if city == "Pune" or "Mumbai":` is always true. Python reads it as `(city == "Pune") or ("Mumbai")`, and text that is not empty counts as true. Write `if city == "Pune" or city == "Mumbai":`, or shorter, `if city in ("Pune", "Mumbai"):`.
+The condition `if city == "Pune" or "Mumbai":` is always satisfied. Python interprets it as `(city == "Pune") or ("Mumbai")`, and a string that is not empty counts as true. Write the comparison twice, as in `if city == "Pune" or city == "Mumbai":`, or use the membership test `if city in ("Pune", "Mumbai"):`.
 </Callout>
 
 ## Short-circuiting
 
-Python works out `and` and `or` from left to right, and stops as soon as the answer is known. This is called **short-circuiting**.
+Python evaluates the left operand of `and` or `or` first. In some cases, that value already determines the result. If the left operand of `and` is false, the whole expression cannot be true. If the left operand of `or` is true, the whole expression cannot be false. Python then does not evaluate the right operand at all. This behaviour is called **short-circuiting**.
 
-- `and` stops at the first false value.
-- `or` stops at the first true value.
-
-You can use this to protect an operation that could fail.
+It is more than a matter of speed. It allows the first condition to protect the second from being evaluated in circumstances in which it would fail.
 
 <Example title="No division by zero">
 
@@ -139,11 +145,11 @@ False
 
 </Example>
 
-`count > 0` is false, so Python never calculates `total / count`. If you change the order of the two parts, the program stops with a `ZeroDivisionError`.
+Dividing by `count` would raise a `ZeroDivisionError`. Since `count > 0` is false, Python does not evaluate the division, and the result is `False`. The protection depends on the order of the operands. If the division were written first, it would be evaluated first, and the program would stop.
 
 ### What and and or return
 
-`and` and `or` do not always give `True` or `False`. They give **one of the two operands**, the one at which Python stopped.
+It is natural to assume that `and` and `or` always produce `True` or `False`. In fact, they return **one of their operands**, namely the last one that Python evaluated.
 
 <Example title="The result is one of the operands">
 
@@ -163,13 +169,13 @@ Guest
 
 </Example>
 
-An empty string and `0` count as false. [None, Truthiness and Type Conversion](/learn/data-types/none-truthiness-conversion/) explains which values count as true, and when `name or "Guest"` is a good way to give a default value.
+In the first line, the empty string counts as false, so `or` evaluates its right operand and returns `"Guest"`. In the second, `"Asha"` counts as true, so the result is already determined and `"Asha"` is returned. With `and`, the situation is reversed. `"Asha"` is true, so the result depends on the right operand, which is returned. In the last line, 0 counts as false, and `and` returns it immediately.
 
-`not` is different. It always gives `True` or `False`.
+In a condition this makes no difference, because the returned value counts as true or false in the expected way. It also makes it possible to write `name or "Guest"` to supply a default value. [None, Truthiness and Type Conversion](/learn/data-types/none-truthiness-conversion/) explains which values count as false and when this technique is safe. The operator `not` is different and always returns `True` or `False`.
 
 ## Membership
 
-`in` checks whether a value is inside a collection, or whether some text is part of another text.
+The operator `in` tests whether a value is present in a collection, and `not in` tests whether it is absent. With a string on the right-hand side, `in` tests whether the left-hand string occurs anywhere within it.
 
 <Example title="Is it there?">
 
@@ -188,16 +194,13 @@ True
 
 </Example>
 
-With strings, `in` looks for any part, not for a whole word. `"cat"` is inside `"education"`.
+In a list, `in` compares the value with whole elements. In a string, it searches for a sequence of characters, and word boundaries have no significance. This is why `"cat"` is found in `"education"`. To search for a complete word, divide the text into a list of words first.
 
-Write `x not in items`, not `not x in items`. Both work, but the first reads like a sentence.
+Write `x not in items` and not `not x in items`. Both have the same meaning, but the first is easier to read.
 
 ## Equality and identity
 
-Python has two ways to ask whether two things are the same:
-
-- `==` asks: do they have the same **value**?
-- `is` asks: are they the same **object** in memory?
+The question of whether two things are the same can have two meanings. Two copies of a book have the same contents, but they are separate objects. Python has an operator for each meaning. The operator `==` tests **equality**: whether two objects have the same value. The operator `is` tests **identity**: whether two expressions refer to the very same object.
 
 <Example title="Equal, but two objects">
 
@@ -219,19 +222,19 @@ True
 
 </Example>
 
-Think of two copies of the same book. Their content is equal, but they are two separate books.
+Each pair of square brackets creates a new list, so `first` and `second` refer to two separate objects. Their elements are equal, so `==` returns `True` and `is` returns `False`. The assignment `third = first` creates no list. It binds another name to the existing one, so the last test succeeds.
 
-Use `==` for values. Use `is` mainly with `None`, as in `if result is None:`.
+In most situations, a program is concerned with values, and `==` is the correct choice. The main use of `is` is with `None`, a special object of which only one exists. The conventional test is `if result is None:`.
 
 <Callout type="mistake" title="using is with numbers or text">
-`x is 5` can give `True`, because Python keeps some small numbers and short strings in memory and uses them again. With other values the same code can give `False`. The result depends on the implementation, so Python shows a `SyntaxWarning` for `x is 5`. Always use `==` here.
+A test such as `x is 5` may return `True`, because Python keeps some small numbers and short strings in memory and reuses them. With other values, the same test may return `False`. The result depends on internal details of the implementation, and Python displays a `SyntaxWarning` when `is` is used with a literal of this kind. Compare numbers and text with `==`.
 </Callout>
 
-[Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains identity in detail.
+[Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) examines identity in detail.
 
 ## Updating a value
 
-A very common step is to change a value based on its old value. `total = total + 50` has a short form, called **augmented assignment**.
+Programs frequently calculate a new value from an old one, as in `total = total + 50`. An **augmented assignment** expresses this more briefly by combining the operator with the assignment.
 
 <Example title="Short forms">
 
@@ -254,13 +257,17 @@ abcd
 
 </Example>
 
-The same form exists for the other arithmetic operators, such as `/=`, `//=`, `%=` and `**=`. Python has no `++` or `--`. Use `count += 1`.
+The statement `total += 50` calculates `total + 50` and binds `total` to the result. The next two statements continue from that value, giving 120 and then 240. For strings, `+=` joins the text in the same way.
+
+Numbers and strings are immutable, so these statements always bind the name to a different object. Mutable objects such as lists can behave differently, because `+=` may modify the existing object. [Plus equals on lists and tuples](/learn/data-structures/mutability-and-copying/#plus-equals-on-lists-and-tuples) explains the consequences.
+
+The same form exists for the other arithmetic operators, including `/=`, `//=`, `%=` and `**=`. Python does not have the `++` and `--` operators found in some other languages. Write `count += 1`.
 
 ## Order of operations
 
-When an expression has several operators, **precedence** decides which one comes first. This list goes from first to last:
+When an expression contains several operators, Python needs rules to decide which operands belong to which operator. **Precedence** defines this. Operators with higher precedence are grouped first. The list below begins with the highest:
 
-1. `( )` brackets
+1. `( )` parentheses
 2. `**` power
 3. `-x` negative sign
 4. `*`, `/`, `//`, `%`
@@ -270,7 +277,7 @@ When an expression has several operators, **precedence** decides which one comes
 8. `and`
 9. `or`
 
-Operators on the same level work from left to right. Only `**` works from right to left.
+Arithmetic operators with the same precedence are grouped from left to right, so `10 - 4 - 3` means `(10 - 4) - 3`. The power operator is an exception and is grouped from right to left.
 
 <Example title="Precedence in practice">
 
@@ -292,15 +299,13 @@ True
 
 </Example>
 
-- `-2**2` is `-(2**2)`, because the power comes before the negative sign. For the square of minus two, write `(-2) ** 2`.
-- `2**3**2` is `2 ** (3**2)`, which is 2⁹.
-- In the last line, `and` comes before `or`, so it means `True or (False and False)`.
+The second result is often unexpected. The power has higher precedence than the negative sign, so the expression means `-(2**2)`. To square minus two, write `(-2) ** 2`. The third expression means `2 ** (3**2)`, which is 2 to the power of 9. In the last line, `and` is grouped before `or`, so the expression means `True or (False and False)`.
 
-Do not try to remember everything. Remember that arithmetic comes before comparison, and comparison before `not`, `and` and `or`. If you mix `and` with `or`, add brackets. They cost nothing, and the next reader does not have to think about the rules.
+There is no need to memorise the complete list. It is enough to remember that arithmetic comes before comparison, and that comparison comes before `not`, `and` and `or`. This is why `price * 2 > 100 and in_stock` needs no parentheses. Where `and` and `or` are mixed, add parentheses even if they are not strictly necessary. They make the intended meaning clear to the reader.
 
 ## The walrus operator
 
-`:=` assigns a name **inside** an expression. The normal `=` is a statement, so it cannot be used there. Developers call it the **walrus operator**, because the sign looks like the eyes and teeth of a walrus.
+The ordinary `=` is a statement and cannot appear inside an expression. Occasionally it is useful to calculate a value, test it, and also keep it for later. The operator `:=` makes this possible. It binds a name to a value, and the whole expression then has that value. It is officially called an assignment expression, and informally the **walrus operator**, because the symbol resembles the eyes and tusks of a walrus.
 
 <Example title="Assign and test in one step">
 
@@ -317,13 +322,9 @@ Too long: 24 characters
 
 </Example>
 
-Read `(length := len(message)) > 20` from the inside out:
+Python first evaluates `len(message)`, which is 24, and binds `length` to it. The expression in parentheses has the value 24, which is then compared with 20. The comparison is true, so the block is executed, and it can use `length` without calculating it again.
 
-1. `len(message)` gives `24`.
-2. `length := ...` gives that value the name `length`. The whole bracket still has the value `24`, so the expression can go on.
-3. `24 > 20` is `True`, so the `if` block runs, and it can use `length`.
-
-Without it, you would write the same thing in two lines:
+The same result can be achieved with a separate assignment:
 
 ```python
 length = len(message)
@@ -331,13 +332,11 @@ if length > 20:
     print(f"Too long: {length} characters")
 ```
 
-Or you would call `len` twice: once in the condition and once in the message.
-
-Use it only when it removes a real repetition, and put brackets around it. In most cases, a separate line is clearer. You will see a better use for it with `while` in [Loops](/learn/control-flow/loops/).
+In a case this simple, the second version is at least as clear. The operator is worthwhile when it removes a real repetition, for example in a `while` loop that has to obtain a new value before each test. [Loops](/learn/control-flow/loops/) shows such a case. When you use it, enclose the assignment in parentheses. Without them, `length := len(message) > 20` would bind `length` to the result of the comparison.
 
 ## Bitwise operators
 
-Computers store whole numbers as binary digits, called **bits**. The bitwise operators work on these bits: `&` (and), `|` (or), `^` (exactly one of the two), `~` (the opposite), `<<` and `>>` (move left or right).
+Integers are stored in a computer as sequences of binary digits, called **bits**. The bitwise operators work on the individual bits of integers. `&` produces a 1 where both operands have a 1, `|` where at least one has a 1, and `^` where exactly one has a 1. The operator `~` inverts the bits, and `<<` and `>>` move them to the left or right.
 
 <Example title="Working on bits">
 
@@ -357,8 +356,10 @@ print(1 << 4)
 
 </Example>
 
-You need them for hardware, network protocols and some file formats, and rarely anywhere else. But you must recognise them, because two of them are easy to type by mistake: `&` is not `and`, and `|` is not `or`. Some other types also use these signs in their own way. For sets, `&` gives the common items.
+The function `bin` displays a number in binary. The numbers 6 and 3 are `110` and `011`. Only the middle position contains a 1 in both, so `6 & 3` is `010`, or 2. Every position contains a 1 in at least one of them, so `6 | 3` is `111`, or 7. Moving a 1 four places to the left gives `10000`, which is 16.
+
+These operators are needed for hardware, network protocols and certain file formats, and seldom in other programs. You should nevertheless recognise them, for two reasons. Some types give the symbols a meaning of their own. For sets, `&` selects the common elements. In addition, `&` and `|` are easily written by mistake where `and` and `or` are intended.
 
 <Callout type="mistake" title="& in a condition">
-`if age > 18 & has_ticket:` does not mean what it seems to mean. `&` comes before `>`, so Python calculates `18 & has_ticket` first. Use `and` for conditions.
+The condition `if age > 18 & has_ticket:` does not test two conditions. The operator `&` has higher precedence than `>`, so Python first calculates `18 & has_ticket` and then compares the age with the result. Use `and` to combine conditions.
 </Callout>

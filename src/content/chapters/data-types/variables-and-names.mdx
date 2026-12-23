@@ -21,11 +21,15 @@ concepts:
 
 import NamesAndObjects from '~/components/diagrams/NamesAndObjects.astro';
 
-Programs need to remember values: a price, a user's name, a total. You do this by giving the value a name. The idea is simple, but one detail about it explains many surprises later in Python.
+A variable is a name used to refer to a value in a program. Variables allow a result to be calculated once and used many times, and they allow a reader to see what a value represents. The number 18 on its own could mean anything, whereas `tax_rate` explains itself.
+
+Variables are often introduced as boxes that contain values. This picture works for simple programs, but it leads to incorrect predictions as soon as two variables are involved. In Python, a variable is more accurately understood as a name attached to an object. This chapter develops that model, because assignment, function arguments and the copying of data all depend on it.
 
 ## A name for an object
 
-Every value in Python is an **object**: a number, a piece of text, a list. A **variable** is a name that refers to an object.
+Every value in a Python program is represented by an **object**. The integer `3100000` is an object, and so is the string `"Jaipur"`. An object has a type, which determines what can be done with it, and a value.
+
+An assignment statement creates an association between a name and an object. This association is called a **binding**, and we say that the name is bound to the object, or that it refers to it. When Python later encounters the name in an expression, it uses the object to which the name is bound at that moment.
 
 <Example title="Giving names to values">
 
@@ -41,14 +45,12 @@ Jaipur 3100000
 
 </Example>
 
-The `=` sign does not mean "is equal to", as it does in mathematics. It means **assign**. Python does two things, in this order:
+The `=` sign does not have the same meaning as in mathematics, where it states that two quantities are equal. In Python it is an instruction, carried out in two steps:
 
-1. It works out the value on the right side.
-2. It makes the name on the left side refer to that value.
+1. Python evaluates the expression on the right-hand side and obtains an object.
+2. It binds the name on the left-hand side to that object.
 
-Many books describe a variable as a box that holds a value. For Python, a **label** is a better picture. The object exists by itself, and the name is a label tied to it. One object can have several labels.
-
-This order explains a line that looks strange at first:
+The order of these steps explains a statement that would be impossible as a mathematical equation.
 
 <Example title="Using the old value to make the new one">
 
@@ -64,11 +66,11 @@ print(count)
 
 </Example>
 
-Python first calculates `count + 1` with the old value, and gets `6`. Then it ties the label `count` to `6`.
+While Python evaluates `count + 1`, the name `count` is still bound to 5. The addition produces the integer 6. Only then is the name bound to the new object. The old value is used to calculate the new one, and after the assignment the name no longer refers to 5.
 
 ## Assigning a new value
 
-What happens to `b` when `a` changes?
+Binding a name that already exists to a different object is called **rebinding**. It affects only that name. This becomes important when the right-hand side of an assignment is another variable.
 
 <Example title="Two names">
 
@@ -87,13 +89,11 @@ print(b)
 
 </Example>
 
-`b = a` does not connect `b` to `a`. It makes `b` refer to the object that `a` refers to **at that moment**, which is `10`. Later, `a = 20` moves only the label `a`. Nothing happens to `b`.
+When Python executes `b = a`, it evaluates the right-hand side and finds the object 10. It then binds `b` to that object. The two names now refer to the same integer, but no connection has been created between the names themselves. The assignment `a = 20` rebinds `a` to a different object, and `b` still refers to 10.
 
 <NamesAndObjects />
 
-Giving an existing name a new object is called **rebinding**.
-
-This also means that a calculated value does not update itself.
+The same reasoning applies to a value that was calculated from another.
 
 <Example title="The total does not follow the price">
 
@@ -110,11 +110,11 @@ print(total)
 
 </Example>
 
-`total` was calculated once, when that line ran. If you need a new total, calculate it again.
+The expression `price * 3` was evaluated once, when the second line was executed, and it produced the integer 300. Python does not record how that number was obtained. Changing `price` afterwards has no effect on `total`. If the program needs an updated total, it has to perform the calculation again.
 
 ### Rebinding is not the same as changing
 
-Some objects can be changed after they are created. A list is one example. If two names refer to the **same** list, a change made through one name is visible through the other.
+Rebinding makes a name refer to a different object. The original object is not affected. Some objects, however, can themselves be changed after they have been created. This is called **mutation**, and a list is the most common example. A list holds several values in order, and its `append` method adds another value to the end.
 
 <Example title="Two labels on one list">
 
@@ -131,13 +131,15 @@ print(first)
 
 </Example>
 
-There is only one list here, with two labels. `append` adds an item to that list. It does not move a label.
+The program calls `append` through the name `second`, yet the change is visible through `first`. The assignment `second = first` did not create another list. It bound a second name to the existing one. There is only one list, and both names refer to it, so any modification of that list can be observed through either name.
 
-Numbers and text can never be changed in this way, so you will not meet the problem yet. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) covers it fully. For now, remember the rule: **`b = a` never makes a copy.**
+Compare this with the earlier example, in which `a = 20` had no effect on `b`. The difference does not lie in the types of the values but in the operation. An assignment to a name changes the binding of that name. A method such as `append` changes the object.
+
+Numbers and strings cannot be modified after creation, so sharing them causes no surprises. For lists and similar objects, remember one rule: **`b = a` does not create a copy.** [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains how to make a copy when you need one.
 
 ## Several names at once
 
-You can assign several names in one line. Python matches the values from left to right.
+A single statement can assign several names. When both sides contain items separated by commas, Python evaluates all the expressions on the right and then binds the names on the left to the results in order. This is called **unpacking**.
 
 <Example title="Multiple assignment">
 
@@ -156,13 +158,15 @@ Farah 27 Lucknow
 
 </Example>
 
-The number of names and values must match. If it does not, Python raises a `ValueError`.
+The first name receives the first value, the second name the second value, and so on. The number of names must match the number of values, otherwise Python raises a `ValueError`.
 
-This form is useful when the values belong together, such as a width and a height. For values that are not related, use separate lines, because they are easier to read.
+The statement `x = y = 0` is a different form, called **chained assignment**. The expression `0` is evaluated once, and both names are bound to the resulting object. For a number this is harmless. With a list, both names would refer to the same list, with the consequences described in the previous section.
+
+Assigning several names in one line is useful when the values belong together, such as a width and a height. For unrelated values, separate lines are easier to read.
 
 ### Swapping two values
 
-In many languages, you need a third variable to swap two values. In Python, one line is enough.
+Unpacking provides a concise solution to a common problem. To exchange the values of two variables, many languages need a third variable to hold one of them temporarily.
 
 <Example title="Swapping">
 
@@ -179,15 +183,15 @@ blue red
 
 </Example>
 
-It works because Python works out the whole right side first. Only then does it assign the names.
+This works because of the order of evaluation. Python evaluates the entire right-hand side before it changes any binding. At that moment, `right` refers to `"blue"` and `left` refers to `"red"`. With both objects available, Python binds `left` to the first and `right` to the second.
 
 <Callout type="mistake" title="swapping in two steps">
-`left = right` followed by `right = left` does not swap anything. After the first line, both names refer to the same value, and the old value of `left` is lost.
+Writing `left = right` followed by `right = left` does not exchange the values. After the first statement, both names refer to the same object, and no variable refers to the original value of `left` any longer. The second statement then has no effect.
 </Callout>
 
 ## Types belong to values
 
-Every object has a **type**, which decides what you can do with it. `type` shows it.
+Every object has a **type**, which determines the operations it supports. Numbers can be multiplied, for example, and strings can be converted to uppercase. The function `type` returns the type of an object.
 
 <Example title="Checking types">
 
@@ -207,9 +211,9 @@ print(type(True))
 
 </Example>
 
-`int` is a whole number, `float` is a number with a decimal point, `str` is text, and `bool` is `True` or `False`. Notice that `42` and `"42"` have different types.
+An `int` is an integer, a `float` is a number with a fractional part, a `str` is a string, and a `bool` is one of the two values `True` and `False`. Although `42` and `"42"` look similar, they are objects of different types and behave differently.
 
-In some languages, you must say which type a variable will hold. In Python, the type belongs to the **object**, not to the name. So the same name can refer to a number now and to text later. This is called **dynamic typing**.
+In some languages, a variable is declared with a type and can hold only values of that type. In Python, the type belongs to the object and not to the name. A name can therefore be bound to a number and later to a string. This design is called **dynamic typing**.
 
 <Example title="One name, two types">
 
@@ -225,13 +229,13 @@ forty-two <class 'str'>
 
 </Example>
 
-Python allows this, but avoid it. A reader who sees `answer` expects one kind of value. Use a second name instead.
+The program is valid, but it is not good practice. A reader who has seen `answer` used as a number will expect it to remain one, and an operation that worked earlier in the program may fail later. Use a different name for a different kind of value.
 
-Dynamic typing does not mean that types are ignored. `"42" + 1` is still a `TypeError`. Python does not guess whether you want to add or to join.
+Dynamic typing does not mean that types are ignored. The expression `"42" + 1` raises a `TypeError`, because Python does not guess whether you intended to add two numbers or to join two pieces of text. The conversion must be written explicitly.
 
 ## Constants
 
-A **constant** is a value that should not change while the program runs, such as a tax rate. Python has no special syntax for it. Developers write the name in capital letters as a message to other people: do not change this.
+Some values are not supposed to change while a program is running, such as a tax rate or the maximum number of login attempts. A value of this kind is called a **constant**. Python has no special syntax for constants. By convention, programmers write their names in capital letters.
 
 <Example title="A constant">
 
@@ -249,13 +253,13 @@ print(tax)
 
 </Example>
 
-Python does not stop you from assigning a new value to `GST_RATE`. The capital letters are only a convention, but everyone follows it.
+The capital letters are a message to other programmers and do not provide any protection. Python would accept a later assignment to `GST_RATE` without complaint.
 
-A constant also explains a number. `price * 18 / 100` makes the reader ask what `18` is. A number like this, without an explanation, is called a **magic number**.
+Naming a constant has two advantages. It explains the value, since a reader of `price * 18 / 100` has to guess what 18 represents. A number that appears in code without explanation is often called a **magic number**. It also means that the value is written in one place. If the rate changes, only one line has to be modified.
 
 ## Removing a name
 
-`del` removes a name. After that, using the name is an error.
+The `del` statement removes a binding. Once it has been executed, the name no longer exists, and using it raises an exception.
 
 <Example title="Deleting a name" raises="NameError">
 
@@ -271,18 +275,13 @@ NameError: name 'old_price' is not defined
 
 </Example>
 
-`del` removes the label, not the object. Python removes an object from memory by itself when nothing refers to it any more.
+It is important to be precise about what is deleted. `del` removes the name and not the object. If another name refers to the same object, the object continues to exist and can still be used through that name. When nothing refers to an object any longer, Python can reclaim its memory automatically.
 
-You rarely need `del` for a simple variable. It is more common for removing an item from a list or a dictionary, which you will see in section 4.
+There is rarely a need to delete a simple variable. The statement is more often used to remove an item from a list or a dictionary, as section 4 shows.
 
 ## Good names
 
-[Syntax Basics](/learn/getting-started/syntax-basics/#names) gave the rules for valid names. A valid name is not always a useful one. These habits make a program easier to read:
-
-- **Say what the value means.** `unpaid_bills` is better than `data` or `list1`.
-- **Include the unit** when it is not obvious: `timeout_seconds`, `weight_kg`.
-- **Start yes-or-no values with `is` or `has`:** `is_active`, `has_ticket`.
-- **Use short names only for short code.** `i` is fine as a counter in a three-line loop, but not in the whole program.
+[Syntax Basics](/learn/getting-started/syntax-basics/#names) described the rules that make a name valid. A valid name is not necessarily a helpful one. Since names have no effect on how Python executes a program, their entire purpose is to inform the reader. The following program performs the same type of calculation twice.
 
 <Example title="The same calculation, twice">
 
@@ -304,4 +303,11 @@ print(c, petrol_litres)
 
 </Example>
 
-The first version contains a mistake: somebody typed `60` instead of `6`. Nobody can notice it, because the names say nothing. In the second version, 60 litres for 100 kilometres would look wrong at once.
+Suppose the vehicle uses 6 litres of petrol per 100 kilometres. The first calculation contains a mistake: 60 was entered in place of 6. Nothing in the names `a`, `b` and `c` helps a reader to notice it. In the second version, the names state what each number represents and in which unit, so the value can be compared with the specification and the result can be recognised as a quantity in litres.
+
+Several habits lead to names of this quality:
+
+- Describe the meaning of the value. `unpaid_bills` is more informative than `data` or `list1`.
+- Include the unit when it is not obvious, as in `timeout_seconds` and `weight_kg`.
+- Begin the names of Boolean values with a word such as `is` or `has`, as in `is_active` and `has_ticket`. A condition then reads naturally.
+- Match the length to the extent of use. A counter named `i` is clear in a loop of three lines but not in a program of two hundred.

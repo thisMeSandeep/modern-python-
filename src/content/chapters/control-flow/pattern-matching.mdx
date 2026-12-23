@@ -20,13 +20,15 @@ concepts:
   - { id: when-to-use-match, title: When not to use match }
 ---
 
-Programs often receive data in different forms: a command with or without a value, or a message that can be of several kinds. With `if`, you first check the length, then the first word, then take out the rest. `match` does these steps together. It compares a value with **patterns** and takes the parts out at the same time.
+Some decisions depend not on a single value but on the structure of the data. A program that accepts typed commands must recognise that `quit` consists of one word, while `add milk` consists of an action followed by an item. With `if` statements, it would first check the number of words, then compare the first one, and finally extract the second.
 
-`match` exists since Python 3.10.
+The `match` statement, introduced in Python 3.10, combines these steps. You describe the form that the data may have, and Python checks whether the data has that form. If it does, parts of the data can be bound to names at the same time. This is called **structural pattern matching**.
 
 ## Matching fixed values
 
-In the simplest form, each `case` has a fixed value.
+A `match` statement begins with an expression whose value is to be examined, called the **subject**. It is followed by one or more `case` blocks, each with a **pattern**. Python compares the subject with the patterns in order and executes the block of the first one that matches.
+
+The simplest patterns are literal values. A literal pattern matches if the subject is equal to it.
 
 <Example title="Status codes">
 
@@ -48,17 +50,15 @@ Not found
 
 </Example>
 
-- Python tries the cases from top to bottom, and runs only the first one that matches.
-- `|` means "or".
-- `_` matches everything. It is called the **wildcard**, and it must be the last case.
+The status is 404, so the first pattern does not match and the second one does. The remaining case is not considered. In the first pattern, the symbol `|` means "or", which allows several values to share one block.
 
-If nothing matches and there is no `case _`, nothing happens, and there is no error. In most programs, add `case _` so that an unexpected value is noticed.
+The pattern `_` is called the **wildcard**. It matches any subject, so it must be the last case, and it plays the same role as `else` in an `if` statement. If no pattern matches and there is no wildcard, the whole statement has no effect, and Python reports no error. It is usually wise to include `case _`, so that an unexpected value is noticed.
 
-Some languages have a similar statement called `switch`, which needs `break` after each case. Python does not. It never continues into the next case.
+Readers who know C or Java may recognise a similarity to the `switch` statement. There is an important difference: Python never continues into the next case, so no `break` is needed.
 
 ## Capturing values
 
-If you write a **name** in a pattern, it matches any value, and the value gets that name.
+Comparing with fixed values could also be done with `if`. The particular strength of `match` is that a pattern can both test the structure of the subject and extract parts of it. If a pattern contains a plain name, that name matches whatever value is in its position and is bound to it. This is called a **capture pattern**.
 
 <Example title="A command with a value">
 
@@ -80,13 +80,13 @@ Adding milk
 
 </Example>
 
-`command.split()` gives `["add", "milk"]`. The second pattern means: a list with exactly two items, where the first is `"add"`. The second item can be anything, and it gets the name `item`.
+The call `command.split()` produces the list `["add", "milk"]`. The first pattern describes a list with one element and does not match. The second describes a list with exactly two elements, of which the first must be equal to `"add"`. The second element may be anything, and the name `item` is bound to it. When the block is executed, `item` therefore refers to `"milk"`.
 
-With `if`, you would need three steps for the same case: check the length, check the first word, and take out the second.
+One line has checked the length, compared the first word and extracted the second. The visual form of the pattern resembles the data that it accepts, which makes it easier to see which commands the program supports.
 
 ## Matching lists
 
-A pattern in square brackets matches lists and tuples. The number of items must fit. A star takes any number of items, including none.
+A pattern in square brackets is called a **sequence pattern**. It matches lists and tuples with the corresponding number of elements. To allow a variable number, place a star before a name. The name is then bound to a list of all the remaining elements, which may be empty.
 
 <Example title="Different lengths">
 
@@ -117,15 +117,17 @@ Nothing typed
 
 </Example>
 
-`("north" | "south") as direction` allows only these two words, and gives the matching word a name.
+Each command matches a different case. For `"take the old lamp"`, the first word is `"take"`, and `*words` receives the other three. The empty string produces an empty list, which matches `[]`.
 
-The order matters. If `["go", other]` came first, the case for north and south would never run. Put the most exact pattern first.
+The first pattern contains a further element. The expression `("north" | "south") as direction` accepts only these two words, and `as` binds the one that was found to the name `direction`. Without `as`, the pattern would test the word but would not make it available.
 
-A string is not treated as a list of characters here. `case [a, b]` does not match the string `"hi"`.
+The order of the cases matters, as it does for `elif`. The pattern `["go", other]` matches any two-word command that begins with `go`, including `go north`. If it came first, the more specific case could never be reached. Place specific patterns before general ones.
+
+A string is also a sequence, but `match` deliberately does not treat it as one here. The pattern `[a, b]` does not match the string `"hi"`.
 
 ## Matching dictionaries
 
-A **dictionary** stores values under names, called keys: `{"name": "Asha", "age": 30}`. [Dictionaries](/learn/data-structures/dictionaries/) covers them fully. Data from web services usually arrives in this form.
+Data from web services frequently arrives as dictionaries. A **dictionary** stores values under names called keys, as in `{"name": "Asha", "age": 30}`, and [Dictionaries](/learn/data-structures/dictionaries/) covers it in detail. A pattern in curly brackets describes keys that must be present and patterns for their values.
 
 <Example title="Events from an app">
 
@@ -154,11 +156,13 @@ No action for logout
 
 </Example>
 
-The pattern needs only the keys that you write. Additional keys, such as `currency`, are ignored. This is different from lists, where the length must fit.
+The first event has the type `"login"` and a key `"user"`, so the first case matches and `name` is bound to `"asha"`. The second event matches the second case, which extracts the amount. The third has no case of its own and is handled by the last pattern, which accepts any dictionary with a `"type"` key.
+
+The second event also contains the key `"currency"`, which the pattern does not mention. A dictionary pattern requires the listed keys and ignores any others. In this respect it differs from a sequence pattern, which must account for every element. The difference is practical, since a service may add new fields to its data without affecting programs that do not use them.
 
 ## Matching types
 
-`case int():` matches a value by its type. The brackets are necessary. You can also capture the value: `case int(number):`.
+A pattern can also test the type of the subject. A **class pattern** consists of the name of a type followed by parentheses, such as `int()`. The parentheses are essential. Without them, `int` would be a plain name and would capture any value.
 
 <Example title="Values of different types">
 
@@ -187,7 +191,9 @@ Something else
 
 </Example>
 
-The same form works with your own classes. This short preview uses a dataclass, a simple way to define a record with named fields. [Dataclasses](/learn/oop/dataclasses/) explains it.
+For the built-in types, a name inside the parentheses captures the value itself, as in `str(text)`. The pattern `int() | float()` accepts either type of number. The literal pattern `None` is tested by identity.
+
+Class patterns are not limited to built-in types. For your own classes, a pattern can also examine the attributes of an object. The following preview uses a **dataclass**, a concise way to define a record with named fields, which [Dataclasses](/learn/oop/dataclasses/) explains.
 
 <Example title="A class pattern">
 
@@ -216,9 +222,11 @@ On the vertical axis, at 7
 
 </Example>
 
+The pattern `Point(x=0, y=y)` requires the object to be a `Point` whose attribute `x` is equal to 0. It then binds the name `y` to the value of the attribute `y`. The first case also requires `y` to be 0, so it does not match the point at (0, 7).
+
 ## Adding a condition
 
-A pattern describes the shape. For a rule such as "larger than 1000", add `if` after the pattern. This is called a **guard**.
+A pattern describes structure and equality, but it cannot express a relationship such as "greater than". For this purpose, a condition can be added to a case with `if`. It is called a **guard**. Python first matches the pattern and binds its names, and then evaluates the guard, which can use those names.
 
 <Example title="Checking the amount">
 
@@ -241,11 +249,11 @@ Not enough money
 
 </Example>
 
-If the pattern matches but the guard is false, Python continues with the next case.
+All three patterns are the same, and all of them match the request. The guards distinguish between them. In the first case, `amount <= 0` is false, so Python continues with the next case. In the second, 7000 exceeds the balance, so its block is executed. The third case needs no guard, because it can be reached only if the amount is positive and does not exceed the balance.
 
 ## Names do not compare
 
-This is the most common mistake with `match`. The program below seems to compare `status` with `NOT_FOUND`.
+The rule that a plain name captures a value has a consequence that often surprises programmers. The following program appears to compare the status with a constant.
 
 <Example title="A wrong result">
 
@@ -267,11 +275,11 @@ Page not found
 
 </Example>
 
-A plain name in a pattern **captures**. It never compares. So `case NOT_FOUND:` matches every value, and it even gives `NOT_FOUND` the new value `200`.
+The status is 200, yet the program displays `Page not found`. In a pattern, `NOT_FOUND` is a plain name, so Python does not look up its value. It matches any subject and binds the name to it. The second line of output confirms this: the constant has been overwritten and is now 200. The capital letters are only a convention and have no effect on the behaviour.
 
-If there is another case after it, Python reports a `SyntaxError`, because that case could never run. With only one case, as here, there is no warning.
+If another case followed, Python would report a `SyntaxError`, because the later case could never be reached. With a single case there is no such warning.
 
-To compare with a constant, use a name with a **dot**. Python then looks up the value.
+To compare with a named value, use a name that contains a **dot**. Python then looks up the value and tests for equality.
 
 <Example title="A dotted name compares">
 
@@ -293,9 +301,11 @@ Everything is fine
 
 </Example>
 
-`HTTPStatus` is a ready collection of status codes in the standard library. You can create your own with [Enums](/learn/oop/enums/). Another way is a guard: `case code if code == NOT_FOUND:`.
+`HTTPStatus` is a collection of named status codes in the standard library. The name `HTTPStatus.NOT_FOUND` contains a dot, so it is treated as a value and compared with the subject. You can define similar collections with [Enums](/learn/oop/enums/). Alternatively, capture the value and compare it in a guard: `case code if code == NOT_FOUND:`.
 
 ## When to use match
+
+The `match` statement is powerful, but it does not replace `if`. The following table suggests which construct suits which situation.
 
 <Compare label="Choosing between if, a dictionary and match">
 
@@ -308,4 +318,4 @@ Everything is fine
 
 </Compare>
 
-`match` is not a replacement for every `if`. If most of your cases are `case x if x > 10:`, you are only writing an `if` in a longer way. It is most useful when you would otherwise check a length, a key and a type, and then take values out.
+A useful indication is what the program would have to do without `match`. If it would check a length, a key or a type and then extract values, a pattern expresses these steps more clearly. If the cases consist mainly of guards, such as `case x if x > 10:`, the patterns contribute nothing, and an `if` statement is simpler.

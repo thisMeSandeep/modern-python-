@@ -21,11 +21,13 @@ concepts:
   - { id: when-an-enum-is-useful, title: Enums and constants }
 ---
 
-An order is new, paid, shipped or cancelled. A traffic light is red, yellow or green. Such values come from a small, fixed set. An **enum**, short for "enumeration", describes this set.
+Some values can only be one of a few fixed alternatives. An order is new, paid or shipped. A direction is north, east, south or west. Programs often represent such alternatives as strings or numbers, but these types also permit countless values that have no meaning, and Python cannot recognise the difference.
+
+An **enumeration**, or **enum**, is a class that defines a fixed set of named values. The permitted alternatives are listed in one place, a misspelled name causes an error, and the reader can see at a glance which possibilities exist.
 
 ## The problem with strings
 
-Many programs use strings for this:
+The following function determines whether an order can still be cancelled. The state of the order is represented by a string.
 
 <Example title="A misspelled state">
 
@@ -47,9 +49,11 @@ False
 
 </Example>
 
-The last two calls contain mistakes, but there is no error, only a wrong answer. And where is the list of all possible states? You must search the whole program.
+The second and third calls contain mistakes: a capital letter and a misspelling. The function returns `False` in both cases, which is the same result as for an order that has already been shipped. Nothing indicates that the input was invalid. Since any string is acceptable to Python, mistakes of this kind can remain undiscovered for a long time.
 
 ## Defining an enum
+
+An enum is defined as a class that inherits from `Enum`. Each alternative is written as an assignment in the body of the class and is called a **member**.
 
 <Example title="The states of an order">
 
@@ -79,15 +83,11 @@ True False
 
 </Example>
 
-The syntax looks like a normal class, and it is one, with a special parent:
+Each member has a **name**, which is used in the program, and a **value**, which is typically used to store the member in a file or a database. The member itself is an object of the class `Status` and is written as `Status.PAID`.
 
-- `class Status(Enum):` creates a class that inherits from `Enum`. That parent is what makes the class behave differently.
-- Each line inside, such as `PAID = "paid"`, defines one possible state. On the left is the **name** you use in code. On the right is the **value**, for example the text that you store in a database or a file.
-- You never call `Status(...)` to create a new state. The three states are created once, when the class is defined, and that is the complete list.
+The members are created once, when the class is defined, and no others can be created afterwards. There is only one object for each member, so members can be compared with `is` as well as with `==`. An enum can also be iterated over, which supplies its members in the order of their definition.
 
-`Status.PAID` is a **member**. It has a name and a value. The members are created once, and no others can be added. They are constants, so their names are written in capital letters.
-
-A misspelled name is now an error at once:
+If a name is misspelled, Python reports it immediately.
 
 <Example title="The mistake is found" raises="AttributeError">
 
@@ -109,15 +109,15 @@ AttributeError: type object 'Status' has no attribute 'PAYED'. Did you mean: 'PA
 
 </Example>
 
-Editors can also offer the list of members while you type.
+With a string, the same mistake would have gone unnoticed. In addition, editors can offer a list of the members while you are typing.
 
 <Callout type="mistake" title="comparing a member with a string">
-`Status.PAID == "paid"` is `False`. A member of a normal enum is equal only to itself. Convert the string first, as shown below, and compare members with members.
+The comparison `Status.PAID == "paid"` returns `False`. A member of an ordinary enum is not equal to its value. Convert the string to a member first, as the next section shows, and compare members with members.
 </Callout>
 
 ## From a value to a member
 
-Data from a file or a form contains the value, such as `"paid"`. Call the enum to get the member:
+Data that is read from a file or received from a form contains values such as `"paid"` and not members. Calling the enum with a value returns the corresponding member.
 
 <Example title="Reading stored values">
 
@@ -147,11 +147,13 @@ Status.PAID
 
 </Example>
 
-Round brackets search by value, and square brackets search by name. A wrong value raises a `ValueError`, so the conversion is also a check. Do it where the data enters your program, and use only members inside. When you save, write `status.value`.
+Parentheses search by value, and square brackets search by name. An unknown value raises a `ValueError`, and an unknown name raises a `KeyError`.
+
+This conversion is a simple form of [validation](/learn/exceptions/exception-practices/#validating-at-the-border). If the data is converted when it enters the program, an invalid state is detected at once, and all subsequent code can rely on a genuine member.
 
 ## Automatic values
 
-If the value has no meaning, let `auto` choose it:
+In some enums, the values are irrelevant, because the members are used only within the program. The function `auto` then assigns them automatically.
 
 <Example title="Numbers from auto">
 
@@ -174,13 +176,15 @@ print(list(Direction))
 
 </Example>
 
-Do not use `auto` with a normal enum if the values are stored in a file or a database. If somebody inserts a new member in the middle later, all the following numbers change, and the old data gets a different meaning.
+For an ordinary enum, the values are consecutive integers beginning with 1.
 
-Two members with the same value are not two members. The second becomes another name for the first. The decorator `@unique` refuses this.
+Do not use `auto` in an ordinary enum if the values are stored permanently. If a new member is later inserted in the middle, all the following numbers change, and the stored data acquires a different meaning.
+
+If two members are given the same value, the second name becomes an alias of the first and not a separate member. To treat this as an error, place the decorator `@unique` above the class.
 
 ## Enums with match
 
-Enums and [match](/learn/control-flow/pattern-matching/) work well together:
+The members of an enum work well as patterns in a [`match` statement](/learn/control-flow/pattern-matching/), with one case for each alternative.
 
 <Example title="One case for each member">
 
@@ -213,11 +217,11 @@ We are packing
 
 </Example>
 
-Write the full name, `Status.NEW`. A name without a dot, `case NEW:`, would be a new variable that matches everything.
+The members must be written with the name of the class, as in `Status.NEW`. Because of the dot, Python looks up the value and compares it with the subject. A plain `case NEW:` would be a capture pattern and [match any value](/learn/control-flow/pattern-matching/#names-do-not-compare).
 
 ## Methods in an enum
 
-An enum is a class, so it can have methods and properties. Rules about the members belong here.
+Since an enum is a class, it can contain methods and properties. They are the appropriate place for rules that concern the members.
 
 <Example title="Which step is allowed?">
 
@@ -247,11 +251,13 @@ shipped False
 
 </Example>
 
-Members can be used in sets and as dictionary keys. A dictionary such as `LABELS = {Status.NEW: "New order"}` is often simpler than a method.
+The property `can_cancel` replaces the function from the beginning of the chapter. The rule is now part of the definition of the states, and a misspelled state is no longer possible.
+
+Members are hashable, so they can be stored in sets, as here, and used as dictionary keys. If each member only needs an associated text, a dictionary such as `LABELS = {Status.NEW: "New order"}` is often simpler than a method.
 
 ## Members that are also text or numbers
 
-Sometimes a member must work directly as a string, for example for JSON or for an existing function. `StrEnum`, available from Python 3.11, is for this. With `IntEnum`, the members are also numbers and can be compared.
+An ordinary member is neither a string nor a number. This is normally an advantage, but it can be inconvenient if members have to be passed to code that expects these types, for example when creating JSON. Python provides two variants for such cases. The members of a `StrEnum`, available since Python 3.11, are also strings, and those of an `IntEnum` are also integers.
 
 <Example title="StrEnum and IntEnum">
 
@@ -285,11 +291,13 @@ LOW
 
 </Example>
 
-In a `StrEnum`, `auto()` gives the name in small letters. This convenience has a price: `Priority.HIGH == 3` is true, and so is a comparison with a member of a completely different `IntEnum` that has the value 3. So take a normal `Enum` first, and choose the others only for a reason.
+In a `StrEnum`, `auto` uses the name in lowercase as the value. The member `Colour.GREEN` can be converted to JSON without additional steps, and the priorities can be compared and sorted like numbers.
+
+This compatibility weakens the protection that an enum offers. The comparison `Priority.HIGH == 3` is true, and so is a comparison with a member of an entirely different `IntEnum` that has the same value. Use an ordinary `Enum` unless you have a specific reason for one of the variants.
 
 ## Combining options
 
-A `Flag` is a set of options that can be combined with `|`. The typical example is permissions.
+A member of an ordinary enum represents a single choice. Sometimes several options can apply at the same time, as with permissions for a file. The class `Flag` supports this. Its members can be combined with the operator `|`.
 
 <Example title="Permissions">
 
@@ -317,7 +325,9 @@ Permission.READ|WRITE
 
 </Example>
 
-A normal set of enum members, `{Permission.READ, Permission.WRITE}`, does the same, and many readers find it easier. `Flag` is useful when the combination must be stored as one number.
+The value `editor` contains two permissions, and the operator `in` tests whether a particular one is included.
+
+A set of ordinary members, `{Permission.READ, Permission.WRITE}`, serves the same purpose and is familiar to more readers. The particular advantage of `Flag` is that a combination can be stored as a single number.
 
 ## When an enum is useful
 
@@ -333,4 +343,4 @@ A normal set of enum members, `{Permission.READ, Permission.WRITE}`, does the sa
 
 </Compare>
 
-If the set changes while the program runs, an enum is wrong. You would have to change the code for each new product category. [Advanced Typing](/learn/typing/advanced-typing/) explains `Literal`.
+An enum is suitable only if the alternatives are known when the program is written. If the set can change while the program is in use, as with the product categories of a shop, the alternatives are data and belong in a file or a database. Otherwise, the program would have to be modified for every new category. [Advanced Typing](/learn/typing/advanced-typing/) explains `Literal`.

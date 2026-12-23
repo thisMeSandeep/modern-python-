@@ -22,21 +22,23 @@ concepts:
   - { id: making-the-choice, title: Decision guide }
 ---
 
-A shop has two slow reports. One multiplies prices by quantities for several million entries. The other waits for a separate reply from a database for each order. A faster multiplication might help the first report. How much will it help the second?
+A shop has two slow reports. The first multiplies prices by quantities for several million entries. The second sends a separate query to a database for each order and waits for each reply. A tool that performs multiplications faster could help with the first report but would have no noticeable effect on the second.
+
+The previous chapters improved programs by choosing better algorithms and data structures. When this is not sufficient, there are further possibilities: libraries that calculate with whole arrays, several processes, compilers, other interpreters, and fewer requests to external systems. Each solves a particular kind of problem and introduces costs of its own. This chapter explains which tool suits which bottleneck.
 
 ## What is still slow
 
-Start with a [profile](/learn/performance/measuring-performance/#where-the-time-goes) of the simplest correct version. Check for [repeated work](/learn/performance/faster-python/) and [unnecessary copies](/learn/performance/memory-usage/). If the program still misses its target, find out what the costly part actually does.
+These techniques should come after the simpler ones. Begin with a [profile](/learn/performance/measuring-performance/#where-the-time-goes) of a clear and correct version, and remove [repeated work](/learn/performance/faster-python/) and [unnecessary copies](/learn/performance/memory-usage/). If the program still does not meet its target, determine what kind of work the remaining bottleneck consists of.
 
-- If it repeats the same arithmetic on many numbers, try an array operation.
-- If independent Python calculations take most of the time, see whether several cores can help.
-- If it spends its time waiting for replies, count how many requests it makes and how much data comes back.
+- If the same arithmetic is applied to many numbers, an array operation may be suitable.
+- If independent calculations in Python take most of the time, several processor cores may help.
+- If the program mainly waits for replies, consider the number of requests and the amount of data that is transferred.
 
-Run the examples on your computer. The NumPy examples use `uv run --with numpy main.py`. The others use the standard library.
+Run the examples in this chapter on your computer. The NumPy examples can be started with `uv run --with numpy main.py`. The others need only the standard library.
 
 ## Working on whole arrays
 
-Consider a bill with several items. For each item we have a price in paise and a quantity. The usual Python calculation is easy to check.
+The first report calculates an amount from each price and quantity. The usual Python version serves as a reference for the correct result. The prices are in paise.
 
 <Example title="A reference answer for the bill" runtime="local">
 
@@ -55,7 +57,9 @@ print(sum(amounts))
 
 </Example>
 
-**Vectorisation** means expressing the operation on a whole collection of values at once. With NumPy arrays of numbers, the loop over the values runs in compiled code.
+In each iteration, Python obtains two number objects, determines their types, multiplies them and creates a new object for the result. For several million entries, this overhead is considerably greater than that of the multiplications themselves.
+
+The library NumPy stores numbers of the same type directly next to one another in an array. An operation can then be applied to the whole array at once, and the loop over the elements takes place in compiled code. This style is called **vectorisation**.
 
 <Example title="Multiply the corresponding entries" runtime="local">
 
@@ -77,9 +81,9 @@ print(amounts.sum())
 
 </Example>
 
-`prices * quantities` multiplies each price by the quantity at the same position. For a Python list, `prices * 2` would repeat the list. For a NumPy array it doubles every price.
+The expression `prices * quantities` multiplies the elements at corresponding positions. The meaning of the operator therefore differs from that for lists. For a list, `prices * 2` repeats its contents, whereas for an array it doubles every element.
 
-NumPy can also apply one value to many positions. This is a simple case of **broadcasting**.
+An array can also be combined with a single value, which is then applied to every element. This is a simple case of **broadcasting**, the rules by which NumPy combines arrays of different sizes.
 
 <Example title="Charge Rs 5 for packing each order" runtime="local">
 
@@ -98,7 +102,7 @@ print((totals >= 100).tolist())
 
 </Example>
 
-Check the **shape**, the lengths of the array's dimensions. An array with just one quantity may be broadcast across all prices. If the business rule needs exactly one quantity per item, check that the two shapes match before multiplying.
+Broadcasting is convenient but can conceal mistakes. The **shape** of an array describes its length in each dimension. If the array of quantities contained only a single element by accident, NumPy would apply this quantity to all the prices without reporting an error. If exactly one quantity is required for each price, compare the shapes before the calculation.
 
 <Callout type="mistake" title="expecting np.vectorize to speed up a function">
 `np.vectorize` makes it convenient to apply an ordinary function to array elements. It can still call Python for each element. Prefer an existing array operation such as multiplication, comparison or `sum` when it fits.
@@ -106,9 +110,7 @@ Check the **shape**, the lengths of the array's dimensions. An array with just o
 
 ## The cost of conversion
 
-For a bill with three items, making arrays can take longer than the calculation. NumPy becomes more useful when the data already comes in arrays or you can reuse the same arrays for several calculations.
-
-Try measuring three cases separately on your own machine.
+Lists must be converted before NumPy can work with them, and this takes time as well. The following program measures three cases: the calculation with lists, the calculation including the conversion, and the calculation with arrays that already exist.
 
 <Example title="Include the cost of making the arrays" runtime="local">
 
@@ -150,18 +152,20 @@ ready 0.050 ms
 
 </Example>
 
-The last row measures just the calculation on existing arrays. The middle row pays for converting two lists as well. Use the row that matches how your data arrives. These are readings from one computer. The order can change with the input and the installation.
+The calculation with existing arrays was about 60 times as fast as the one with lists. If the conversion is included, the advantage disappears completely in this measurement. The numbers come from one computer, and the relationship can be different for other data and installations.
 
-There are two more costs to check.
+NumPy is therefore most useful if the data is already available as arrays, for example because it was read from a file in this form, or if the same arrays are used for several calculations. When measuring, choose the case that corresponds to your program.
 
-- `a * b` creates a temporary array before `sum` reads it. With large arrays, check the [peak memory](/learn/performance/memory-usage/#current-and-peak-memory).
-- Python integers grow as needed. A NumPy integer has a fixed size. Make sure that both the products and the total fit. With floating-point values, decide how much rounding error is acceptable and compare with a reference result.
+Two further points should be considered:
+
+- The expression `a * b` creates a temporary array for all the products before `sum` adds them. With large arrays, check the [peak memory](/learn/performance/memory-usage/#current-and-peak-memory).
+- Python integers can be of any size, but a NumPy integer has a fixed number of bits. If a result does not fit, it can be wrong without an exception being raised. Make sure that both the individual products and the total are within the range. For floating-point numbers, decide which rounding error is acceptable, and compare the result with a reference.
 
 ## Using more cores
 
-Some calculations make a different decision at every step. They can be awkward to express as array operations. If the work divides into independent parts, you can try a [process pool](/learn/concurrency/concurrent-futures/#a-process-pool).
+Not every calculation can be expressed as an operation on arrays. If each step depends on conditions of its own, an ordinary loop may be unavoidable. If the work can be divided into independent parts, however, a [process pool](/learn/concurrency/concurrent-futures/#a-process-pool) can distribute it over several processor cores.
 
-Suppose a ticket number is easy to read if it has two equal digits next to each other. We can count such numbers in separate ranges.
+As an example, consider ticket numbers that are regarded as easy to remember if two adjacent digits are equal. The program counts them in two separate ranges.
 
 <Example title="Give each process a range of tickets" runtime="local">
 
@@ -195,13 +199,15 @@ True
 
 </Example>
 
-We calculate the answer twice here to check it. Time each version separately for a speed comparison. Each job sends two integers to a worker and receives one back. Sending every ticket separately would add a great deal of work.
+The total is the sum of the results for the two ranges, because no ticket depends on another. The program also calculates the result in a single process and confirms that the two agree. To compare the speed, the two versions would have to be measured separately.
 
-Starting interpreters, importing modules and moving data all cost time. Small jobs may finish sooner in one process. Also check whether a numerical library already uses several threads. Starting several processes, each with its own group of threads, can leave them all competing for the same cores.
+The division of the work is important. Each job receives two integers and returns one, so very little data is transferred between the processes. If every ticket were submitted as a separate job, the communication would take longer than the calculation.
+
+Starting processes and importing modules also takes time, so a short calculation may be faster in a single process. In addition, some numerical libraries already use several threads. If several processes each start their own threads, they compete for the same cores, and the program can become slower.
 
 ## Compiling a small part
 
-Sometimes one loop still takes most of the time after you have chosen a good algorithm. You may be able to keep the rest of the application in Python and compile just that loop. A **compiler** translates code into a form the machine can execute.
+Sometimes a profile shows that a single loop is responsible for most of the time, although its algorithm is already suitable. In that case, it is possible to compile only this loop and leave the rest of the program in Python. A **compiler** translates code into instructions that the processor can execute directly.
 
 <Compare label="Options for one expensive calculation">
 
@@ -213,18 +219,18 @@ Sometimes one loop still takes most of the time after you have chosen a good alg
 
 </Compare>
 
-An **extension module** is compiled code you can import from Python. Cython can produce one from Python or Cython source. PyO3 lets you expose Rust functions and classes to Python.
+Cython and PyO3 are used to create an **extension module**, a compiled module that can be imported like any other. Cython translates Python code or its own extended form of the language. PyO3 connects Python with functions and classes written in Rust. Numba works differently. It compiles a marked function while the program is running, when the function is called for the first time with particular types.
 
-For all three choices, pass a useful amount of work in one call. Calling a compiled function once per character can spend most of the time converting arguments and returning results. A function that accepts the whole paragraph may be a better design.
+With all of these tools, the boundary between Python and the compiled code should be crossed as rarely as possible, because every call requires the conversion of arguments and results. A function that is called once for every character of a text may spend most of its time on this conversion. A function that receives the whole text is a better design.
 
 ## Changing the interpreter
 
-A **just-in-time compiler**, or **JIT**, compiles parts of a program as it runs. Code that runs many times can benefit after an initial **warm-up** period. A short command may finish before it recovers that cost.
+A program can also be made faster without changing its code, by means of a different interpreter. A **just-in-time compiler**, or **JIT**, observes a program while it is running and compiles the parts that are executed frequently. This requires a certain **warm-up** period. A program that runs only briefly may end before the compilation has been of any benefit.
 
-- [PyPy](https://www.pypy.org/performance.html) is another Python implementation with a JIT. Try it for a long-running program that spends most of its time in Python loops. Check the Python version and the packages your program needs, especially compiled extensions.
-- CPython introduced an [experimental JIT in Python 3.13](https://docs.python.org/3.13/whatsnew/3.13.html#an-experimental-just-in-time-jit-compiler). Availability depends on how CPython was built. Installing a recent version alone gives no guarantee that it is running.
+- [PyPy](https://www.pypy.org/performance.html) is an independent implementation of Python with a JIT. It is particularly suitable for programs that run for a long time and spend most of it in loops written in Python. Check in advance whether it supports the required Python version and packages, especially those with compiled extensions.
+- CPython has contained an [experimental JIT since Python 3.13](https://docs.python.org/3.13/whatsnew/3.13.html#an-experimental-just-in-time-jit-compiler). Whether it is available depends on how CPython was built. A recent version alone does not guarantee that it is active.
 
-On CPython 3.14 and later, a build with the experimental `sys._jit` interface can report its status.
+In CPython 3.14 and later, the module `sys._jit` can provide information about it, if the interpreter offers this interface.
 
 <Example title="Is the JIT available and enabled?" runtime="local">
 
@@ -246,11 +252,13 @@ Enabled False
 
 </Example>
 
-These readings describe one installation. Keep checks for experimental features out of the calculation itself. For a command-line program measure the time from starting Python to getting the answer. For a service, measure both start-up and repeated requests after warm-up.
+On the computer used here, the JIT is available but not enabled. The leading underscore in `_jit` indicates that the interface is not intended for general use and may change. The program therefore accesses it with `getattr`, and such checks should not be part of the actual application.
+
+When comparing interpreters, measure what is relevant to the user. For a command-line program, this is the total time from the start to the result. For a service, measure both the start and the repeated requests after the warm-up.
 
 ## Fewer requests
 
-A delivery service takes a list of up to 100 order numbers per request. If you ask about each order separately, you pay the cost of making a request every time. **Batching** means grouping several items into one operation.
+A program that waits for replies does not benefit from faster calculations. Each request to a service has a fixed cost for the transmission and the reply, regardless of how much data it contains. If a delivery service accepts up to 100 order numbers in one request, asking about each order separately multiplies this cost unnecessarily. The grouping of several items into one operation is called **batching**.
 
 <Example title="Send three orders at a time" runtime="local">
 
@@ -274,15 +282,17 @@ Checking (7, 8)
 
 </Example>
 
-`itertools.batched` is available from Python 3.12. It takes just enough input to build the next tuple. The last batch can be smaller. In this example eight calls become three.
+The function `itertools.batched`, available since Python 3.12, divides any iterable into tuples of the given length. The last one may be shorter. In this example, three requests are sent in place of eight.
 
-Check the service's limit, the size of each reply and what happens if part of a batch fails. If the first customer needs an immediate reply, waiting to fill a large batch may hurt. [Concurrency](/learn/concurrency/concurrency-overview/) can overlap independent waits. Batching can remove some of the waits entirely.
+Before introducing batches, find out how many items the service accepts, how large a reply may become, and what happens if only some of the items in a batch fail. If replies are needed immediately, it can also be a disadvantage to wait until a batch is full.
+
+Batching and [concurrency](/learn/concurrency/concurrency-overview/) can be combined. Concurrency overlaps the waits, whereas batching eliminates some of them.
 
 ## Asking the database
 
-A report needs one total per branch. A common mistake is to fetch the branch names with one query and then make a separate query for each branch. For N branches this takes N + 1 queries. Another mistake is to fetch every sale into Python just to add the amounts.
+The second report from the introduction has the same problem. It obtains a list of branches with one query and then sends a further query for each branch. For N branches, this results in N + 1 queries, which is why the pattern is known as the **N + 1 problem**. A related mistake is to transfer all the sales to Python only to add them there.
 
-A database can often do the filtering and adding in one query. This example uses [SQLite](/learn/stdlib/sqlite/) in memory, so it creates no permanent files.
+A database can select, group and add data itself. The following example uses [SQLite](/learn/stdlib/sqlite/) with a database in memory, so no file is created.
 
 <Example title="Bring back two totals instead of all the bills" runtime="local">
 
@@ -312,15 +322,15 @@ with closing(sqlite3.connect(":memory:")) as db:
 
 </Example>
 
-`executemany` runs the same statement with each pair of values. The inner `with db` groups the writes in a transaction. A transaction lets the database commit the changes together on success or roll them back on failure. The outer `closing` closes the connection.
+The clause `GROUP BY branch` combines the sales of each branch, and `SUM(amount)` adds them. A single query replaces the separate ones, and only two rows are transferred, however many sales the table contains. The clause `ORDER BY` specifies the order, which would otherwise be undefined. The statement `with db` saves the inserted rows together as a [transaction](/learn/stdlib/sqlite/#related-changes-belong-together).
 
-`GROUP BY` collects each branch's sales and `SUM` adds them. Only the totals come back to Python. `ORDER BY` makes the order explicit.
+If a large table is searched frequently, an **index** can help. It is an additional data structure in which the database can find rows by the value of a column without reading the whole table. An index on `branch` is useful if a query concerns only a small proportion of the rows. It occupies space, however, and has to be updated with every change. For a report that needs all the sales anyway, reading the whole table can be just as fast.
 
-For frequent searches on a large table, an **index** can help the database find matching rows without reading the whole table. For example, an index on `branch` may help when one branch has only a small share of the rows. An index takes space and adds work to writes. A report that needs every sale can still benefit from reading the whole table.
-
-Use [EXPLAIN QUERY PLAN](https://sqlite.org/eqp.html) before a SQLite query to see how SQLite plans to find the rows. Compare the plan and time on realistic data before and after adding an index. Four sample bills cannot tell you whether the index will pay for itself.
+SQLite displays its strategy for a query if [EXPLAIN QUERY PLAN](https://sqlite.org/eqp.html) is placed before it. Compare the strategy and the duration with and without the index, and use a realistic amount of data. Four rows are not sufficient to judge its benefit.
 
 ## Making the choice
+
+The result of the measurement determines which technique should be tried first.
 
 <Compare label="The first experiment to try">
 
@@ -335,4 +345,4 @@ Use [EXPLAIN QUERY PLAN](https://sqlite.org/eqp.html) before a SQLite query to s
 
 </Compare>
 
-Before adopting another tool, check the result on small cases, measure the full job and decide who will maintain the new code. A saving of a second in a daily report may be worth less than the time needed to keep a separate build working.
+Before introducing a new tool, verify its results with small examples and measure the complete program. Consider also who will maintain the additional code. If a daily report becomes one second faster but requires a separate build process for a compiled module, the simpler version may be the better solution.

@@ -22,16 +22,15 @@ concepts:
   - { id: when-it-helps-and-when-it-hurts, title: Style trade-offs }
 ---
 
-A function that always gives the same answer for the same input is easy to test, and easy to trust. **Functional programming** is a style that builds programs mainly from such functions. Python is not a purely functional language, but some of these ideas make everyday code simpler.
+Some functions can be understood by reading them once. Given the same input, they return the same result, and calling them affects nothing else in the program. Other functions read a global variable, change an object they were given, or write to a file, so their behaviour depends on what has happened elsewhere. **Functional programming** is a style that builds programs mainly from functions of the first kind, and combines them to transform data step by step.
+
+Python is not a purely functional language. It has mutable objects, assignment and loops, and most Python programs use all of them. The ideas in this chapter are still useful in ordinary code, because they give you a way to decide which parts of a program may cause changes and which parts should only calculate. That decision has a large effect on how easily the program can be tested and modified.
 
 ## Pure functions
 
-A **pure function** has two properties:
+A **pure function** satisfies two conditions. First, its return value is determined entirely by its arguments: calling it again with equal arguments produces an equal result. Secondly, calling it has no observable effect apart from producing that result. It does not modify its arguments, rebind a global variable, print text or write to a file. Any such effect is called a **side effect**.
 
-- The result depends only on the arguments.
-- It changes nothing outside itself. It prints nothing, writes no file, and does not change its arguments.
-
-Everything else that a function does is a **side effect**.
+The two functions below both add an amount to a total. The first keeps the total in a global variable. The second receives the current total as an argument and returns the new one.
 
 <Example title="The same task, with and without side effects">
 
@@ -60,13 +59,17 @@ print(add(0, 10), add(0, 10))
 
 </Example>
 
-To understand `add_to_total(10)`, you must know everything that happened before. For `add(0, 10)`, the line itself is enough. You can test a pure function without preparation, store its results in a [cache](/learn/functional/functools-and-operator/), and call it in any order.
+The two calls to `add_to_total(10)` are identical, yet they return different values. The result depends on `total`, a piece of state that does not appear in the call. To predict the return value, you need to know every earlier call that changed the variable. In contrast, `add(0, 10)` contains everything that determines its result. The caller decides what to do with the returned value, and the function leaves no trace behind.
 
-Some functions are not pure, although it is not obvious. `datetime.now()` and `random.random()` give a different result each time. A function that uses them is hard to test. Pass such a value as an argument instead.
+This property has practical consequences. A test for a pure function needs only arguments and an expected result, with no preparation or cleaning up. Calls can be reordered without changing their results. A result can also be stored and reused, which is the basis of [caching](/learn/functional/functools-and-operator/).
+
+A function can be impure even when it changes nothing. `datetime.now()` and `random.random()` take no arguments and normally return a different value on each call, because they read the system clock or the state of a random number generator. A function that calls them internally inherits this dependence. A common remedy is to obtain the value outside and pass it as an argument. For example, `is_overdue(due_date, today)` can be tested for any date, whereas a version that reads the clock itself gives answers that change as time passes.
 
 ## A pure core
 
-A program without side effects would be useless: nobody would see a result. The aim is to keep them **in one place**. Read the data at the beginning, calculate with pure functions, and write the result at the end.
+A program must have some side effects to be useful. It has to read input and display, store or send its results. The purpose of the functional style is therefore not to eliminate side effects but to confine them to a small, identifiable part of the program.
+
+A common arrangement places the calculations in pure functions and surrounds them with a thin layer that performs input and output. The outer layer reads the data, passes it to the pure functions, and writes the result they return. This is sometimes described as a pure core with an impure shell.
 
 <Example title="The calculation knows nothing about printing">
 
@@ -98,11 +101,13 @@ main()
 
 </Example>
 
-Only `main` has a side effect. If the result must go to a file or a web page later, `summarise` stays the same.
+`summarise` receives a list of orders and returns a dictionary. `format_summary` receives that dictionary and returns a string. Neither function knows where the orders came from or where the text will go. Only `main` performs a side effect, when it calls `print`.
+
+This separation limits the consequences of a change. If the orders later come from a file, or the summary has to appear on a web page, only the outer layer needs to be rewritten. The calculation, which is usually the part with the most rules and the most possible mistakes, remains the same and keeps its existing tests.
 
 ## New objects instead of changes
 
-A function that changes its argument can surprise the caller. A pure function creates a **new** object.
+A function receives references to the caller's objects, not copies of them. If it modifies a mutable argument, the modification is visible to the caller and to any other code that refers to the same object. [Mutability, Identity and Copying](/learn/data-structures/mutability-and-copying/) explains this behaviour in detail. A pure function avoids the problem by leaving its arguments untouched and returning a **new** object that contains the difference.
 
 <Example title="Changing a copy">
 
@@ -128,15 +133,21 @@ print(cart + ("bag",), cart)
 
 </Example>
 
-`{**order, "price": ...}` builds a new dictionary in one expression. The `**order` part unpacks the old dictionary: it copies all its keys and values into the new one. Then `"price": ...` adds a key. Because a later key wins, the new price replaces the old one. The original `order` is not touched.
+The expression `{**order, "price": ...}` creates a new dictionary. The `**order` part unpacks the existing dictionary, so its keys and values are placed in the new one first. The `"price"` key is then supplied again. When a key appears more than once in a dictionary display, the last value is used, so the new price replaces the copied one. The dictionary referred to by `order` still has its original price, as the first line of output confirms.
 
-Useful tools are `{**a, **b}` or `a | b` for dictionaries, `sorted` in place of `list.sort`, tuples, and [frozen dataclasses](/learn/oop/dataclasses/) with `dataclasses.replace`.
+The tuple behaves similarly, although for a different reason. A tuple is immutable, so `cart + ("bag",)` has no way to modify `cart` and must produce a new tuple. With immutable types, the language enforces what the function would otherwise have to do by discipline.
 
-The copy is [shallow](/learn/data-structures/mutability-and-copying/): inner lists are still shared. And copying has a price. In a loop that adds ten thousand items one by one, `items = items + [x]` copies the list each time. Inside a function, use a normal list and `append`. As long as the list is created there, nobody outside sees the change, and the function is still pure.
+Python offers a non-modifying alternative for most common changes. `{**a, **b}` and `a | b` merge dictionaries into a new one. `sorted` returns a new list, whereas `list.sort` reorders the existing list in place. For records with fixed fields, a [frozen dataclass](/learn/oop/dataclasses/) combined with `dataclasses.replace` creates a modified copy of an instance.
+
+Two limitations deserve attention. The first is that these copies are [shallow](/learn/data-structures/mutability-and-copying/#shallow-copies). The new dictionary has its own keys, but the values are references to the same objects, so changing a nested list through one dictionary is visible through the other.
+
+The second is cost. Building a list with `items = items + [x]` inside a loop copies every existing element on each iteration. For ten thousand items, that amounts to roughly fifty million copied references. It is better to create an ordinary list inside the function and call `append`. The function remains pure in the sense that matters to its callers, because the list being modified was created during the call and no other code can observe it until the function returns.
 
 ## Functions that take functions
 
-A **higher-order function** takes a function as an argument, or returns one. You know several: `sorted(key=...)`, `map`, `filter`, and every [decorator](/learn/decorators-context-managers/decorators/). With them, you can separate **how** something is done from **what** is done.
+Because functions are objects, they can be passed as arguments and returned as results. A function that does either is called a **higher-order function**. You have already used several. `sorted` accepts a function through its `key` parameter, and a [decorator](/learn/decorators-context-managers/decorators/) receives a function and usually returns another one.
+
+Higher-order functions make it possible to separate a general procedure from the detail that varies between uses. Counting the items that satisfy a condition always involves the same steps: visit each item, test it, and add to a count. Only the test differs. If the test is a parameter, the procedure needs to be written only once.
 
 <Example title="One walk, different questions">
 
@@ -157,13 +168,13 @@ print(count_if(words, lambda word: len(word) > 4))
 
 </Example>
 
-`count_if` knows how to walk through the items and count. It does not know **what** to count. The caller decides by passing a function as `condition`. Inside, `condition(item)` calls that function for each item. `str.istitle` counts words that start with a capital, and the lambda counts words longer than four letters.
+The parameter `condition` refers to whichever function the caller supplies, and `condition(item)` calls it. In the first call this is `str.istitle`, which is accessed through the class and therefore receives each string as its argument. It returns `True` for `"Coffee"` and `"Milk"`. The second call supplies a lambda that is true for words of more than four letters, which selects `"Coffee"` and `"water"`.
 
-The body, `sum(1 for item in items if condition(item))`, adds one `1` for each item that passes the condition. That is a short way to count.
+In the body, the generator expression produces the number `1` for each item that passes the test, and `sum` adds these ones together. The function never needs to know what the condition means. It requires only that the condition can be called with one item and returns a value that can be interpreted as true or false.
 
 ## map, filter or a comprehension
 
-`map` applies a function to each item, and `filter` keeps the items for which a function is true. Both can be written as a comprehension.
+Two operations occur in almost every data transformation: applying a function to each item, and selecting the items that satisfy a condition. The built-in higher-order functions `map` and `filter` perform them. `map(function, items)` produces the result of calling `function` on each item. `filter(condition, items)` produces the items for which `condition` returns a true value. A comprehension can express both operations as well.
 
 <Example title="Two ways to write the same">
 
@@ -187,20 +198,19 @@ print([n * n for n in numbers if n % 2 == 0])
 
 </Example>
 
-Read the first `map` line from the inside out. `filter(str.isdigit, texts)` calls `str.isdigit` on each text and keeps only `"10"` and `"25"`. `map(int, ...)` then calls `int` on each of those. Both give back iterators, which produce nothing until somebody asks, so `list(...)` collects the values. The comprehension below it does the same in the order you read: "`int(text)` for each text, if the text is a number".
+A nested call is evaluated from the inside outwards. In the first line, `filter(str.isdigit, texts)` selects the strings that contain only digits, and `map(int, ...)` converts each selected string to an integer. The comprehension states the same transformation in a single expression, with the result first, then the source, then the condition.
 
-- If the function **already exists**, such as `int` or `str.strip`, `map` is short and clear.
-- If you need a `lambda`, the comprehension is easier to read.
+Both `map` and `filter` return [iterators](/learn/iterators-generators/iterators/). They calculate each value only when it is requested, which is why the example passes them to `list` before printing. An iterator can also be consumed only once. If you need to go through the results a second time, store them in a list.
 
-Remember that `map` and `filter` return [iterators](/learn/iterators-generators/iterators/), which can be used only once.
+The choice between the two styles is mainly a question of readability. When a suitable function already exists, as with `int` or `str.strip`, `map(int, texts)` is concise and clear. When you would need to write a `lambda` only to satisfy `map` or `filter`, a comprehension usually expresses the same thing with less notation, as the second pair of lines shows.
 
 <Callout type="mistake" title="map for side effects">
-`map(print, items)` alone prints nothing, because nobody asks the iterator for its values. For an action on each item, use a `for` loop.
+The expression `map(print, items)` creates an iterator but does not request any values from it, so `print` is not called. To perform an action for each item, use a `for` loop. It runs immediately and makes clear that the code is there for its effects.
 </Callout>
 
 ## reduce and its replacements
 
-`functools.reduce` joins all items to one value. It takes the result so far and the next item, again and again.
+`map` and `filter` turn a sequence of values into another sequence. A **reduction** combines a sequence into one value, such as a sum or a maximum. The general form of this operation is `functools.reduce`. It maintains an accumulated result, and for each item it calls a function with that result and the item. The return value becomes the new accumulated result.
 
 <Example title="From many values to one">
 
@@ -219,17 +229,15 @@ print(reduce(lambda result, n: result * n, [], 1))
 
 </Example>
 
-Here is what `reduce` does with `[2, 3, 4]` and the start value `1`. It calls the lambda again and again, each time with the result so far and the next number:
+The third argument, `1`, is the initial value. For the list `[2, 3, 4]`, the lambda is called three times:
 
-1. `result = 1`, `n = 2`, so the lambda gives `1 * 2 = 2`.
-2. `result = 2`, `n = 3`, so it gives `6`.
-3. `result = 6`, `n = 4`, so it gives `24`. No numbers are left, so `24` is the answer.
+1. The accumulated result is 1 and the item is 2, so the call returns 2.
+2. The accumulated result is 2 and the item is 3, so the call returns 6.
+3. The accumulated result is 6 and the item is 4, so the call returns 24, which is the final value.
 
-For the empty list, the lambda is never called, and the start value `1` is returned.
+For the empty list there is nothing to combine, so `reduce` returns the initial value without calling the lambda. If the initial value is omitted, `reduce` uses the first item in its place. An empty list then supplies no value at all, and the call raises a `TypeError`.
 
-The third argument is the start value. Without it, an empty list raises a `TypeError`.
-
-For almost every common case, there is a better name:
+`reduce` is general, but a reader has to work out what the function accumulates. Python provides named functions for the most frequent reductions, and the name communicates the intention directly.
 
 <Compare label="Ready functions in place of reduce">
 
@@ -244,6 +252,8 @@ For almost every common case, there is a better name:
 | What is the total after each step? | `itertools.accumulate` |
 
 </Compare>
+
+`any` and `all` reduce a sequence of conditions to a single Boolean value. `any` returns `True` if at least one item is true, and `all` returns `True` if no item is false. Both stop as soon as the answer is known, so later items may never be examined.
 
 <Example title="any and all">
 
@@ -260,11 +270,15 @@ False True
 
 </Example>
 
-`all([])` is `True`, because there is no item that breaks the rule. Think about this case when an empty list is possible.
+Passing a generator expression means that each condition is evaluated only when `any` or `all` asks for it. Here `any` finds that 25 is not below 18, then finds that 17 is, and does not test 40.
+
+The empty case often causes surprise. `any([])` is `False` because there is no true item. `all([])` is `True` because there is no false item to contradict the statement. This definition is consistent, but it may not match the rule you have in mind. A check such as `all(item.paid for item in orders)` reports success for a customer with no orders, so test for an empty collection separately if that case needs different treatment.
 
 ## Connecting functions
 
-**Composition** means using the result of one function as the argument of the next. The simplest form is `f(g(x))`. With many steps, this must be read from the inside to the outside. A small helper lets you write the steps in their real order:
+**Function composition** means combining functions so that the result of one becomes the argument of the next. The expression `f(g(x))` is a composition: Python evaluates `g(x)` first and passes its result to `f`. Pure functions are particularly easy to compose, because each step depends only on the value it receives.
+
+Nested calls become harder to follow as the number of steps increases, because the first step to be performed is written last. A small helper can accept the steps in the order in which they are applied.
 
 <Example title="Steps in reading order">
 
@@ -289,9 +303,9 @@ Modern python
 
 </Example>
 
-`*steps` collects all the functions after the first argument into a tuple. `reduce` then starts with the text as `result`, and calls each step on the result of the one before: first `remove_spaces`, then `str.lower`, then `str.capitalize`. It is the same as `str.capitalize(str.lower(remove_spaces(text)))`, but written in the order in which the steps happen.
+The parameter `*steps` collects the functions into a tuple. The reduction differs from the earlier ones only in what it combines. The items are now functions, and the accumulated result is the text. The process starts with the original string, and each iteration calls the next function on the current result. The outcome is the same as `str.capitalize(str.lower(remove_spaces(text)))`, but the steps appear in the order of execution.
 
-This is useful when the list of steps is itself data, for example chosen by a setting. If the steps are fixed, normal lines with good names are clearer, and a debugger can stop at each of them:
+A helper such as `pipe` is worthwhile when the list of steps is itself data, for example when a configuration determines which cleaning operations to apply. When the steps are fixed, a sequence of ordinary assignments is usually preferable:
 
 ```python
 text = remove_spaces(text)
@@ -299,17 +313,14 @@ text = text.lower()
 text = text.capitalize()
 ```
 
-For large data, [generators](/learn/iterators-generators/generators/#pipelines) form a pipeline in the same way, item by item.
+This version needs no helper, each intermediate value can be printed or inspected in a debugger, and an error message points to the exact step that failed. For large data, [generators](/learn/iterators-generators/generators/#pipelines) can be connected in a similar way, with each item passing through all the steps before the next one is read.
 
 ## When it helps and when it hurts
 
-**It helps** when you transform data: files, reports, answers from a service. Each step takes data and returns new data. You can test every step alone.
+The functional style is well suited to transforming data. Processing a file, preparing a report and converting the response from a service all consist of steps that receive data and return new data. Writing each step as a pure function allows it to be tested separately and reused in another sequence.
 
-**It hurts** in these cases:
+It becomes less suitable when the notation obscures the operation. Deeply nested calls to `map`, `filter` and `reduce` with several lambdas can be much harder to read than a loop of five lines. The same is true of a `reduce` call whose function contains several conditions. A loop with a well-named variable shows how the result develops.
 
-- **Nested calls of `map`, `filter`, `reduce` and `lambda`.** A loop of five lines is better than one line that nobody understands.
-- **`reduce` with a long function.** Write a loop with a good variable name.
-- **An object with a real state**, such as a game or an open connection. A [class](/learn/oop/classes-and-objects/) shows more clearly what belongs together.
-- **Recursion in place of a loop.** Python has a [limit for nested calls](/learn/functions/recursion/), and does not optimise them.
+The style also fits poorly when a program has to represent something whose state genuinely changes over time, such as an open connection or a game in progress. Passing the complete state through every function is possible, but a [class](/learn/oop/classes-and-objects/) often expresses the relationship between the state and its operations more clearly. Finally, some functional languages replace loops with recursion. In Python, [the recursion limit](/learn/functions/recursion/) and the absence of tail call optimisation make a loop the better choice for long sequences.
 
-The most valuable idea is also the simplest one: keep calculation and side effects apart. You can use it in every program, also in one that is full of classes.
+You do not need to adopt the whole style to benefit from it. Separating calculation from side effects improves programs of every kind, including those organised mainly around classes.

@@ -20,11 +20,13 @@ concepts:
   - { id: choosing-a-store, title: "SQLite, pickle and shelve" }
 ---
 
-A notebook of expenses begins as a CSV file. Soon you want to correct one entry, find every bus fare in June and add up the amounts by category. With **SQLite**, a database engine included in most Python installations, you can ask these questions without running a separate server.
+A program that records expenses can store them in a CSV file. This is sufficient at first, but certain operations are inconvenient. To correct a single entry, the program has to read the whole file, change one line, and write everything back. To find all bus fares in June, it has to examine every line. If the program is interrupted while writing, the file may be damaged.
+
+A **database** is designed for these operations. It can find, change and delete individual records, and it protects the data if something goes wrong. **SQLite** is a database that requires no separate server. It stores everything in a single file and is available in Python through the module `sqlite3`. This chapter introduces the basic operations and explains how to use them safely.
 
 ## A connection and a table
 
-A **database** holds structured data. A **table** holds rows with named columns. **SQL** is the language we use to create tables, change rows and ask for results. A **connection** is the object through which Python talks to the database.
+A database organises data in **tables**. A table has named columns, and each record is a row. Instructions to a database are written in a language of their own, called **SQL**. A Python program sends these instructions through a **connection**.
 
 <Example title="Close the file and open it again">
 
@@ -47,17 +49,23 @@ with closing(sqlite3.connect("expenses.db", autocommit=False)) as db:
 
 </Example>
 
-The first connection creates a file if needed. The second reads the stored row after the first connection has closed. The inner `with db` finishes a transaction. The outer `closing` closes the connection. We will see why both matter.
+The function `connect` opens the file `expenses.db` and creates it if it does not exist. The method `execute` sends an SQL statement to the database. The statement `CREATE TABLE` defines a table with two columns, `INSERT` adds a row, and `SELECT` retrieves data. Each row is returned as a tuple.
+
+The second block opens the file again with a new connection and finds the row that was stored before. The data therefore exists independently of the first connection.
+
+The example contains two `with` statements that have different purposes. The outer one uses [`closing`](/learn/decorators-context-managers/context-managers/#ready-tools) to close the connection at the end. The inner one, `with db`, ensures that the changes are saved, as [explained below](#related-changes-belong-together).
 
 <Callout type="note" title="persistence in the playground">
-The playground starts with a fresh working folder on each run. The two connections above share a file during one run. On your computer the database file stays on disk. Run the example in a fresh folder because the table already exists after the first run.
+On this website, every run begins with an empty folder, and the two connections share a file only during a single run. On your computer, the file remains. If you run the example a second time, the table already exists and `CREATE TABLE` fails, so use a new folder.
 </Callout>
 
-For experiments, `sqlite3.connect(":memory:")` creates a database in memory. An ordinary in-memory database belongs to that connection and disappears when you close it. Each example below starts fresh.
+With the name `":memory:"`, the database is created in memory and disappears when the connection is closed. This is convenient for experiments, and the remaining examples use it.
 
 ## Choosing the columns
 
-An expense needs a way to identify a particular entry. Two people can spend the same amount on the same day. A **primary key** gives each row a unique identity. A **constraint** is a rule the database checks whenever data changes.
+The definition of a table can include rules that the data must satisfy. These are called **constraints**. The database checks them for every change and rejects data that violates them. Invalid data cannot be stored, whichever program attempts it.
+
+One constraint deserves particular attention. Two expenses can have the same date, category and amount, so none of these columns identifies a single entry. A **primary key** is a column whose value is unique for each row and serves this purpose.
 
 <Example title="Give each expense its own number">
 
@@ -90,13 +98,15 @@ with closing(sqlite3.connect(":memory:", autocommit=False)) as db:
 
 </Example>
 
-SQLite supplies the integer key when we leave it out. `NOT NULL` rejects missing values. `CHECK` rejects zero and negative amounts here. `STRICT` asks SQLite to enforce the declared column types after allowed conversions. It needs SQLite 3.37 or later. Python's `sqlite3.sqlite_version` gives the SQLite version.
+The program does not specify an `id`. For a column declared as `INTEGER PRIMARY KEY`, SQLite assigns a number automatically, which is then available as `lastrowid`.
 
-We store whole rupees in these examples. For amounts with paise, store whole paise as integers. Use [ISO dates](/learn/stdlib/dates-and-times/) in a consistent `YYYY-MM-DD` format so that sorting the text puts the days in order. A `TEXT` column alone cannot check that a day exists.
+The constraint `NOT NULL` rejects missing values, and `CHECK (amount > 0)` rejects amounts that are not positive. The word `STRICT` at the end requires values to match the declared types. Without it, SQLite would accept a text in a column of type `INTEGER`. This option requires SQLite 3.37 or later, and `sqlite3.sqlite_version` displays the version in use.
+
+SQLite has no special types for money and dates. Store amounts of money as integers in the smallest unit, such as paise. Store dates as text in the [ISO format](/learn/stdlib/dates-and-times/#from-text-to-dates-and-back) `YYYY-MM-DD`, in which alphabetical order corresponds to chronological order. The database does not check whether such a text represents a real date, so this remains the responsibility of the program.
 
 ## Supply values separately
 
-A **parameterised query** keeps the SQL statement and the values separate. Put `?` wherever a value belongs and pass a tuple of values as the second argument.
+The values in an SQL statement usually come from variables. They must not be inserted into the text of the statement. The statement contains a question mark for each value, and the values are passed separately as a tuple. This is called a **parameterised query**.
 
 <Example title="A name containing an apostrophe">
 
@@ -124,15 +134,17 @@ with closing(sqlite3.connect(":memory:", autocommit=False)) as db:
 
 </Example>
 
-The driver handles the apostrophe as part of the name. The comma in `(shop,)` makes it a one-item tuple. `executemany` takes a sequence or iterator of groups of values for the same statement.
+The name of the shop contains an apostrophe, which has a special meaning in SQL. Since the value is passed separately, it is treated as data and causes no difficulty. The expression `(shop,)` is a [tuple with one element](/learn/data-structures/tuples-and-unpacking/#one-item-and-empty-tuples), and its comma is essential.
+
+The method `executemany` executes the same statement for each tuple in a list. The clause `WHERE` restricts the result to rows that satisfy a condition, and `ORDER BY` determines their order.
 
 <Callout type="warning" title="putting input into SQL">
-Never build queries with f-strings, concatenation or `%` formatting of user values. Input can change the meaning of the statement. Use placeholders for values. Placeholders cannot select a column or table name. If the user chooses a sort order, choose among complete statements you have written yourself.
+Never construct a statement from values with f-strings, `+` or `%`. A malicious user could enter text that changes the meaning of the statement, for example to read or delete other data. This attack is known as **SQL injection**. Question marks can be used only for values and not for the names of tables or columns. If a user may choose the sort order, select one of several complete statements that you have written yourself.
 </Callout>
 
 ## Reading the results
 
-`db.execute` returns a **cursor**. For a query it keeps track of the next result to read.
+The method `execute` returns a **cursor**. For a query, the cursor provides access to the rows of the result and keeps track of which have already been read.
 
 <Example title="The cursor moves forward">
 
@@ -157,13 +169,15 @@ None
 
 </Example>
 
-`fetchone` gives one row or `None` when there are no rows left. `fetchmany` gives a list of up to the requested number. `fetchall` collects the remaining rows. For a long report, loop over the cursor directly.
+The query produces three rows. The method `fetchone` returns the next row, `fetchmany` returns a list with at most the given number of rows, and `fetchall` returns all those that remain. When there are no more rows, `fetchone` returns `None`. As with an [iterator](/learn/iterators-generators/iterators/), rows that have been read are not supplied again.
 
-A query can return results in any order unless you specify `ORDER BY`. When two rows have the same date, add a second sort column such as `id` to settle the tie.
+A cursor can also be used directly in a `for` loop. For large results, this is preferable to `fetchall`, because the rows do not all have to be held in memory.
+
+Without `ORDER BY`, the order of the rows is not defined. It may appear to be stable during testing and change later. If the order matters, specify it, and add a second column in case several rows have the same value in the first.
 
 ## Columns by name
 
-A **row factory** decides what Python object to make for each result row. Set `db.row_factory` before creating the cursor. `sqlite3.Row` supports both names and positions.
+Rows are returned as tuples, so their values have to be accessed by position. If the columns of the query change, the positions change as well. With the setting `row_factory = sqlite3.Row`, values can be accessed by the name of the column.
 
 <Example title="Total the expenses by category">
 
@@ -195,11 +209,13 @@ tea 15
 
 </Example>
 
-`GROUP BY` collects the rows for each category. `SUM` adds the amounts and `AS total` gives the sum a name. Only two rows cross into Python. A `WHERE` clause before `GROUP BY` can restrict the input to one month.
+The query also demonstrates how a database can summarise data. The clause `GROUP BY category` combines the rows of each category, and `SUM(amount)` calculates the total for each group. The expression `AS total` gives the result a name, under which the program can access it.
+
+The calculation takes place in the database, and only two rows are transferred to Python. For large tables, this is considerably more efficient than reading all the rows and adding the amounts in a loop.
 
 ## Changing a row
 
-Use the primary key to select the entry you mean. An `UPDATE` or `DELETE` without a `WHERE` clause can affect every row.
+Existing rows are changed with `UPDATE` and removed with `DELETE`. In both statements, the `WHERE` clause determines which rows are affected.
 
 <Example title="Correct one amount and remove a duplicate">
 
@@ -224,11 +240,15 @@ with closing(sqlite3.connect(":memory:", autocommit=False)) as db:
 
 </Example>
 
-`rowcount` gives the number of affected rows for these changes. A missing key can give zero without raising an exception. For a `SELECT`, read the rows or ask for `COUNT(*)`.
+The two rows have the same amount, so only the primary key identifies them reliably. The attribute `rowcount` states how many rows were changed. If no row has the specified key, the number is 0 and no exception is raised. Check the value if the row is supposed to exist.
+
+If the `WHERE` clause is omitted, the statement applies to **every** row in the table. Before executing an `UPDATE` or `DELETE` manually, it is advisable to run a `SELECT` with the same condition and examine the result.
 
 ## Related changes belong together
 
-A **transaction** groups changes that must succeed together. A **commit** makes the changes permanent. A **rollback** undoes the uncommitted changes. Suppose a stock transfer must increase the quantity in one store and reduce it by the same amount in another.
+Some operations consist of several changes that are meaningful only together. When goods are moved between two shops, the stock of one is increased and that of the other is reduced. If the program failed between the two steps, the data would be wrong.
+
+A **transaction** combines such changes into a unit. Either all of them are saved, which is called a **commit**, or none of them is, which is called a **rollback**. The statement `with db` performs a commit if its block ends normally and a rollback if an exception occurs.
 
 <Example title="Undo the first change when the second fails">
 
@@ -258,18 +278,20 @@ Insufficient stock
 
 </Example>
 
-The first block commits the starting balances. In the next block the second change would leave a negative balance. The exception leaves the block, so SQLite rolls back both changes. The connection still works after the error.
+The first shop has 8 units and the second has 2. The program attempts to move 3 units from the second to the first. The first `UPDATE` succeeds. The second would reduce the stock to −1, which violates the constraint, and SQLite raises an `IntegrityError`. The exception leaves the `with` block, and the transaction is rolled back. The output confirms that the first change has been undone as well.
 
 <Callout type="mistake" title="catching the error inside the transaction">
-If you catch the error inside `with db` and continue normally, the block may commit the earlier change. Catch the error outside. Also check `rowcount` when a missing row should cancel the operation.
+If the exception is caught inside the `with db` block and the block then ends normally, the changes made before the error are saved. Catch the exception outside the block, as in the example. Remember also that an `UPDATE` that affects no rows does not raise an exception. If this should cancel the operation, check `rowcount` and raise an exception yourself.
 </Callout>
 
-The `autocommit` argument was added in Python 3.12. With `autocommit=False`, Python keeps a transaction open and starts another after a commit or rollback. Entering `with db` does not start a separate nested transaction. Exiting commits or rolls back the current one. With `autocommit=True` the connection context manager does nothing. Older code often uses the legacy default. Specify the behaviour you need.
+The examples open the connection with `autocommit=False`, an option added in Python 3.12. In this mode, a transaction is always open, and changes become permanent only through a commit. The statement `with db` does not begin a transaction. It ends the current one, and a new one begins automatically. With `autocommit=True`, every statement is saved immediately, and `with db` has no effect. If the argument is omitted, an older behaviour applies, which is more difficult to predict, so it is better to specify it.
 
-`db.close()` releases the connection. It does not commit pending work for you. Use [closing](/learn/decorators-context-managers/context-managers/) or a `finally` block.
+The statement `with db` does not close the connection, and closing the connection does not save pending changes. Both steps are therefore necessary: `with db` for the transaction, and `closing` for the connection.
 
 ## Choosing a store
 
-SQLite suits a local application, an expense book or a small service that can keep its database on one machine. Multiple readers can use the same database, but only one writer can write at a time. Keep write transactions short. For many simultaneous writers on different machines, consider a database server.
+SQLite is suitable for applications on a single computer and for small services. Any number of connections can read the data at the same time, but only one can write at a time, so transactions that change data should be short. If many users on different computers have to write simultaneously, a database server such as PostgreSQL is more appropriate.
 
-For an exchange of simple records between programs, [CSV or JSON](/learn/files/json-csv-toml/) may be enough. `pickle` saves Python objects and `shelve` uses pickled values behind a dictionary-like interface. Loading untrusted pickled data can execute code. Avoid both for shared files from other people. Use a defined data format and check the values you read.
+For data that is simply loaded at the start and saved at the end, or exchanged with other programs, a [CSV or JSON file](/learn/files/json-csv-toml/) is often sufficient.
+
+The standard library also contains `pickle`, which stores Python objects, and `shelve`, which offers a dictionary-like interface based on it. Loading such data can execute code, as [JSON, CSV and TOML](/learn/files/json-csv-toml/#do-not-use-pickle-for-data-from-others) explains. Do not use either for files that come from other people.

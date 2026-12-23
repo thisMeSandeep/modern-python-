@@ -22,16 +22,20 @@ concepts:
   - { id: where-it-is-useful, title: Use cases }
 ---
 
-Many tasks have two ends: open and close, lock and unlock, start and stop. The second part is easily forgotten, especially when an error happens in between. The `with` statement guarantees it.
+Many operations consist of two parts that belong together. A file is opened and must be closed. A lock is acquired and must be released. A setting is changed temporarily and must be restored. The second part is easily forgotten, and it may be skipped if an exception occurs in between.
+
+The `with` statement guarantees that the second part is carried out. You have used it for [files](/learn/files/reading-writing-files/#why-with-is-important). An object that can be used in this way is called a **context manager**. This chapter explains how the statement works and how to write context managers for your own purposes.
 
 ## What with does
 
-You know `with` from [files](/learn/files/reading-writing-files/#why-with-is-important). These two pieces of code do the same:
+The following two programs are equivalent in their effect. The first uses `with`:
 
 ```python
 with open("notes.txt", encoding="utf-8") as file:
     text = file.read()
 ```
+
+The second achieves the same with `try` and `finally`:
 
 ```python
 file = open("notes.txt", encoding="utf-8")
@@ -41,13 +45,15 @@ finally:
     file.close()
 ```
 
-An object that works with `with` is a **context manager**. It knows what to do at the beginning and at the end of the block. The end part runs in every case: after the last line, after a `return`, and after an exception.
+A context manager defines two actions, one for entering the block and one for leaving it. The second is executed in every case: when the end of the block is reached, when the block is left with `return` or `break`, and when an exception occurs.
 
-The name after `as` gets the value that the context manager provides. It is optional.
+The advantage over `try` and `finally` is that the cleaning up is defined once, in the context manager, and does not have to be repeated wherever the object is used.
+
+The part `as file` binds a name to the value that the context manager supplies on entry. For a file, this is the file object. If the context manager supplies no useful value, `as` can be omitted.
 
 ## The short way with yield
 
-The easiest way to write one is a generator with the decorator `contextmanager`. Everything before `yield` is the beginning, and everything after it is the end.
+The simplest way to write a context manager is a generator function with the decorator `contextmanager` from the module `contextlib`. The function contains exactly one `yield`. The code before it is executed on entry, and the code after it is executed on exit.
 
 <Example title="A block with a frame">
 
@@ -76,19 +82,13 @@ inside orders
 
 </Example>
 
-Follow the order of events in `with section("Orders") as name:`:
+When the `with` statement begins, the function runs until it reaches `yield`. It displays the title and is then suspended, as described in [Generators](/learn/iterators-generators/generators/#the-function-pauses). The value after `yield` is bound to the name after `as`, so `name` refers to `"orders"`. The indented block is then executed. When it ends, the function resumes after the `yield` and displays the closing line.
 
-1. Python calls `section("Orders")`. Because of `@contextmanager`, the body does not run yet. Python only prepares it.
-2. The `with` statement starts the body. It prints `--- Orders ---` and reaches `yield title.lower()`.
-3. The function **pauses** at `yield`. The value after `yield`, `"orders"`, is given to the name after `as`, so `name` is `"orders"`.
-4. Now your indented block runs: `print("inside", name)`.
-5. When the block ends, the function continues after `yield`. The `finally` part prints `--- end ---`.
-
-So `yield` marks the place where your block runs. Everything above it is the set-up, everything below it is the clean-up. This is the same pausing that you saw in [generators](/learn/iterators-generators/generators/). There must be exactly one `yield`.
+The `yield` thus marks the place at which the block of the `with` statement is executed. It is enclosed in `try` and `finally` for a reason that the next section explains.
 
 ## Always use try and finally
 
-If an exception happens in the block, it appears inside your function at the line with `yield`. Without `try`, the end part is skipped:
+If an exception occurs in the block, Python raises it inside the generator function, at the line that contains `yield`. Like any other exception, it ends the function unless it is handled, and the statements after `yield` are skipped.
 
 <Example title="The end is missing">
 
@@ -130,9 +130,11 @@ caught
 
 </Example>
 
-In the first case, `close` is never printed. This is the most common mistake with `contextmanager`. It is easy to overlook, because everything works as long as no error happens.
+With the first context manager, `close` is never displayed. The cleaning up, which is the whole purpose of the context manager, did not take place. With the second, the `finally` block ensures that it does.
 
-Here is a realistic use. A setting is changed for a short time, and then restored:
+The mistake is easily overlooked, because the first version works correctly as long as no exception occurs. Place the `yield` in a `try` block whenever something has to be cleaned up afterwards.
+
+A practical example is a temporary change to settings. The context manager must record the original values before it changes them.
 
 <Example title="A temporary setting">
 
@@ -165,9 +167,11 @@ print(settings)
 
 </Example>
 
+The function copies the settings, applies the changes, and restores the copy on exit. The program that uses it states only which settings should be different within the block, and it cannot forget to restore them.
+
 ## As a class
 
-A context manager can also be a class with two methods. `__enter__` runs at the beginning, and its result goes to the name after `as`. `__exit__` runs at the end.
+A context manager can also be written as a class that defines two special methods. The method `__enter__` is called on entry, and its return value is bound to the name after `as`. The method `__exit__` is called on exit.
 
 <Example title="A connection that closes itself">
 
@@ -205,23 +209,17 @@ False
 
 </Example>
 
-Here is how `with` uses the two methods:
+The expression `Connection("shop")` creates an ordinary object, and no connection exists yet. The `with` statement then calls `__enter__`, which opens the connection and returns the object itself, so that its method `send` can be used in the block. At the end, `__exit__` closes the connection.
 
-1. `Connection("shop")` creates a normal object. Nothing is connected yet.
-2. `with` calls `__enter__`. It marks the connection as open, prints a message, and returns `self`. That return value is what the name after `as` receives, so `connection` is the same object.
-3. The block runs, and sends the order.
-4. When the block ends, `with` calls `__exit__`. The three parameters describe an exception that happened in the block: its type, the exception object, and the traceback. Here there was no exception, so all three are `None`, and the message shows `error: None`.
+The method `__exit__` has three parameters in addition to `self`. They describe the exception that ended the block: its type, the exception object and the traceback. If there was none, all three are `None`, as in this example.
 
-Use the class when the object also has other methods, or when you want to use it without `with`. In all other cases, `contextmanager` is shorter. Do not forget `return self` in `__enter__`. Without it, the name after `as` is `None`.
+The name `connection` still exists after the block, because `with` does not create a new scope. The object remains, but it is now closed.
 
-The name `connection` still exists after the block. `with` does not create a new scope.
+A class is appropriate if the object has other methods or needs to store data. For a simple pair of actions, the version with `yield` is shorter and easier to read.
 
 ## Reacting to an exception
 
-`__exit__` gets three arguments about the exception, or `None` three times. Its **result** decides what happens next:
-
-- `None` or `False`: the exception continues. This is the normal case.
-- `True`: the exception is **swallowed**, and the program continues after the block.
+The return value of `__exit__` determines what happens to an exception that occurred in the block. If it is false, which includes `None`, the exception continues to propagate. This is the normal behaviour. If it is true, the exception is **suppressed**, and the program continues after the `with` statement.
 
 <Example title="Ignoring one kind of error">
 
@@ -250,15 +248,15 @@ the program continues
 
 </Example>
 
-Read `__exit__` slowly. When `1 / 0` raises a `ZeroDivisionError`, the block stops at once, and `__exit__` receives `exc_type = ZeroDivisionError`. `issubclass(exc_type, self.error_type)` checks whether that type is the one we want to ignore, or a subclass of it. It is, so `__exit__` returns `True`, and Python forgets the exception. The program continues after the `with` block. If no exception happened, `exc_type` is `None`, and the method returns `False`.
+The division raises a `ZeroDivisionError`. The method `__exit__` receives its type and tests whether it belongs to the type that should be ignored. The result is `True`, so the exception is suppressed.
 
-Look at the second line of the block: it is skipped. `with` does not jump back into the block. Return `True` only for errors that you really want to ignore. `return True` without a check would hide every bug.
+The second statement of the block is not executed. Suppressing an exception does not resume the block. Execution continues with the first statement after it.
 
-With `contextmanager`, you catch the exception with `try` and `except` around the `yield`.
+Return a true value only for exceptions that you specifically intend to ignore. An unconditional `return True` would conceal every error in the block. In a context manager written with `contextmanager`, exceptions are suppressed by catching them with `try` and `except` around the `yield`.
 
 ## Several at once
 
-Several managers can stand in one `with`. They are closed in the opposite order.
+One `with` statement can manage several objects. They are entered in the order in which they are written and left in the reverse order.
 
 <Example title="The last one is closed first">
 
@@ -292,9 +290,13 @@ stop database
 
 </Example>
 
-The order makes sense: the file may need the database until its end. The round brackets are allowed from Python 3.10.
+The reverse order is sensible, because a later resource may depend on an earlier one. If the file in this example used the database, the database would still be available while the file was being closed. If entering the second context manager fails, the first is still left properly.
+
+Writing the managers on separate lines in parentheses is supported since Python 3.10.
 
 ## Ready tools
+
+The module `contextlib` contains several context managers for common tasks.
 
 <Compare label="Useful tools of contextlib">
 
@@ -307,6 +309,8 @@ The order makes sense: the file may need the database until its end. The round b
 | `ExitStack()`         | Collects a number of managers that is not known in advance          |
 
 </Compare>
+
+The function `redirect_stdout` is useful if a function displays its result with `print` and you need the text in a variable.
 
 <Example title="Catching printed text">
 
@@ -332,6 +336,10 @@ print(repr(output.getvalue()))
 
 </Example>
 
+The object `io.StringIO` behaves like a file but stores its contents in memory. During the block, everything that would have been displayed is written to it.
+
+A `with` statement contains a fixed number of context managers. If the number is known only when the program runs, `ExitStack` can be used.
+
 <Example title="As many files as needed">
 
 ```python
@@ -353,16 +361,12 @@ print([file.closed for file in files])
 
 </Example>
 
-If opening the third file fails, `ExitStack` still closes the first two.
+The method `enter_context` enters each file and registers it, so that all of them are closed at the end of the block. If opening the third file failed, the first two would still be closed.
 
 ## Where it is useful
 
-- **Files, connections and locks.** They must be released. [Threading](/learn/concurrency/threading/) uses `with lock:`.
-- **Database transactions.** At the end, the changes are saved. After an error, they are all undone.
-- **Temporary things.** `tempfile.TemporaryDirectory()` deletes its folder at the end.
-- **Measuring time**, or showing the progress of a block.
-- **Tests.** A test changes something, and everything is restored afterwards.
+Context managers are suitable whenever an action must be followed by a corresponding one. They manage **resources** such as files, network connections and [locks](/learn/concurrency/threading/), which must be released. They are used for **database transactions**, in which changes are saved at the end or undone after an error. They also provide **temporary states**, such as a folder that is deleted afterwards, a changed setting, or a modification that applies only during a test. Another application is measuring the time taken by a block.
 
-A decorator adds something to a whole function, and a context manager to a few lines. Managers that are made with `contextmanager` can do both: `@section("Orders")` above a function also works.
+Decorators and context managers have similar purposes. A decorator surrounds a whole function, while a context manager surrounds any group of statements. A context manager created with `contextmanager` can serve as both, so `@section("Orders")` above a function definition is also valid.
 
-In asynchronous code, there is also `async with`. [asyncio in Practice](/learn/concurrency/asyncio-in-practice/) covers it.
+In asynchronous code, the corresponding statement is `async with`, which [asyncio in Practice](/learn/concurrency/asyncio-in-practice/) covers.

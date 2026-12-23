@@ -20,11 +20,15 @@ concepts:
   - { id: line-endings, title: Newline handling }
 ---
 
-Variables disappear when a program ends. To keep data, write it to a file. Files are also the simplest way to exchange data between programs.
+The variables of a program exist only while it is running. When it ends, their values are lost. To preserve data between runs, or to exchange it with other programs, it has to be stored outside the program, and the most common way to do so is in a file.
 
-In your browser, the examples use a small file system in memory. It is empty at the beginning of each run. So every example first creates the file that it needs. On your own computer, the files stay in the folder in which you run the program.
+Working with a file involves three decisions: which file is to be opened, whether it is to be read or modified, and how its contents represent text. This chapter explains how these decisions are expressed in Python and how to ensure that files are closed correctly.
+
+The examples on this website use a small file system in the memory of your browser. It is empty at the beginning of each run, so every example first creates the files it needs. On your own computer, files are created in the folder from which you run the program, and they remain there.
 
 ## Writing a file
+
+Before a program can use a file, it must open it. The function `open` asks the operating system for access and returns a **file object**, which represents the connection to the file. All reading and writing takes place through this object. When the work is finished, the file must be closed, and the `with` statement does this automatically at the end of its block.
 
 <Example title="Write and read">
 
@@ -46,18 +50,15 @@ bread
 
 </Example>
 
-- `open` gives a **file object**, which is the connection to the file.
-- `"w"` is the **mode**, and means "write". Without a mode, the file is opened for reading.
-- `encoding="utf-8"` says how the characters are stored. Write it every time.
-- `with ... as file:` closes the file at the end of the block.
+The first argument of `open` is the name of the file. The second is the **mode**, and `"w"` stands for writing. If the mode is omitted, as in the second block, the file is opened for reading. The argument `encoding="utf-8"` specifies how characters are converted into bytes, a subject discussed [later in this chapter](#encoding). The name after `as` refers to the file object within the block.
 
-`write` does not add a line break. You must write `\n` yourself. If you prefer, `print` can write to a file and adds the line break: `print("milk", file=file)`.
+The method `write` writes exactly the characters it is given. In contrast to `print`, it does not add a line break, so each string contains `\n`. Alternatively, `print` can write to a file and add the line break itself: `print("milk", file=file)`.
 
 ## Reading a file
 
-`read()` gives the whole file as one string. This is fine for small files, such as settings.
+The method `read` returns the contents of a file as a single string. The string is an ordinary object in memory, so it remains available after the file has been closed.
 
-If the file does not exist, you get a `FileNotFoundError`:
+Opening a file for reading requires that it exists. If it does not, `open` raises a `FileNotFoundError`. For an optional file, such as one containing settings, the exception can be handled and a default value used.
 
 <Example title="A missing file">
 
@@ -77,9 +78,11 @@ theme=light
 
 </Example>
 
+The exception is raised by `open`, so the body of the `with` statement is not executed. The handler assigns the default, and the program continues normally.
+
 ## Line by line
 
-A file object can be used in a `for` loop. It gives one line at a time.
+Many text files contain one record in each line. A file object is iterable, and a `for` loop over it supplies one line at a time.
 
 <Example title="Adding the prices">
 
@@ -105,15 +108,17 @@ print(total)
 
 </Example>
 
-Every line still has its `\n` at the end. `strip()` removes it, together with other spaces at both ends. If the spaces at the beginning are important, use `line.rstrip("\n")`.
+Each line is a string that includes the line break at its end. The method `strip` removes this line break and any other surrounding whitespace. The empty line thereby becomes an empty string, and `continue` skips it. The remaining lines are divided into a name and a price. If spaces at the beginning of a line are significant, remove only the line break with `line.rstrip("\n")`.
 
-Use this form for large files. Only one line is in memory at a time, so it works for a file of many gigabytes. `read()` and `readlines()` would load everything at once.
+This approach has an advantage beyond convenience. The program needs to hold only one line in memory at a time, so it can process files that are much larger than the available memory. The method `read`, in contrast, loads the complete contents at once.
 
 <Callout type="note" title="a file is read only once">
-The file object remembers its position. After a complete loop, the position is at the end, and a second `read()` gives an empty string. Open the file again, or go back with `file.seek(0)`.
+A file object keeps track of its current position. After a loop has processed all the lines, the position is at the end, and a further `read()` returns an empty string. To read the contents again, open the file again or return to the beginning with `file.seek(0)`.
 </Callout>
 
 ## File modes
+
+The mode determines which operations are permitted and what happens to the existing contents. The second point deserves particular attention, because an incorrect mode can destroy data.
 
 <Compare label="Modes of open">
 
@@ -146,19 +151,21 @@ login
 
 </Example>
 
+The first block creates the file with one line. The second uses the mode `"a"`, so the new line is added after the existing contents. With `"w"` in the second block, the file would contain only `login`.
+
 <Callout type="mistake" title="w empties the file at once">
-`open("data.txt", "w")` deletes the old content immediately, even if you never write anything. To add a line, use `"a"`. To protect an existing file, use `"x"`.
+The call `open("data.txt", "w")` deletes the existing contents immediately, even if nothing is written afterwards. Use `"a"` to add to a file, and `"x"` if an existing file must not be overwritten.
 </Callout>
 
-To change something in the middle of a text file, read everything, change the text in memory, and write the whole file again.
+These modes offer no simple way to change text in the middle of a file. The usual procedure is to read the whole file, modify the text in memory, and write the complete result back.
 
 ## Why with is important
 
-You could also call `open` and `close` yourself. But if an error happens between them, `close` never runs.
+A file can also be closed by calling its method `close`. The difficulty is to guarantee that this call is executed. If an exception occurs between opening and closing, or if the function returns early, the call may be skipped.
 
-An open file can cause two problems. The data may still wait in memory, so the last lines are missing in the file. And the operating system allows only a limited number of open files. `with` closes the file in every case, also after an exception or a `return`.
+This has practical consequences. For efficiency, written data is first collected in memory, in an area called a **buffer**, and transferred to the file later. Closing the file transfers whatever remains. If a file is not closed properly, the last part of the data may be missing. An open file also occupies resources of the operating system, which limits how many files can be open at once.
 
-After the block, the file can no longer be used:
+The `with` statement closes the file whenever execution leaves its block, whether normally, through `return` or because of an exception. After that, the file object can no longer be used.
 
 <Example title="Too late" raises="ValueError">
 
@@ -175,7 +182,9 @@ ValueError: I/O operation on closed file.
 
 </Example>
 
-You can open two files in one `with`, for example to copy selected lines:
+The second call to `write` is not indented and therefore follows the block. The file has already been closed, and Python raises a `ValueError`. All operations on the file must be inside the block.
+
+A single `with` statement can manage several files. The parentheses allow them to be written on separate lines.
 
 <Example title="From one file to another">
 
@@ -202,13 +211,13 @@ error 4
 
 </Example>
 
-[Context Managers](/learn/decorators-context-managers/context-managers/) explains how `with` works.
+The program reads from one file and writes selected lines to another. The lines already contain their line breaks, so they can be written without modification. [Context Managers](/learn/decorators-context-managers/context-managers/) explains how the `with` statement works and how it can be used for other resources.
 
 ## Encoding
 
-A file contains only bytes, which are numbers from 0 to 255. An **encoding** is the rule that turns characters into bytes and back. UTF-8 is the standard today. It can store every character: `é`, `₹`, `अ`.
+A file contains bytes, which are numbers from 0 to 255, and not characters. An **encoding** is a rule that specifies which bytes represent which character. **UTF-8** is the usual encoding today. It can represent every Unicode character, including `é`, `₹` and `अ`.
 
-If you write with one encoding and read with another, you get wrong characters or an error.
+A file must be read with the encoding that was used to write it. Otherwise the bytes are interpreted incorrectly.
 
 <Example title="The wrong encoding">
 
@@ -230,15 +239,15 @@ Café ₹50
 
 </Example>
 
-If you see signs such as `Ã©`, UTF-8 text was read with the wrong encoding.
+In UTF-8, the characters `é` and `₹` are stored as two and three bytes. The encoding `cp1252` interprets each byte as a separate character, which produces the incorrect text in the first line of output. The file itself has not been damaged. When it is read as UTF-8, the original text appears.
 
-Before Python 3.15, the default encoding depends on the computer. Linux and macOS normally use UTF-8, but Windows often uses `cp1252`. A program without `encoding=` can work for you and fail for a colleague. So always write `encoding="utf-8"`.
+If no encoding is specified, Python versions before 3.15 use a default that depends on the computer. On Linux and macOS it is normally UTF-8, while on Windows it is often `cp1252`. A program without the argument may therefore work for its author and fail for someone else. Specifying `encoding="utf-8"` for every text file avoids this problem.
 
-Some files come from older programs with another encoding. Then you get a `UnicodeDecodeError`. Find out which encoding was used, and give it to `open`. Files from Excel often need `"utf-8-sig"`, which removes an invisible mark at the beginning.
+Files created by older programs may use a different encoding, and reading them as UTF-8 can raise a `UnicodeDecodeError`. In that case, find out which encoding was used and pass it to `open`. Files exported from Excel sometimes begin with an invisible marker, which the encoding `"utf-8-sig"` removes.
 
 ## Text and bytes
 
-Images, music and ZIP files are not text. Add `b` to the mode for **binary** files. You then read and write `bytes`, and no encoding is used.
+Images, music and compressed archives do not contain text, and interpreting their bytes as characters would be meaningless. Such files are called **binary** files. They are opened with the letter `b` added to the mode. Reading then returns an object of type `bytes`, and no encoding is involved.
 
 <Example title="Bytes">
 
@@ -262,9 +271,11 @@ b'\xe2\x82\xb9'
 
 </Example>
 
-A `bytes` value is shown with a `b` in front. `"text".encode("utf-8")` turns text into bytes, and `data.decode("utf-8")` turns bytes into text.
+A `bytes` object is an immutable sequence of numbers from 0 to 255. When it is displayed, Python shows the letter `b` and represents values that correspond to ASCII characters by those characters. The number 72 therefore appears as `H`. Accessing an individual element, as in `content[0]`, returns the number itself.
 
-A large binary file has no useful lines. Read it in **chunks**, which are parts of a fixed size:
+The last line converts a string into bytes with the method `encode`. The reverse conversion is performed by `decode`.
+
+Binary files are generally not divided into lines, so a large one cannot be processed line by line. It can be read in **chunks**, which are blocks of a fixed size.
 
 <Example title="Reading in chunks">
 
@@ -290,10 +301,10 @@ Total: 10000
 
 </Example>
 
-At the end of the file, `read` gives empty bytes. They count as false, so the loop stops.
+The call `file.read(4096)` returns at most 4096 bytes. The [walrus operator](/learn/data-types/operators/#the-walrus-operator) assigns them to `chunk` and makes them available as the condition of the loop. The file contains 10,000 bytes, so there are two complete chunks and one with the remaining 1808. At the end of the file, `read` returns an empty `bytes` object, which is falsy, and the loop ends.
 
 ## Line endings
 
-Windows ends a line with two characters, `\r\n`. Linux and macOS use only `\n`. In text mode, Python hides this difference. When you read, every line ending becomes `\n`. When you write, `\n` becomes the normal ending of the system.
+Operating systems do not agree on how the end of a line is stored. Windows uses two characters, `\r\n`, while Linux and macOS use only `\n`. In text mode, Python conceals this difference. When a file is read, every line ending is converted to `\n`. When a file is written, `\n` is converted to the form that is usual on the system.
 
-You can change this with the `newline` parameter of `open`. You need it for one common case: the `csv` module asks for `newline=""`. [JSON, CSV and TOML](/learn/files/json-csv-toml/) shows this.
+This conversion can be controlled with the argument `newline` of `open`. It is needed mainly with the `csv` module, which processes line endings itself and requires `newline=""`. [JSON, CSV and TOML](/learn/files/json-csv-toml/#csv) shows its use.

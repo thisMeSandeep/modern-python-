@@ -21,11 +21,13 @@ concepts:
   - { id: seconds-on-a-timeline, title: "Timestamps and the time module" }
 ---
 
-A train leaves Pune at 11.40 pm on 31 December and reaches its destination 90 minutes later. Adding the hours is only part of the calculation. The date, month and year change too.
+Calculations with dates and times are more complicated than they appear. Months have different lengths, a journey may begin in one year and end in the next, and the same moment is shown differently on clocks in Pune and London. In some places, clocks are moved forward and back during the year, so that certain local times do not exist and others occur twice.
+
+The module `datetime` provides types that deal with most of these difficulties. To use them correctly, it is important to distinguish between several concepts: a day in the calendar, a reading on a clock, a duration, and a specific moment in time. This chapter introduces the corresponding types and explains how to handle time zones reliably.
 
 ## Dates and clock readings
 
-The `datetime` module has three types for different questions. A `date` gives a calendar day. A `time` gives a clock reading. A `datetime` combines the two.
+The module contains three basic types. A `date` represents a day, consisting of year, month and day. A `time` represents a reading on a clock. A `datetime` combines the two.
 
 <Example title="Put the date and time together">
 
@@ -49,11 +51,15 @@ print(day.year, day.month, day.day)
 
 </Example>
 
-Write the year first in a constructor. An impossible date such as `date(2025, 2, 29)` raises `ValueError`. For a birthday or the date on an expense slip, a `date` is often all you need. A shop's opening hour can be a `time`.
+The arguments are given from the largest unit to the smallest, so a date begins with the year. The method `combine` creates a `datetime` from its two parts, and the methods `date` and `time` return them again. The individual components are available as attributes.
+
+Impossible values are rejected. The call `date(2025, 2, 29)` raises a `ValueError`, because 2025 is not a leap year.
+
+Choose the type that contains the necessary information and no more. A birthday is a `date`, and the opening hour of a shop is a `time`. A `datetime` is appropriate for events that take place on a certain day at a certain time.
 
 ## Adding a duration
 
-A **duration** is an amount of time. A `timedelta` can represent days, hours, minutes, seconds and smaller units.
+A **duration** is a length of time that is independent of any date, such as 90 minutes. It is represented by the type `timedelta`. A duration can be added to a `datetime`, and the difference between two `datetime` objects is again a duration.
 
 <Example title="A journey into the next year">
 
@@ -75,7 +81,9 @@ print((end - start).total_seconds())
 
 </Example>
 
-Subtracting two dates or two compatible datetimes gives a `timedelta`. A clock reading alone has no date to carry into the next day.
+A train departs at 23:40 on 31 December and travels for 90 minutes. The addition takes into account that both the day and the year change. The subtraction in the next line returns the duration of the journey, and `total_seconds` expresses it as a number.
+
+A `timedelta` also has the attributes `days` and `seconds`, whose meaning is easily misunderstood.
 
 <Example title="The seconds left after whole days">
 
@@ -94,11 +102,13 @@ print(wait.total_seconds())
 
 </Example>
 
-`seconds` is the part left after accounting for whole days. For the whole interval, including negative intervals, use `total_seconds()`.
+Internally, a duration of 26 hours is stored as one day and 7200 seconds. The attribute `seconds` contains only the part that remains after whole days have been removed. To obtain the complete duration in seconds, use the method `total_seconds`.
 
 ## Calendar months
 
-A month can have 28, 29, 30 or 31 days. A subscription that renews on the first of each month needs a calendar rule. Adding 30 days to 1 February can take you into March after the intended date.
+A `timedelta` cannot represent a month, because months do not have a fixed length. Adding 30 days to 31 January leads to 2 March in most years, which is not what is meant by "one month later".
+
+For calculations with months, the program needs a rule of its own. If a subscription is renewed on the 31st of each month, a common choice for shorter months is their last day. The module `calendar` helps to determine it.
 
 <Example title="The last day of a month">
 
@@ -123,11 +133,13 @@ print(last_day(2025, 2))
 
 </Example>
 
-`monthrange` returns the weekday of the first day and the number of days. For a renewal on the 31st, decide what should happen in a shorter month. One common rule is to use its last day. Keep the original preferred day if you want to return to the 31st in March.
+The function `monthrange` returns two values: the weekday on which the month begins and the number of days it contains. The function correctly distinguishes February in a leap year from February in an ordinary year.
+
+When a renewal date is moved to the last day of a short month, store the original day as well. Otherwise, a subscription that began on 31 January would be renewed on 28 February and then on the 28th of every subsequent month.
 
 ## From text to dates and back
 
-**Parsing** reads a date from text. **Formatting** produces text from a date. In `strptime` the letter p can remind you of parsing. In `strftime` the f can remind you of formatting.
+Dates often arrive as text and have to be displayed as text. Interpreting text as a date is called **parsing**, and producing text from a date is called **formatting**. The corresponding methods have similar names: `strptime`, with a `p` for parsing, and `strftime`, with an `f` for formatting. Both use a string that describes the format.
 
 <Example title="Read an Indian date and write a standard one">
 
@@ -148,15 +160,17 @@ True
 
 </Example>
 
-`%d` is the day, `%m` the month and `%Y` the four-digit year. For a 24-hour clock use `%H:%M:%S`. Capital `M` means minutes. The text `05/08/2026` alone cannot tell you whether the writer meant August or May.
+In the format string, `%d` represents the day, `%m` the month and `%Y` the year with four digits. For times, `%H`, `%M` and `%S` represent hours, minutes and seconds. Note the difference between the lowercase `%m` for months and the uppercase `%M` for minutes.
 
-For data exchanged between programs, **ISO 8601** gives a useful year-month-day order. `datetime.isoformat()` also includes the time and, when available, the offset from UTC. Store the zone name separately if you need its rules later.
+The format has to be known in advance. The text `05/08/2026` means 5 August in India and 8 May in the United States, and nothing in the text itself indicates which is intended.
+
+For exchanging data between programs, use the international standard **ISO 8601**, which orders the parts from year to day, as in `2026-08-05`. It is unambiguous, and dates in this form can be sorted as text. The methods `isoformat` and `fromisoformat` write and read it.
 
 ## Which instant does it mean
 
-A **naive** datetime has no usable time zone offset. `datetime.now()` without an argument gives the computer's local clock reading in this form. Two computers may give different readings at the same instant.
+The expression `datetime(2026, 8, 5, 9, 30)` describes a reading on a clock, but it does not say where that clock is located. When it is 9:30 in India, it is 4:00 in London in winter. A `datetime` without information about its time zone is called **naive**. It does not identify a specific moment.
 
-An **aware** datetime has time zone information that supplies an offset. **UTC**, Coordinated Universal Time, is the common reference. India is five hours and thirty minutes ahead of UTC.
+A `datetime` that contains this information is called **aware**. It records the difference from **UTC**, Coordinated Universal Time, which serves as the worldwide reference. Indian time is 5 hours and 30 minutes ahead of UTC.
 
 <Example title="Two different readings for one instant">
 
@@ -178,11 +192,15 @@ None
 
 </Example>
 
-For an event that has just happened, use `datetime.now(UTC)`. Keep the instant in UTC and convert it when displaying it. Subtracting a naive datetime from an aware one raises `TypeError`. Guessing a zone for old records can shift every event.
+The first line contains a clock reading with its offset, `+05:30`. The method `astimezone` converts it to UTC. The two objects display different times but represent the same moment, and the comparison confirms that they are equal. The naive object in the last line has no time zone.
+
+For events that occur at a particular moment, such as an order or a login, use aware objects throughout. The expression `datetime.now(UTC)` returns the current moment. It is good practice to store such moments in UTC and to convert them to local time only for display.
+
+Naive and aware objects cannot be mixed. Subtracting one from the other raises a `TypeError`. If you have to work with older data that contains naive times, find out which time zone was meant, because an incorrect assumption would shift every event by several hours.
 
 ## Named time zones
 
-A fixed offset tells you the difference from UTC at one instant. A named time zone carries rules about how that difference changes. `ZoneInfo` uses names from the international time zone database.
+An offset such as `+05:30` is valid for a particular moment. In many countries, the offset changes during the year, because clocks are set forward in summer. A **named time zone**, such as `Europe/London`, includes the rules for these changes. The class `ZoneInfo` provides access to them.
 
 <Example title="A meeting seen in two cities">
 
@@ -208,17 +226,19 @@ for month in [1, 7]:
 
 </Example>
 
-The meeting is at the same Indian hour both times. London observes daylight saving in July, so the London hour changes. For a recurring meeting at 9 am London time, keep the local schedule and the zone name. A fixed UTC hour will not follow the change.
+The meeting takes place at 15:30 Indian time in both months, which corresponds to 10:00 UTC. In January, the clocks in London show 10:00 as well. In July, summer time is in force there, and they show 11:00. The conversion selects the correct offset for each date automatically.
+
+This is why a regular appointment should be stored with the name of its time zone and not only with an offset.
 
 <Callout type="mistake" title="changing the label">
-`value.replace(tzinfo=UTC)` keeps the clock fields and attaches a different interpretation. Use it only when you know the fields already describe UTC. To preserve the instant while changing the clock reading, use `value.astimezone(UTC)`.
+The expression `value.replace(tzinfo=UTC)` does not convert anything. It retains the clock reading and declares it to be UTC, which generally results in a different moment. Use it only if you know that a naive value already represents UTC. To express the same moment in another time zone, use `value.astimezone(UTC)`.
 </Callout>
 
-The browser supplies the time zone data. If your computer raises `ZoneInfoNotFoundError` for a correct name, check the system's zone database. The [zoneinfo documentation](https://docs.python.org/3/library/zoneinfo.html) also describes the `tzdata` package for systems without that database.
+The rules come from a database that is normally supplied by the operating system. If `ZoneInfoNotFoundError` is raised for a valid name, this database is missing, which is often the case on Windows. The package `tzdata` then provides it, as the [zoneinfo documentation](https://docs.python.org/3/library/zoneinfo.html) explains.
 
 ## When the clock changes
 
-In some places the clock moves forward in spring. A range of local times never occurs. In autumn an hour can occur twice. Converting from UTC makes both cases visible.
+When clocks are set forward in spring, one hour is skipped, and the corresponding local times do not exist. When they are set back in autumn, one hour is repeated, and each time within it occurs twice. The following program shows both effects for New York by converting successive hours from UTC.
 
 <Example title="The missing hour and the repeated hour">
 
@@ -242,15 +262,15 @@ for month, day, hour in [(3, 9, 6), (3, 9, 7), (11, 2, 5), (11, 2, 6)]:
 
 </Example>
 
-On 9 March the local clock skips 02:30. On 2 November both readings say 01:30 but the offsets differ. `fold=0` selects the earlier occurrence and `fold=1` the later one.
+On 9 March, one hour passes between the two moments, but the local clock advances from 01:30 to 03:30. The time 02:30 did not exist on that day. On 2 November, two different moments have the same local time, 01:30. They can be distinguished by their offsets and by the attribute `fold`, which is 0 for the first occurrence and 1 for the second.
 
-Attaching a zone to a local time does not by itself reject a time in a gap. For an appointment, check that converting to UTC and back restores the requested local fields. If two offsets give valid answers, ask which occurrence the customer wants.
+A conversion from UTC to local time is always unambiguous. The reverse is not, so a local time entered by a user may be ambiguous or may not exist at all. If this matters, the program should ask for clarification.
 
-To measure elapsed time across a clock change, convert both endpoints to UTC before subtracting. Subtraction with the same `tzinfo` object uses the local clock fields.
+There is a related trap in measuring durations. If two `datetime` objects have the same `ZoneInfo` object, their subtraction compares the clock readings and ignores a change of the clock between them. To obtain the time that has actually elapsed, convert both to UTC first.
 
 ## Seconds on a timeline
 
-A **POSIX timestamp** counts seconds from 1 January 1970 at 00:00 UTC. Many services use this number to exchange instants.
+Many systems represent a moment by a single number, the seconds that have passed since 1 January 1970 at 00:00 UTC. This number is called a **POSIX timestamp**.
 
 <Example title="A timestamp with an explicit zone">
 
@@ -269,7 +289,9 @@ print(instant.timestamp())
 
 </Example>
 
-Check the unit. A service may give milliseconds, which you must divide by 1,000 before calling `fromtimestamp`. Leaving out the zone uses the computer's local time.
+One day has 86,400 seconds, so this timestamp corresponds to the beginning of 2 January 1970. Always specify the time zone when converting a timestamp. Without it, the result is a naive object in the local time of the computer. Check the unit as well, because some services supply milliseconds, which have to be divided by 1000.
+
+For measuring how long something takes, a different kind of clock is required. The system clock can be corrected while a program is running, for example when it is synchronised over the internet, and a measured duration could then be wrong or even negative. A **monotonic** clock never moves backwards.
 
 <Compare label="Which clock to use">
 
@@ -282,4 +304,4 @@ Check the unit. A service may give milliseconds, which you must divide by 1,000 
 
 </Compare>
 
-The system clock can be corrected while a program runs. A monotonic clock cannot go backwards. Its starting point is arbitrary, so save the difference between readings for a duration, and a UTC timestamp for an event.
+The value of a monotonic clock has no meaning by itself, since its starting point is arbitrary. Only the difference between two readings is meaningful. Use it for durations, and use UTC to record when an event took place.

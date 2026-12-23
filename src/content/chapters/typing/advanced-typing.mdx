@@ -25,11 +25,15 @@ concepts:
   - { id: how-far-to-go, title: When to stop }
 ---
 
-With the [basic hints](/learn/typing/type-hints-basics/), you can describe most functions. This chapter shows the tools for the rest. You do not need them every day, but you will meet them in good libraries, and in the messages of your editor.
+The hints introduced in the [previous chapter](/learn/typing/type-hints-basics/) describe individual parameters and results. Some facts about a function cannot be expressed in this way. A function may return a value of the same type as its argument, whatever that type is. A parameter may accept only three specific strings. A decorator may return a function with the same parameters as the original.
+
+This chapter introduces the tools for such cases. Few programs need all of them. They are used mainly in libraries and in code that is shared by many parts of a program. You should be able to recognise them when reading code, and to use the simpler ones when they make a signature more precise. As with all type hints, they are evaluated by [type checkers](/learn/typing/static-type-checking/) and editors and not enforced by Python.
 
 ## The same type in and out
 
-What is the type of a function that returns the first item of **any** list? `object` is too weak, because the caller loses the information. A **type parameter** solves this:
+Consider a function that returns the first item of a list. If the list contains integers, the result is an integer, and if it contains strings, the result is a string. With `list[object]` and the return type `object`, this relationship would be lost, and a checker would not permit any useful operation on the result.
+
+A **type parameter** represents a type that is determined separately for each call. It is declared in square brackets after the name of the function.
 
 <Example title="T stands for one type">
 
@@ -49,11 +53,9 @@ TEA
 
 </Example>
 
-The new part is `[T]` between the name and the parameters. It declares a placeholder called `T`, a type that is not known yet. Python fills it in at each call, from the arguments. After that, `T` is used like any other type: `list[T]` is "a list of `T`", and `-> T` is "returns a `T`". The letter `T` is only a convention, short for "type".
+The definition can be read as follows: for any type `T`, the function accepts a list of `T` and a default value of type `T`, and it returns a `T`. For the first call, a checker infers that `T` is `int` and therefore accepts the addition. For the second, `T` is `str`, and the method `upper` is available.
 
-Read it like this: "For any type `T`: give me a list of `T` and one `T`, and you get a `T`." In the first call, `T` is `int`, so the checker allows `+ 1`. In the second call, `T` is `str`.
-
-Such a function is called **generic**. The square brackets after the name came with Python 3.12. Older code creates `T` separately:
+A function with type parameters is called **generic**. The notation with square brackets was introduced in Python 3.12. In older code, the type parameter is created separately:
 
 ```python
 from typing import TypeVar
@@ -64,11 +66,11 @@ T = TypeVar("T")
 def first(items: list[T], default: T) -> T: ...
 ```
 
-A type parameter is useful only if it appears **at least twice**. It connects types with each other.
+A type parameter expresses a connection between types. It is therefore useful only if it appears at least twice in a signature.
 
 ## Generic classes
 
-A class can have a type parameter too. `list[int]` is nothing else.
+Classes can have type parameters as well. This is appropriate for classes that contain other objects, such as a queue. All the methods should then agree on the type of the elements.
 
 <Example title="A box for one type">
 
@@ -95,13 +97,13 @@ Asha None
 
 </Example>
 
-`class Queue[T]:` declares the placeholder for the whole class, so every method can use `T`. `Queue[str]()` fills it in: this queue holds strings. The method `next` returns `T | None`, which means "a `T`, or `None` when the queue is empty".
+The parameter `T` is declared after the name of the class and can be used in all its methods. The expression `Queue[str]()` creates a queue that is intended for strings. The method `add` consequently expects a string, and `next` returns a string or `None`.
 
-A checker now reports `names.add(5)`. Python itself does not: `Queue[str]()` creates a normal `Queue`.
+A checker would reject `names.add(5)`. Python would execute it, because `Queue[str]()` creates an ordinary `Queue` object, and the type in brackets has no effect on its behaviour.
 
 ## Limits for a type
 
-Sometimes not every type is allowed. After a colon, you give a limit, the **bound**:
+A type parameter without restrictions may represent any type, so the function cannot assume that its values have particular attributes. If it needs them, the parameter can be given a **bound**, which is written after a colon. The type must then be the specified class or one of its subclasses.
 
 <Example title="Only for animals">
 
@@ -130,11 +132,15 @@ Tiger barks
 
 </Example>
 
-With `def heaviest(animals: list[Animal]) -> Animal`, the checker would reject `.bark()`, because it knows only an `Animal`. `[N: (int, float)]`, with a tuple, means "exactly one of these types".
+The function `heaviest` reads the attribute `weight`, which every `Animal` has. The bound `A: Animal` permits this. For a list of dogs, `A` is `Dog`, and so is the type of the result. The method `bark` can therefore be called.
+
+Without a type parameter, the signature would be `def heaviest(animals: list[Animal]) -> Animal`. The result would then be known only to be an `Animal`, which has no method `bark`, and a checker would reject the call.
+
+A tuple in place of the bound, as in `[N: (int, float)]`, means that the type must be exactly one of those listed.
 
 ## Anything with this method
 
-A [`Protocol`](/learn/oop/abstract-classes-and-protocols/) describes what an object must be able to do. The class does not need to know the protocol, and does not inherit from it.
+A bound refers to a class and its subclasses. Often a function requires only that an object has a certain method, regardless of its class. A [`Protocol`](/learn/oop/abstract-classes-and-protocols/#protocols) describes such a requirement.
 
 <Example title="Everything that can be closed">
 
@@ -166,11 +172,13 @@ The door is closed
 
 </Example>
 
-This is duck typing that a tool can check. A protocol can also contain attributes, for example `name: str`. Keep it small: one or two methods are normal.
+The class `Door` does not inherit from `Closable` and does not mention it. It has a method `close` with a matching signature, and this is sufficient. The protocol gives a name to what is otherwise known as duck typing, and it allows a checker to verify it.
+
+Protocols can also contain attributes, such as `name: str`. They should be small. A protocol with one or two methods can be satisfied by many classes, whereas an extensive one rarely fits more than the class for which it was written.
 
 ## The shape of a dictionary
 
-`dict[str, object]` says little about data such as `{"name": "pen", "price": 10}`. `TypedDict` names each key and its type:
+The type `dict[str, object]` provides little information about data such as `{"name": "pen", "price": 10}`, in which each key has a value of a particular type. A `TypedDict` describes the individual keys.
 
 <Example title="Known keys">
 
@@ -200,11 +208,13 @@ pen: 10
 
 </Example>
 
-A checker finds a misspelled key such as `product["prise"]`. At run time, it is a normal dictionary, and nothing is checked. `TypedDict` is good for JSON that you only pass on. For data in your own program, a [dataclass](/learn/oop/dataclasses/) is better.
+The definition has the form of a class, but the objects are ordinary dictionaries, as the last line of output confirms. The key `colour` is marked with `NotRequired` and may be absent. A checker reports misspelled keys, such as `product["prise"]`, and values of the wrong type. While the program is running, nothing is checked.
+
+A `TypedDict` is suitable for data that has to remain a dictionary, for example because it was read from JSON and will be passed on. For data that belongs to your own program, a [dataclass](/learn/oop/dataclasses/) is usually preferable.
 
 ## Only certain values
 
-`Literal` allows only the listed values. `Final` says that a name never gets a new value.
+The type `str` permits any string. If only a few specific values are meaningful, `Literal` can list them. The related hint `Final` states that a name will not be assigned again.
 
 <Example title="Fixed choices">
 
@@ -229,11 +239,13 @@ print(order("M", 50))
 
 </Example>
 
-`order("XL")` is an error for the checker, and your editor suggests the three values while you type. If the values also need methods, or if you want to loop over them, use an [enum](/learn/oop/enums/).
+A checker reports a call such as `order("XL")`, and an editor can suggest the three permitted sizes. An assignment to `MAX_ITEMS` elsewhere in the program would also be reported.
+
+If the values are used in many places, if they need methods, or if the program has to iterate over them, an [enum](/learn/oop/enums/) is more suitable.
 
 ## Types of equal shape
 
-A user number and an order number are both an `int`. Nothing stops you from mixing them. `NewType` gives them different names:
+Two values can have the same type but entirely different meanings. The number of a user and the number of an order are both integers, and nothing prevents a program from confusing them. `NewType` creates distinct types for a checker without creating a new class.
 
 <Example title="Two kinds of numbers">
 
@@ -259,13 +271,13 @@ user 7
 
 </Example>
 
-The checker rejects `load_user(OrderId(7))` and `load_user(7)`. At run time, the value is a normal `int`, so this costs almost nothing.
+The function `load_user` accepts only a `UserId`. A checker rejects both `load_user(OrderId(7))` and `load_user(7)`. While the program is running, `UserId(7)` simply returns the integer 7, so there is practically no additional cost.
 
-This is different from `type UserId = int`, which is only a second name for the same type, and prevents no mistake.
+Do not confuse this with the statement `type UserId = int`. It defines an alternative name for the same type, and the two names remain interchangeable.
 
 ## Returning self and overriding
 
-`Self` is the type of the present object, also in a subclass. `@override`, from Python 3.12, says that a method replaces one of the base class.
+Some methods return the object on which they were called, so that several calls can be written in succession. If the return type were given as the name of the class, it would be inaccurate for subclasses. The type `Self` refers to the class of the actual object.
 
 <Example title="A chain of calls in a subclass">
 
@@ -303,11 +315,13 @@ users: age > 18 and active = 1
 
 </Example>
 
-With `-> Query`, the checker would not know `.active()` after `.where(...)`. And if somebody renames `Query.text` later, it reports that `@override` replaces nothing any more.
+The method `where` is defined in `Query` but called on a `UserQuery`. Because its return type is `Self`, a checker knows that the result is again a `UserQuery` and accepts the call to `active`. With the return type `Query`, it would report that this method does not exist.
+
+The example also uses the decorator `@override`, added in Python 3.12. It declares that a method is intended to replace one from a parent class. If the method in the parent class is later renamed or removed, a checker reports that nothing is being overridden. Without the decorator, the mistake would go unnoticed.
 
 ## Several signatures
 
-Sometimes the type of the result depends on an argument. `@overload` describes each case. The last definition, without it, contains the real code.
+In some functions, the type of the result depends on the type of the argument in a way that a type parameter cannot express. The decorator `@overload` allows several signatures to be declared for one function.
 
 <Example title="With and without a list">
 
@@ -334,11 +348,13 @@ print(double(5) + 1, double([1, 2]))
 
 </Example>
 
-Without `overload`, the result would be `int | list[int]` in both cases, and `+ 1` would be an error. But two functions with different names are often the better design.
+The first two definitions contain only signatures and are used by type checkers. The third, without the decorator, is the actual implementation and the only one that is executed. For an integer argument, a checker now knows that the result is an integer, and it accepts the addition.
+
+Without the overloads, the type of the result would be `int | list[int]` in both cases, and the addition would be reported as an error. Before using this technique, consider whether two functions with different names would be simpler.
 
 ## Typing a decorator
 
-A decorator should not destroy the types of the function. `**P` stands for **all parameters** of a function, and `R` for its result. This is called a `ParamSpec`.
+A [decorator](/learn/decorators-context-managers/decorators/) replaces a function with a wrapper. If the wrapper is described only as `Callable[..., Any]`, a checker no longer knows the parameters of the original function, and incorrect calls remain undetected. A special type parameter, written with two stars, represents the complete parameter list of a function. It is called a **ParamSpec**.
 
 <Example title="The signature is kept">
 
@@ -371,12 +387,12 @@ calling add
 
 </Example>
 
-The checker still knows that `add` takes two whole numbers, and it reports `add("2")`. With `Callable[..., Any]`, this knowledge would be lost. You can copy this form for your own decorators.
+The declaration `[**P, R]` introduces `P` for all the parameters and `R` for the return type. The decorator accepts a `Callable[P, R]` and returns another with the same description. Within the wrapper, `*args: P.args` and `**kwargs: P.kwargs` state that the arguments must correspond to these parameters.
+
+A checker therefore still knows that `add` requires two integers, and it reports the call `add("2")`. This form can be used as a template for your own decorators.
 
 ## How far to go
 
-Types should make code easier to understand. Stop when the hint is harder to read than the function.
+Type hints should make code easier to understand and safer to change. If a hint is more difficult to read than the function it describes, it has failed in this purpose.
 
-- Begin with normal types. Add a type parameter only when the caller loses information without it.
-- A function with four `overload` cases probably does too many things.
-- Not every fact can be expressed. "A positive number" or "a sorted list" belongs into the name, the docstring, or a check at run time.
+Begin with simple types, and add a type parameter only if the caller would otherwise lose information. A function that needs four overloads probably combines several tasks and might be better divided. Accept also that some properties cannot be expressed as types. That a number must be positive or a list must be sorted has to be stated in a name or a docstring, or checked while the program is running.

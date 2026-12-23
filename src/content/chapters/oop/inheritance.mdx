@@ -22,9 +22,13 @@ concepts:
 
 import DiamondMro from '~/components/diagrams/DiamondMro.astro';
 
-A savings account is an account, with interest added. You do not want to write everything again. With **inheritance**, a new class takes over everything from an existing one, and you write only the difference.
+Different classes often have much in common. A savings account has an owner and a balance, accepts deposits and permits withdrawals, like any other account. In addition, it earns interest. If it were written as an independent class, most of the code would be a copy, and every correction would have to be made twice.
+
+**Inheritance** allows a class to be defined as an extension of an existing one. The new class takes over the attributes and methods of the existing class and adds or changes only what is different. This chapter explains how inheritance works, how a class can extend the behaviour it inherits, and in which situations another approach is preferable.
 
 ## A subclass
+
+The existing class is called the **parent class** or **base class**, and the new one is called the **subclass**. The parent class is written in parentheses after the name of the subclass.
 
 <Example title="Everything from Account, and one thing more">
 
@@ -55,13 +59,15 @@ Asha 1560.0
 
 </Example>
 
-`Account` is the **parent class**, also called base class. `SavingsAccount` is the **subclass**. It has its own method, and all methods of the parent, including `__init__`.
+The class `SavingsAccount` defines only the method `add_interest`. When the program calls `savings.deposit(500)`, Python does not find `deposit` in `SavingsAccount` and continues the search in `Account`. The initialiser is found in the same way, which is why the subclass can be created with an owner and a balance.
 
-You have already used this: `class OutOfStockError(Exception)` created a subclass of `Exception`. Classes without a parent in brackets are subclasses of `object`, the parent of everything.
+The inherited and the new methods operate on the same object. The method `add_interest` can therefore call `self.deposit`, and the balance it reads includes the earlier deposit.
+
+You have already used inheritance. The definition `class OutOfStockError(Exception)` in the chapter on [raising exceptions](/learn/exceptions/raising-exceptions/#your-own-exception-types) created a subclass of `Exception`. A class without an explicit parent is a subclass of `object`, from which all classes in Python are ultimately derived.
 
 ## Overriding a method
 
-If the subclass defines a method with the same name, its version is used. This is called **overriding**.
+A subclass can define a method that already exists in its parent. For objects of the subclass, this definition is found first and replaces the inherited one. This is called **overriding**.
 
 <Example title="Each shape calculates in its own way">
 
@@ -102,13 +108,15 @@ Rectangle with area 10
 
 </Example>
 
-Look at `describe`. It is written in the parent, but `self.area()` calls the method of the **actual** object. The search always begins at the class of the object. So the loop does not need to know which shape it has. This idea is called **polymorphism**: the same call, with a different behaviour for each type.
+The class `Shape` defines `describe` for all shapes. This method calls `self.area()`, although `Shape` itself cannot calculate an area. The call always begins its search in the class of the actual object. For the square, `self` is a `Square`, so its own version of `area` is used. For the rectangle, it is the version of `Rectangle`.
 
-An overriding method should accept the same arguments, and return the same kind of result. Otherwise code that works with the parent fails with the subclass.
+The loop treats both objects alike, and each responds according to its type. This principle is called **polymorphism**. It allows code to be written for a general kind of object and to work with every specialised version, including those that are added later.
+
+For this to be reliable, an overriding method should accept the same arguments as the original and return the same kind of result. Otherwise, code that works with the parent class may fail with the subclass.
 
 ## Extending with super
 
-Often you want to **add** something to a method of the parent, and not replace it. `super()` gives access to the parent's version.
+Often an inherited method should not be replaced completely. The subclass needs to perform an additional step and otherwise retain the existing behaviour. The function `super()` gives access to the inherited version of a method.
 
 <Example title="First check, and then the normal work">
 
@@ -150,19 +158,15 @@ the limit is 300
 
 </Example>
 
-Look at the two methods of `LimitedAccount`:
+The class `LimitedAccount` extends two methods. Its initialiser calls `super().__init__(owner, balance)`, which executes the initialiser of `Account` for the same object and sets the owner and the balance. It then adds the new attribute `limit`. This parameter follows a `*` and is therefore [keyword-only](/learn/functions/function-arguments/#keyword-only-parameters), which makes its meaning clear in the call.
 
-- In `__init__`, the parameter list has a lone `*` before `limit`. Everything after `*` must be passed by name, so the caller writes `limit=300`, never only `300`. This keeps the call readable.
-- `super().__init__(owner, balance)` runs the `__init__` of `Account` for this object. That sets `self.owner` and `self.balance` exactly as for a normal account. Then the next line adds the one new attribute, `self.limit`.
-- `withdraw` first checks the limit. If the amount is fine, `super().withdraw(amount)` runs the parent's `withdraw`, which lowers the balance. The subclass adds a check, but does not repeat the parent's work.
+The method `withdraw` first checks the limit. If the amount is permitted, `super().withdraw(amount)` performs the actual withdrawal. If it is not, the exception prevents this step, and the balance remains unchanged. The subtraction is written only once, in the parent class.
 
-Read `super()` as "the parent class, for this same object". `self` is still the `LimitedAccount` object, so the parent's code changes its balance.
-
-Do not write `Account.withdraw(self, amount)`. It works in simple cases, but it names the parent again, and it breaks with several parents.
+The parent's method could also be called by name, as in `Account.withdraw(self, amount)`. This form should be avoided. It repeats the name of the parent, and it does not work correctly when several parent classes are involved, as described below.
 
 ## The forgotten initialiser
 
-If a subclass has its own `__init__`, the one of the parent does **not** run automatically.
+If a subclass defines its own `__init__`, this overrides the inherited one like any other method. The initialiser of the parent class is then not executed unless it is called explicitly.
 
 <Example title="The parent is not initialised" raises="AttributeError">
 
@@ -186,9 +190,13 @@ AttributeError: 'LimitedAccount' object has no attribute 'owner'
 
 </Example>
 
-Call `super().__init__(...)` at the beginning of your `__init__`. If the subclass needs no additional data, do not write an `__init__` at all.
+The object has a limit but no owner, because the statement that would have set it is in the initialiser of `Account`. The error occurs only when the attribute is read, which may be far from the actual mistake.
+
+As a rule, an initialiser in a subclass should begin with `super().__init__(...)`. If the subclass has no additional attributes, it does not need an initialiser, and the inherited one is used.
 
 ## Checking the type
+
+An object of a subclass is also regarded as an object of the parent class. The function `isinstance` takes this relationship into account, whereas a comparison with `type` does not.
 
 <Example title="isinstance includes the parents">
 
@@ -217,9 +225,9 @@ True True
 
 </Example>
 
-Use `isinstance`, and not a comparison of `type`, because an object of a subclass is also a valid object of the parent. The last line shows a surprise: `bool` is a subclass of `int`.
+A savings account is an `Account` according to `isinstance`, but its exact type is `SavingsAccount`. Since code written for accounts should also accept savings accounts, `isinstance` is normally the right choice. The function `issubclass` performs the corresponding test for two classes. The last line shows that `bool` is a subclass of `int`, a historical peculiarity that explains why `True` can be used in calculations.
 
-A long chain of `isinstance` checks is often a sign that a method is missing:
+Type checks should not be used to select behaviour that belongs in the classes themselves. A sequence such as the following is a sign of a missing method:
 
 ```python
 if isinstance(shape, Square):
@@ -228,11 +236,11 @@ elif isinstance(shape, Rectangle):
     area = shape.width * shape.height
 ```
 
-With a method `area` in each class, `shape.area()` replaces all of this. A new shape then needs no change here.
+For every new shape, this code would have to be extended, along with all similar places in the program. If each class defines a method `area`, the call `shape.area()` is sufficient and does not need to be changed.
 
 ## Several parents
 
-A class can have more than one parent. The most useful case is a **mixin**: a small class that adds one ability, and is not used alone.
+A class can inherit from more than one parent. This is called **multiple inheritance**. It can make a program difficult to understand and is rarely needed. Its most useful application is the **mixin**, a small class that provides a single additional capability and is not intended to be used alone.
 
 <Example title="An ability for any class">
 
@@ -266,13 +274,15 @@ print(ShopProduct("pen", 10).to_json())
 
 </Example>
 
-A good mixin has no `__init__` and no data of its own. Write it before the main parent. A simple function `to_json(item)` would often do the same, with less magic.
+The class `ShopProduct` inherits its data from `Product` and the method `to_json` from `JsonMixin`. The mixin can be combined with any class whose attributes can be represented in JSON.
+
+A mixin should not have an initialiser or data of its own, and it is written before the main parent class. In many cases, a simple function such as `to_json(item)` would achieve the same result more directly.
 
 ## The order of the search
 
-With several parents, the same method can exist more than once. Python calculates a fixed order for each class, the **method resolution order**, or MRO.
+With several parents, the same method may be defined in more than one of them, and Python needs a rule to determine which is used. For every class, it calculates a fixed sequence in which classes are searched, called the **method resolution order**, or MRO. The sequence is stored in the attribute `__mro__`.
 
-The classic case is a diamond: two parents have the same parent.
+The rule is easiest to see when two parents have a common parent of their own. This arrangement is known as a diamond.
 
 <DiamondMro />
 
@@ -316,15 +326,15 @@ Device
 
 </Example>
 
-Two rules explain the order: a class comes before its parents, and the parents keep the order from the brackets.
+The MRO satisfies two conditions. A class always comes before its parents, so `Device` follows both `Phone` and `Camera`. The parents appear in the order in which they were listed, so `Phone` precedes `Camera`. Each class occurs only once.
 
-Look at `Phone`. Its `super().start()` calls `Camera`, although `Phone` knows nothing about cameras! So `super()` does not mean "my parent". It means "the next class in the MRO of this object". In this way, each class runs exactly once, also `Device`.
-
-This works only if every class calls `super()`. If you need to think about the MRO often, the design is probably too complicated.
+The output reveals an important property of `super()`. In the method of `Phone`, it does not call the method of the parent `Device`, but that of `Camera`. The function `super()` continues with the **next class in the MRO of the actual object**. For a `SmartPhone`, the class after `Phone` is `Camera`. This ensures that every version of `start` is executed exactly once, provided that each of them calls `super()`. The method in `Device` does not, because it is the last one in the sequence.
 
 ## When to use inheritance
 
-Ask: "Is every B really an A, in all situations?" A savings account is an account. But a car is not an engine. It **has** an engine. In this case, store the engine as an attribute. This is called **composition**:
+Inheritance expresses that one thing is a special kind of another. A savings account **is an** account, and every operation that is valid for accounts is also valid for it. If this statement is not true in all situations, inheritance is not appropriate.
+
+A car, for instance, is not an engine. It **has** an engine. Such a relationship is expressed by storing one object as an attribute of another, which is called **composition**:
 
 ```python
 class Car:
@@ -335,6 +345,8 @@ class Car:
         self.engine.start()
 ```
 
-Be careful with more than two or three levels. To understand one method, the reader must jump through all the parents, and a change at the top has effects everywhere. [Clean Code and Design Principles](/learn/patterns/clean-code/) compares both ways in detail.
+The car uses the engine without inheriting its methods. The two classes remain independent, and a different engine can be supplied without changing `Car`.
 
-Do not inherit from `list` or `dict` only to add a method. Some built-in methods ignore your overridden versions. Keep the list as an attribute instead.
+Inheritance creates a close connection between classes. A change in the parent affects all its subclasses, and with several levels, a reader may have to examine many classes to understand one method. Two levels are usually sufficient. [Clean Code and Design Principles](/learn/patterns/clean-code/) compares inheritance and composition in more detail.
+
+Inheriting from `list` or `dict` merely to add a method is also inadvisable. The built-in methods of these types do not always call the overriding versions, which leads to inconsistent behaviour. Store the list or dictionary as an attribute.

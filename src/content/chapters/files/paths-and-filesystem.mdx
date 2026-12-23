@@ -21,9 +21,15 @@ concepts:
   - { id: ospath-in-older-code, title: os.path }
 ---
 
-A **path** is the address of a file or folder, such as `reports/2026/december.txt`. You could build it as a string. But Windows separates folders with `\`, and other systems with `/`. It is also easy to forget a separator. The class `Path` from the module `pathlib` solves this.
+Reading and writing the contents of a file is only part of working with files. Programs also have to construct file names, create folders, search for files of a certain kind, and copy or delete them. These tasks concern the **file system**, the structure in which the operating system organises files and folders.
+
+The location of a file is described by a **path**, such as `reports/2026/december.txt`. This chapter introduces `Path`, the type that represents paths in modern Python. It is important to distinguish between two groups of operations. Some only calculate with paths, as with any other value. Others access the file system and may change it.
 
 ## Why not plain strings
+
+A path can be written as a string, and `open` accepts strings. Problems arise when paths have to be combined or taken apart. The separator between the parts is `/` on Linux and macOS but `\` on Windows. It is also easy to omit a separator or to insert two when strings are joined.
+
+The class `Path` from the module `pathlib` handles these details. The operator `/`, applied to a path and a string, creates a new path in which the string is the next component.
 
 <Example title="Joining with a slash">
 
@@ -44,11 +50,13 @@ True
 
 </Example>
 
-The operator `/` joins a path and a name. On Windows, `print(file)` shows `reports\2026\december.txt`, but the code is the same. You can write `/` in your strings on every system.
+The path `file` consists of the folder and the two components added to it. It is equal to the path created from a single string. The method `as_posix` returns the path with forward slashes on every system. A plain `print(file)` would display backslashes on Windows. In your code, you can use forward slashes everywhere.
 
-A `Path` is only an address. Creating one does not create a file, and the file does not have to exist. Almost all functions that need a file name, such as `open`, also accept a `Path`.
+A `Path` object is only a description of a location. Creating one does not create a file, and the location does not have to exist. Functions that expect a file name, including `open`, also accept a `Path`.
 
 ## Parts of a path
+
+Programs often need only part of a path, such as the name of the file or its extension. A `Path` object provides these parts as attributes.
 
 <Example title="Taking a path apart">
 
@@ -78,13 +86,15 @@ photos/trip/sunset.jpg
 
 </Example>
 
-The methods that begin with `with_` give a new path. They do not rename anything on the disk.
+The attribute `name` is the last component, and `parent` is the path that leads to it. The name is divided into the `suffix`, which is the last extension including its dot, and the `stem`, which is everything before it. The file name in this example contains two dots, and only `.jpg` is regarded as the suffix. Extracting it by dividing the string at the first dot would have given a wrong result.
 
-Compare the suffix in small letters, `path.suffix.lower() == ".jpg"`, because cameras often write `.JPG`.
+The methods `with_suffix` and `with_name` return **new** paths in which one part has been replaced. They do not rename any file. They are useful for determining the name of an output file from that of an input file.
+
+When you compare extensions, convert them to lowercase first, as in `path.suffix.lower() == ".jpg"`. Some cameras and programs write `.JPG`.
 
 ## Short ways to read and write
 
-For small files, you do not need `open`:
+For small text files, a `Path` offers methods that open the file, perform one operation and close it again.
 
 <Example title="One line to write, one to read">
 
@@ -107,11 +117,13 @@ True True 19
 
 </Example>
 
-Both methods open and close the file for you. `write_text` replaces the old content, like the mode `"w"`. For binary files, there are `read_bytes` and `write_bytes`. For large files, use `with path.open(encoding="utf-8") as file:` and read line by line.
+The method `write_text` creates the file or replaces its contents, like the mode `"w"`. The method `read_text` returns the whole contents as a string. Before the file is written, `exists` returns `False`, and afterwards it returns `True`. The method `is_file` additionally distinguishes files from folders, and `stat().st_size` is the size in bytes.
+
+The methods `read_bytes` and `write_bytes` do the same for binary files. For large files, reading line by line is still preferable, and a path can be opened with `with path.open(encoding="utf-8") as file:`.
 
 ## Folders
 
-`mkdir` creates a folder. Two options make it practical:
+Python creates a missing file when it is opened for writing, but it does not create a missing folder. If writing to a new file raises a `FileNotFoundError`, the folder probably does not exist. The method `mkdir` creates it.
 
 <Example title="Creating folders">
 
@@ -133,14 +145,11 @@ True
 
 </Example>
 
-- `parents=True` also creates the missing folders above it. Without it, you get a `FileNotFoundError`.
-- `exist_ok=True` accepts a folder that already exists. Without it, you get a `FileExistsError`.
-
-If writing a file fails with a `FileNotFoundError`, the **folder** is usually missing. Python creates files, but never folders, without being asked.
+Without further arguments, `mkdir` creates a single folder and raises an exception if its parent does not exist or if the folder already exists. The argument `parents=True` also creates any missing folders above it, here `data` and `data/2026`. The argument `exist_ok=True` accepts a folder that is already present. Together they express the requirement that the folder should exist afterwards, whatever the situation was before.
 
 ## Finding files
 
-`iterdir` gives everything in a folder. `glob` finds names that match a pattern, and `rglob` also searches in all folders below.
+The method `iterdir` supplies all the entries of a folder. More often, only certain files are of interest, and these can be described by a pattern. In a pattern, `*` stands for any number of characters and `?` for exactly one. The method `glob` searches one folder for names that match the pattern, and `rglob` also searches all the folders below it.
 
 <Example title="Searching">
 
@@ -166,17 +175,15 @@ print(sum(path.stat().st_size for path in root.rglob("*") if path.is_file()))
 
 </Example>
 
-In a pattern, `*` means any characters, and `?` means exactly one.
+The program first creates four small files in nested folders. The call to `glob` finds only the text file at the top level, while `rglob` finds all three. The last expression uses the pattern `*` to visit every entry, selects the files, and adds their sizes.
 
-The order of the results is not guaranteed. It can be different on another computer. Use `sorted` if the order matters.
+The order in which entries are supplied is not guaranteed and may differ between computers. Use `sorted` if it matters.
 
-`root.walk()`, available from Python 3.12, goes through all folders, and gives the folders and files of each level. Use it when you need control, for example to skip a folder completely.
+Python 3.12 added the method `walk`, which visits all folders and supplies the folders and files at each level separately. It is useful when a program needs more control, for example to exclude a certain folder with everything in it.
 
 ## Relative and absolute paths
 
-A path such as `data/sales.txt` is **relative**. It starts from the **current folder**, which is the folder in which you **run** the program. This is not always the folder in which the program file is.
-
-An **absolute** path contains the whole address, such as `/Users/asha/project/data/sales.txt`.
+An **absolute path** describes a location completely, beginning at the root of the file system, as in `/Users/asha/project/data/sales.txt`. A **relative path**, such as `data/sales.txt`, describes a location starting from the **current working directory**. This is normally the folder from which the program was started.
 
 <Example title="The current folder" runtime="local">
 
@@ -196,15 +203,19 @@ print(Path.home())
 
 </Example>
 
-Your folders are different, so you will see other paths.
+Your folders have different names, so the output on your computer will be different. The method `resolve` converts a relative path into an absolute one. The example shows that `data.txt` refers to a file in the current working directory.
+
+The meaning of a relative path thus depends on how the program is started, and not on where the program file is located. This is a frequent source of confusion.
 
 <Callout type="mistake" title="it works only from one folder">
-A program finds its files when you start it in the editor, but not from another folder. The relative path then starts in the wrong place. For a file that belongs to your program, start from the program file: `Path(__file__).parent / "data.txt"`. The name `__file__` contains the path of the present Python file.
+A program may find its data when it is started from the editor but fail when it is started from another folder, because the relative path is then interpreted from a different location. For a file that belongs to the program itself, construct the path from the location of the program file: `Path(__file__).parent / "data.txt"`. The name `__file__` contains the path of the current Python file.
 </Callout>
 
-Never write an absolute path such as `C:\Users\asha\data.txt` into your code. It works on one computer only.
+If a file is chosen by the user, accept its path as input. Avoid writing an absolute path such as your own home folder into the code, since it will not exist on another computer.
 
 ## Copying, moving and deleting
+
+Operations on whole files are divided between two modules. Renaming and deleting are methods of `Path`. Copying, and operations on complete folders, are provided by the module `shutil`.
 
 <Example title="Copy, rename and delete">
 
@@ -231,6 +242,8 @@ False True
 
 </Example>
 
+The copy in `backup` is a separate file with its own contents. The original is then renamed, so nothing exists at the path `source` any longer. The variable `source` itself has not changed. It still describes the old location, which is why `exists` returns `False`. Deleting the renamed file does not affect the copy.
+
 <Compare label="Operations on files and folders">
 
 | Task                        | Use                                    |
@@ -245,15 +258,15 @@ False True
 
 </Compare>
 
-From Python 3.14, a `Path` also has the methods `copy` and `move`.
+Since Python 3.14, `Path` also has the methods `copy` and `move`.
 
 <Callout type="warning" title="there is no recycle bin">
-`unlink` and `rmtree` delete for ever. `rmtree` deletes everything inside the folder without a question. Before you use it, print the path and check it. Never build this path from user input without a check. Copying and renaming can also replace an existing file.
+The functions `unlink` and `rmtree` delete permanently. `rmtree` removes a folder with everything in it and does not ask for confirmation. Display and check the path before using it, and do not construct such a path from user input without validating it. Copying and renaming can also replace an existing file.
 </Callout>
 
 ## Temporary files
 
-Sometimes a program needs a file only for a short time. `tempfile` creates a folder with a unique name, and deletes it at the end.
+A program sometimes needs a file only during its own execution, for example to store an intermediate result. The file should have a name that does not conflict with others, and it should be removed afterwards. The module `tempfile` provides both.
 
 <Example title="A folder that cleans itself">
 
@@ -276,11 +289,11 @@ False
 
 </Example>
 
-This is better than your own `temp` folder. Two programs cannot disturb each other, and nothing remains after an error.
+`TemporaryDirectory` creates a new folder with a unique name and supplies this name as a string. Within the block, the folder can be used like any other. When the block ends, the folder is deleted together with its contents, even if an exception has occurred. The variable `folder` still exists afterwards, but it describes a location that no longer does.
 
 ## os.path in older code
 
-Before `pathlib`, programs used functions on strings. You will still meet them in older code:
+Before `pathlib` was introduced, paths were represented as strings and processed by the functions in `os.path`. These functions are still available, and you will encounter them in existing programs.
 
 <Compare label="Old and new">
 
@@ -296,4 +309,4 @@ Before `pathlib`, programs used functions on strings. You will still meet them i
 
 </Compare>
 
-These functions are not wrong. In new code, use `pathlib`, and do not mix the two styles in one program.
+The older functions are not incorrect. For new code, `pathlib` is recommended, because it is easier to read and brings the operations together in one type. Avoid mixing the two styles within a program.

@@ -23,13 +23,15 @@ concepts:
 
 import ParcelStates from '~/components/diagrams/ParcelStates.astro';
 
-When a parcel leaves a warehouse, the shop updates the order, sends a message and adds an entry to the day's report. Every new department seems to need another line in `dispatch`. How can we let each department respond without editing that function each time?
+When a parcel leaves a warehouse, the shop updates the order, sends a message to the customer and adds an entry to the daily report. If the function `dispatch` performs all of these actions itself, it has to be modified whenever another department wants to be informed. Over time, it becomes long and depends on many unrelated parts of the program.
 
-**Behavioural patterns** describe how parts of a program share decisions and work. Start by finding what changes. Choosing one calculation and telling several people about a change are different problems.
+**Behavioural patterns** describe how the parts of a program divide decisions and work among themselves. They have a common principle: the part that varies is separated from the part that remains the same. To select a suitable pattern, first determine what varies. It may be a calculation, the recipients of a message, the time at which an action is performed, or the current state of an object.
+
+As in the [previous chapter](/learn/patterns/creational-structural-patterns/), many of these patterns are very short in Python, because functions can be stored and passed like any other object.
 
 ## Pass the rule as a function
 
-A **Strategy** is one of several ways to perform the same operation. In Python, a [function is a value](/learn/functions/first-class-functions/), so you can pass the chosen rule directly.
+A shop grants different discounts to different customers. The calculation varies, while the rest of the checkout stays the same. A **Strategy** is one of several interchangeable ways to perform an operation. Since [functions are objects](/learn/functions/first-class-functions/) in Python, a strategy can simply be passed as a function.
 
 <Example title="Choose a discount at checkout">
 
@@ -59,13 +61,15 @@ print(checkout(1500, member))
 
 </Example>
 
-Each strategy takes an amount in rupees and returns the discount in rupees. A function that returned the final price instead would fit the signature but give the wrong answer. Agree on what the return value means.
+The function `checkout` calls whichever function it receives and does not contain any information about the types of customer. A new discount requires only a new function. For members, the discount is 10 per cent of the amount but not more than Rs 100, as the last call shows.
 
-If one `if` in one place is enough, leave it there. Passing a function becomes useful when several callers need the same rule, or when the caller already knows which rule to apply.
+All the strategies must follow the same agreement. Here, each receives an amount in rupees and returns the **discount** in rupees. A function that returned the reduced price would have the same signature but lead to a wrong result.
+
+If a decision occurs in only one place, an ordinary `if` statement is simpler. A strategy becomes useful if several functions need the same choice, or if the caller already knows which rule applies.
 
 ## Tell everyone who is interested
 
-An **Observer** receives a notification when something happens. A **callback** is a function you give another part of the program to call later. Our dispatch desk can keep a list of callbacks.
+In the example from the introduction, the recipients of a notification vary. In the **Observer** pattern, an object maintains a list of interested parties and informs each of them when an event occurs. In Python, an observer is often just a function. A function that is passed to another part of the program in order to be called later is known as a **callback**.
 
 <Example title="Add a listener and remove it again">
 
@@ -100,15 +104,15 @@ Sent P42
 
 </Example>
 
-Follow the program. The desk starts with an empty list of listeners. We add two functions to it: `message`, and `history.append`, the `append` method of the list `history`. When `dispatch("P42")` runs, the desk calls each listener with the code: `message("P42")` prints, and `history.append("P42")` stores the code. Then we remove `message`, so the second dispatch reaches only the history.
+Two callbacks are added to the list. The first is the function `message`. The second is `history.append`, a method that is bound to the list `history`. For the parcel P42, the dispatch desk calls both, so a message is displayed and the code is stored. Then `message` is removed, and the parcel P57 is only stored.
 
-The desk does not know what any listener does. It only knows that each one is something it can call with a code. That is the whole point: a new department adds itself to the list, and `dispatch` never changes.
+The class `Desk` does not know what its listeners do. It requires only that they can be called with a code. A further department can register without any change to the method `dispatch`.
 
-The desk can send the same event to a function and to a bound method such as `history.append`. Taking a tuple first fixes the list of recipients for this dispatch. A listener that removes itself will not make us skip the next listener.
+The loop iterates over `tuple(self.listeners)`, a copy of the list. If a listener removed itself while the original list was being iterated over, the next one would be skipped. The copy prevents this.
 
 ### Several kinds of event
 
-An **event bus** is a common place to register listeners and deliver named events. Use one when several producers and listeners would otherwise need to know about one another.
+If there are several kinds of event and many senders and recipients, separate lists in each object become difficult to manage. An **event bus** is a central object at which recipients register for events by name and through which senders publish them.
 
 <Example title="Listen only for returns">
 
@@ -142,13 +146,17 @@ print(returns)
 
 </Example>
 
-These calls run in the publishing thread, in registration order. A slow listener delays the others. An exception stops the loop unless you handle it. Decide whether that is right for your program. If processing a refund is required before you can confirm a return, a direct call makes that dependency clearer.
+The list `returns` receives only the code P57, because its callback was registered for the event `"returned"` alone. The event `"sent"` has no recipients, which is not an error.
 
-A long-lived list also keeps its listeners alive. Remove unused callbacks, or consider [weak references](/learn/memory/garbage-collection/#observers) when an observer may disappear.
+The callbacks are ordinary function calls. They are executed one after another in the order of registration, and `publish` returns only when all of them have finished. A slow callback delays the rest, and an exception prevents the remaining ones from being called. Decide how your program should deal with this.
+
+An event bus also makes the flow of a program less visible, because `publish` does not reveal what will happen. If a step is indispensable, such as the refund for a returned parcel, a direct call is clearer.
+
+The list of listeners keeps its callbacks in memory. If objects register and are later no longer needed, they have to be removed. Alternatively, the list can hold [weak references](/learn/memory/garbage-collection/#observers).
 
 ## Save a request for later
 
-A **Command** holds enough information to perform an action later. A queue of print jobs is one example. In Python, the command can be a callable that already has its arguments.
+A function call is normally executed immediately. Sometimes an action is to be prepared now and performed later, for example when a printer becomes available. A **Command** is an object that contains everything needed to perform an action. In Python, a callable with arguments that have already been set is often sufficient.
 
 <Example title="Prepare labels now and print them later">
 
@@ -179,17 +187,19 @@ P57 to Pune
 
 </Example>
 
-[partial](/learn/functional/functools-and-operator/) binds the arguments when we prepare the job. Writing `jobs.append(label(code, city))` would print immediately and put `None` in the queue. A lambda that reads the loop variables later can also pick up the [last values](/learn/decorators-context-managers/closures/#functions-in-a-loop).
+The function [partial](/learn/functional/functools-and-operator/) creates a callable that stores the function `label` together with its arguments. The labels are printed only after `Printer ready`, when the loop takes the jobs from the queue and calls them.
 
-A function is enough for a short queue in memory. If you need a job number, a retry count or an undo operation, a command object can keep that information with the action.
+A frequent mistake is to write `jobs.append(label(code, city))`. This calls the function immediately and adds its return value, `None`, to the queue. A `lambda` that uses the loop variables is also problematic, because it would read them only when it is executed and would find the [values of the last iteration](/learn/decorators-context-managers/closures/#functions-in-a-loop).
+
+For a simple queue in memory, a callable is sufficient. If a job needs a number, a count of attempts or a way to undo it, a small class can hold this information together with the action.
 
 ## When the current state decides
 
-A parcel can be cancelled while it is waiting. After dispatch, the same request must be refused. The **state** is the information about the parcel's current stage that decides what it can do next.
+A parcel can be cancelled as long as it is in the warehouse. Once it has been dispatched, cancellation is no longer possible. Which actions are permitted depends on the **state** of the parcel, that is, on the stage it has currently reached.
 
 <ParcelStates />
 
-For a few transitions, a table can describe all the permitted moves. Each key contains the current state and an action.
+If there are only a few states and actions, the permitted transitions can be described in a table. In Python, a dictionary with pairs as keys is suitable for this.
 
 <Example title="Allow only valid moves">
 
@@ -222,7 +232,9 @@ Cannot cancel when sent
 
 </Example>
 
-The **State pattern** goes further. When several operations depend on the same state, give each state its own behaviour. The object delegates to its current state and can change the state after an action.
+Each key consists of the current state and an action, and the value is the new state. A combination that is not in the table is not permitted and raises an exception. All the rules can be seen at a glance, and a new transition requires only one additional line.
+
+A table is sufficient if the state determines only which transitions are possible. If the behaviour of several operations differs as well, the **State** pattern can be used. Each state is represented by a class of its own that implements the operations for this state.
 
 <Example title="A parcel changes how it answers">
 
@@ -267,11 +279,13 @@ On the way
 
 </Example>
 
-Here the parcel changes its own behaviour as work proceeds. With Strategy the caller usually chooses the rule. If you only need a status for display, a string or an [enum](/learn/oop/enums/) is enough.
+The class `Parcel` contains no conditions. It delegates each operation to its current state object. The method `send` of `Waiting` returns an object of the class `Sent`, which replaces the previous state. From then on, `message` gives a different answer, although the same method is called on the same parcel.
+
+The structure resembles that of a strategy, but the purpose is different. A strategy is usually selected by the caller. A state changes as a result of the object's own operations. If the state is only displayed and has no influence on behaviour, an [enum](/learn/oop/enums/) is sufficient.
 
 ## Keep the steps in one place
 
-In **Template Method**, a base class fixes the order of a calculation. Subclasses supply particular steps. Suppose every report must have a heading and a count, but the lines can differ.
+Sometimes the sequence of steps is fixed, but individual steps differ. Every report of the warehouse, for example, consists of a heading, one line for each parcel and a count, but the form of the lines varies. In the **Template Method** pattern, a method of the parent class defines the sequence, and subclasses replace individual steps.
 
 <Example title="Two reports with the same order of steps">
 
@@ -309,11 +323,13 @@ Count: 2
 
 </Example>
 
-The inherited `render` calls `self.line`. Python looks up the method on the actual instance, so the checklist gets its own formatting. If only one step varies, passing a formatting function to `render` may be simpler than maintaining subclasses.
+The method `render` is defined only in `Report`. It calls `self.line`, and Python looks up this method starting from the class of the actual object. For a `Checklist`, its own version is found, although `render` itself was inherited. The heading and the count are the same in both reports.
+
+If only one step varies, it may be simpler to pass a function to `render`, as with a strategy. Inheritance is more suitable if several related steps are replaced together.
 
 ## Give the caller an iterator
 
-The **Iterator pattern** lets callers ask for one item at a time without knowing how the collection stores its data. Python has [the iterator protocol](/learn/iterators-generators/iterators/) built in.
+A collection may store its elements in a complicated way, for example distributed over several shelves. Code that uses the collection should not depend on this structure. The **Iterator** pattern provides the elements one at a time and conceals how they are stored. In Python, it is part of the language in the form of the [iterator protocol](/learn/iterators-generators/iterators/).
 
 <Example title="Walk through several shelves as one collection">
 
@@ -339,11 +355,13 @@ P42
 
 </Example>
 
-With these lists, each call to `iter(store)` starts a fresh walk. The generator supplies the individual codes. There is no need for the caller to use shelf numbers or for us to build a second list inside `__iter__`.
+The method `__iter__` is a generator function. It goes through the shelves and supplies the elements of each with `yield from`. The caller sees a single sequence of codes, and the empty shelf has no effect. If the internal structure were changed later, for example to a dictionary, only `__iter__` would have to be adapted.
+
+Each call of `iter(store)` creates a new generator that starts at the beginning, so the collection can be iterated over repeatedly. No additional list is created.
 
 ## Give each handler a turn
 
-A **Chain of Responsibility** passes a request through an ordered sequence of handlers. Here the first handler that recognises a problem supplies the reason for rejecting a parcel.
+In a **Chain of Responsibility**, a request is passed to a series of handlers in a fixed order. Each decides whether it is responsible. In the following example, every handler examines a parcel for a particular problem, and the first one that finds a problem determines the result.
 
 <Example title="Report the first problem">
 
@@ -378,11 +396,13 @@ Over 5 kg
 
 </Example>
 
-The first parcel breaks both rules. The address rule wins because it comes first. We use `None` to mean "pass it on". If the form should show every error together, collect all the answers instead of stopping early.
+A handler returns a text if it has found a problem. Otherwise it returns `None`, which is also the result of a function that ends without a `return` statement. The function `check` ends as soon as a reason is found.
+
+The first parcel violates both rules, but only the missing address is reported, because this rule comes first in the list. The order is therefore part of the behaviour. If a form is supposed to display all the problems at once, collect every reason and do not stop at the first.
 
 ## Register a plugin
 
-Suppose the warehouse exports a report in several formats. A **plugin** adds a new capability through an agreed interface. A **registry** is a mapping from a name to the code that provides that capability.
+The warehouse exports its reports in several formats, and further ones are to be added later. A **plugin** is an extension that follows an agreed interface and can be added without changing the main program. The program must be able to find it, usually through a **registry**, a dictionary that assigns the corresponding functions to names.
 
 <Example title="Add a format beside its function">
 
@@ -428,15 +448,19 @@ P57
 
 </Example>
 
-The [decorator](/learn/decorators-context-managers/decorators/) runs when Python defines the function. It saves the function and returns it unchanged. We can still call `lines` directly. Adding a format requires a new registered function. The dispatch code stays the same.
+The function `register` is a [decorator with an argument](/learn/decorators-context-managers/decorators/). It is executed when Python processes the definition of `lines` or `count`. It enters the function in the dictionary `formats` and returns it unchanged, so `lines` can still be called directly. The function `export` looks up the format by name and does not have to be modified when a new one is added.
+
+Two mistakes are detected explicitly. A name that has already been registered raises an exception and does not silently replace the existing function, and an unknown format results in a clear message.
 
 <Callout type="mistake" title="a plugin that never appears">
 If each plugin lives in its own module, that module must be imported before its decorator runs. Import the chosen modules when the application starts. Reject duplicate names so that import order cannot silently change the result.
 </Callout>
 
-For two fixed formats, `formats = {"lines": lines, "count": count}` is easier to follow. A decorator becomes useful when the functions live in several places.
+For two fixed formats in the same file, a dictionary such as `formats = {"lines": lines, "count": count}` is easier to understand. The decorator is useful if the functions are distributed over several modules.
 
 ## Which part varies
+
+The following table summarises the patterns by the requirement that each fulfils.
 
 <Compare label="What has to change?">
 
@@ -453,4 +477,4 @@ For two fixed formats, `formats = {"lines": lines, "count": count}` is easier to
 
 </Compare>
 
-A long `if` chain can mean different things. If the branches compare one name with fixed choices, a dictionary can work well. If several conditions can apply and the first match matters, keep the order visible. A short series of clear checks may already do that job.
+A long sequence of `if` and `elif` statements is often regarded as a sign that a pattern is needed, but the appropriate solution depends on what the sequence does. If it compares a single value with fixed alternatives, a dictionary may replace it. If several conditions could apply and the first is decisive, their order has to remain visible. A short sequence of clear conditions may already be the best solution, and a pattern would only add complexity.

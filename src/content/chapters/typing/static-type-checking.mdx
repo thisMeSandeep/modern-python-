@@ -21,23 +21,21 @@ concepts:
   - { id: what-a-checker-cannot-do, title: Runtime validation }
 ---
 
-Python itself ignores [type hints](/learn/typing/type-hints-basics/). They become really valuable when a program reads your code and compares every call with them. This finds mistakes in lines that nobody has run yet.
+Type hints alone do not prevent mistakes, because Python does not compare them with the actual values. A **type checker** performs this comparison. It is a separate program that reads the source code, follows the types through assignments and calls, and reports contradictions. The program itself is not executed, which is why the analysis is described as **static**.
 
-This chapter is about tools on your computer. They do not run in the browser.
+This chapter shows how to run a type checker, how to interpret its messages, and how to introduce one in a project that already exists. It also explains what such a tool cannot do. Type checkers run on your computer and not in the browser, so the examples show commands together with their output.
 
 ## What a checker does
 
-A **static** check reads the code without running it. This has advantages and limits:
+Tests examine a program by running it with selected inputs. They can find mistakes only in the lines that are executed. A type checker examines **all** the code, including an exception handler that is needed only once a year. It requires no input data, and for a small project it takes a few seconds.
 
-- It looks at **every** line, also at the `except` block that is needed only once a year.
-- It needs no test data, and takes seconds.
-- It knows only the types, and not the values. `price = -5` is a correct `int`.
+Its knowledge is limited to types, however. The assignment `price = -5` is correct from its point of view, because −5 is an integer.
 
-The two best-known checkers are **mypy**, the oldest one, and **pyright**. Pyright is very fast, and its engine is also part of the Python support in VS Code. Both understand the same hints, with small differences. For a project, choose one and use it everywhere.
+The two best-known type checkers are **mypy**, the oldest, and **pyright**, which is known for its speed and also provides the basis for Python support in the editor VS Code. Both follow the same standards and differ only in details. Choose one for a project and use it consistently.
 
 ## The first run
 
-Take this file with two mistakes. Can you find them?
+The following file, `shop.py`, contains two mistakes.
 
 ```python
 def find_price(prices: dict[str, int], name: str) -> int | None:
@@ -55,7 +53,7 @@ print(total({"pen": 10, "bag": 900}, ["pen", "bag"]))
 print(total({"pen": 10}, "pen"))
 ```
 
-With [uv](/learn/environment-packaging/uv/), you can try mypy without installing it permanently:
+If [uv](/learn/environment-packaging/uv/) is installed, mypy can be tried without a permanent installation:
 
 ```bash
 uvx mypy shop.py
@@ -68,16 +66,15 @@ shop.py:13: error: Argument 2 to "total" has incompatible type "str"; expected "
 Found 2 errors in 1 file (checked 1 source file)
 ```
 
-In a project, add the checker as a development tool with `uv add --dev mypy`, and start it with `uv run mypy .`. For pyright, the command is `uvx pyright shop.py`.
+Both mistakes were found without running the program. In a project, add the checker to the development tools with `uv add --dev mypy` and start it with `uv run mypy .`. The corresponding command for pyright is `uvx pyright shop.py`.
 
 ## Reading a message
 
-Each line has the same parts: `shop.py:8` is the file and the line, then comes the problem, and `[operator]` is the **code** of the error. With the code, you can find an explanation in the documentation of mypy.
+Every message has the same structure. It begins with the file and the line number, followed by a description of the problem. The word in square brackets at the end is the **error code**, under which the documentation of mypy provides an explanation.
 
-- **Line 8:** `find_price` may return `None`, and `int + None` is not possible. The second call in the file would really fail here, when it looks for the letter `p`.
-- **Line 13:** A text was passed in place of a list.
+The message for line 8 concerns the addition. The function `find_price` may return `None`, and `None` cannot be added to an integer. The message for line 13 concerns the call in which a string was passed in place of a list. This call would really fail. The loop would process the individual letters, and for `"p"` there is no price.
 
-The first error is a question to you: what should happen if a product is missing? The checker cannot decide this. Here is one answer:
+A type checker identifies the contradiction but cannot decide how to resolve it. For the first problem, the program needs a rule for products that do not exist. One possibility is to raise an exception:
 
 ```python
 def total(prices: dict[str, int], names: list[str]) -> int:
@@ -90,13 +87,17 @@ def total(prices: dict[str, int], names: list[str]) -> int:
     return result
 ```
 
-After the `if`, the checker knows that `price` is an `int`. When you do not understand what it knows, write `reveal_type(price)` into the code for a moment. Mypy then shows the type at this line:
+After the `if` statement, `price` can no longer be `None`. The checker recognises this and accepts the addition.
+
+If you are uncertain which type the checker has determined for an expression, insert `reveal_type(price)` temporarily. The type is then displayed:
 
 ```text
 shop.py:9: note: Revealed type is "int | None"
 ```
 
 ## Frequent errors
+
+Most messages belong to a small number of categories.
 
 <Compare label="Messages and their usual reason">
 
@@ -111,7 +112,7 @@ shop.py:9: note: Revealed type is "int | None"
 
 </Compare>
 
-One message surprises almost everybody:
+One further message surprises many programmers. A list of integers is passed to a function that accepts a list of integers or strings:
 
 ```python
 def show(values: list[int | str]) -> None:
@@ -128,11 +129,13 @@ note: "list" is invariant -- see https://mypy.readthedocs.io/en/stable/common_is
 note: Consider using "Sequence" instead, which is covariant
 ```
 
-Why is this wrong? `show` could add a text to the list, and then `numbers` would no longer contain only numbers. With `Sequence[int | str]`, the function promises only to read, and the call is allowed.
+Every integer is an `int | str`, so the call appears to be correct. The difficulty is that lists are mutable. According to its signature, `show` would be allowed to add a string to the list, and `numbers` would then no longer be a list of integers. The message describes this property of lists as **invariant**.
+
+The type `Sequence[int | str]` offers no methods for modification. With this parameter type, the function only promises to read the values, and the call is accepted.
 
 ## Settings
 
-Normally, mypy does **not** look into functions without hints. So a project without hints seems to have no errors. Look at this file:
+By default, mypy does not check the bodies of functions without type hints. This is helpful when hints are being introduced gradually, but it can create a false sense of security. The following file, `label.py`, contains obvious mistakes:
 
 ```python
 def label(price):
@@ -142,7 +145,7 @@ def label(price):
 label(5)
 ```
 
-`uvx mypy label.py` finds no problem, although the function is completely wrong. With `--strict`, every function needs hints, and the bodies are checked:
+The command `uvx mypy label.py` reports no errors, because the function has no hints. With the option `--strict`, hints are required for every function, and all bodies are checked:
 
 ```text
 label.py:1: error: Function is missing a type annotation  [no-untyped-def]
@@ -151,7 +154,7 @@ label.py:5: error: Call to untyped function "label" in typed context  [no-untype
 Found 3 errors in 1 file (checked 1 source file)
 ```
 
-Write the settings into [`pyproject.toml`](/learn/environment-packaging/pyproject-toml/), so that they are the same for everybody:
+Settings should be stored in the file [`pyproject.toml`](/learn/environment-packaging/pyproject-toml/), so that they are the same for everyone who works on the project:
 
 ```toml
 [tool.mypy]
@@ -159,16 +162,16 @@ python_version = "3.14"
 strict = true
 ```
 
-For a **new** project, use strict mode from the first day. It costs little then.
+For a **new** project, strict mode is recommended from the beginning, when it requires little additional effort.
 
 ## An existing project
 
-Ten thousand lines without hints cannot be changed in one day. Do it step by step:
+A large project without hints cannot be converted in a single step. A gradual procedure is more realistic:
 
-1. Run the checker without strict mode, and correct what it finds.
-2. Let it run automatically for every change, so that no new errors appear.
-3. Add hints where they help most: functions that many others use, and those that often cause bugs.
-4. Switch on strict mode for one finished part after another:
+1. Run the checker without strict mode, and correct the problems it finds.
+2. Run it automatically for every change, so that no new problems are introduced.
+3. Add hints where they are most useful, beginning with functions that are called from many places or have often caused errors.
+4. Enable stricter rules for one part of the project after another, as each is completed:
 
 ```toml
 [tool.mypy]
@@ -180,31 +183,33 @@ disallow_untyped_defs = true
 check_untyped_defs = true
 ```
 
-Do not add hints and change the behaviour in the same step. And if a hint seems impossible to write, the function often does too much.
+Keep the addition of hints separate from changes to the behaviour of the program. If both are done at once, the cause of a new error is harder to identify. When a function proves very difficult to annotate, this often indicates that it performs too many tasks.
 
 ## Ignoring an error
 
-Sometimes the checker is wrong, or a library has bad hints. Then you can silence **one line**:
+Occasionally a message is unjustified, for instance because a library contains an incorrect hint. A comment can suppress the message for a **single line**:
 
 ```python
 count: int = load()  # type: ignore[assignment]  # the old API has a wrong hint
 ```
 
-Always write the code in the brackets, and the reason. A plain `# type: ignore` hides every future error in this line too. In strict mode, mypy reports such a comment when it is not needed any more.
+Always include the error code and a reason. A comment without a code would also conceal any other error that might later occur in the same line. In strict mode, mypy reports comments of this kind that are no longer necessary.
 
-`typing.cast(int, value)` is a similar tool. It tells the checker "believe me, this is an `int`". It converts nothing, and it checks nothing at run time.
+The function `typing.cast` serves a related purpose. The expression `cast(int, value)` instructs the checker to regard the value as an integer. It does not convert the value and does not check it, so the responsibility rests entirely with the programmer.
 
 ## Libraries and types
 
-A checker also needs the types of the libraries that you use. There are three cases:
+To check calls to a library, a type checker needs information about its functions. There are three possibilities.
 
-- **The library contains hints.** A file with the name `py.typed` in the package says so. Most modern libraries have it. If you publish a [package](/learn/environment-packaging/building-and-publishing/) with hints, add this empty file.
-- **The hints are in a separate package**, called **stubs**. For `requests`, it is `types-requests`. Mypy tells you which one to install.
-- **There are no hints.** Then everything from the library is `Any`, and is not checked. Allow it only for this module, with `ignore_missing_imports = true` in an `overrides` block.
+Most modern libraries contain type hints. They indicate this by an empty file called `py.typed`. If you publish a [package](/learn/environment-packaging/building-and-publishing/) with hints of your own, include this file.
+
+For other libraries, the hints are available as a separate package of **stubs**, which are files that contain only signatures. For the library `requests`, the package is called `types-requests`. Mypy states which package is needed.
+
+If no hints exist at all, everything from the library is treated as `Any` and is not checked. Mypy reports this as an error until it is explicitly permitted. Permit it only for the module concerned, with `ignore_missing_imports = true` in an `overrides` section.
 
 ## What a checker cannot do
 
-The checker believes the hints. But data from outside does not read them:
+A type checker assumes that the hints are correct. For data from outside the program, this assumption may be wrong:
 
 ```python
 import json
@@ -212,7 +217,7 @@ import json
 order: dict[str, int] = json.loads('{"amount": "many"}')
 ```
 
-`json.loads` returns `Any`, so there is no error, although the value is a text. Data from users, files and services must be **validated** while the program runs. You can do this yourself, or with the library Pydantic, which uses the same hints:
+The function `json.loads` returns `Any`, which is compatible with every type. The checker therefore reports no error, although the value is actually a string. The contents of files, user input and responses from services are known only when the program is running, and they must be **validated** at that time. This can be done with ordinary conditions or with a library such as Pydantic, which derives the checks from type hints.
 
 <Example title="Validation with Pydantic" runtime="local">
 
@@ -239,6 +244,8 @@ name='pen' amount=10
 
 </Example>
 
+The class `Order` describes the expected data. In the first call, Pydantic converts the text `"10"` to an integer. In the second, the conversion is impossible, and an exception identifies the field concerned.
+
 <Compare label="Two different tools">
 
 |                        | Type checker                  | Validation                    |
@@ -250,4 +257,4 @@ name='pen' amount=10
 
 </Compare>
 
-You need both: validate at the border of the program, and let the checker protect everything inside. Neither of them replaces tests, because a function with perfect types can still calculate the wrong number.
+The two methods complement each other. Validation ensures that data has the correct types when it enters the program, and the type checker ensures that these types are used consistently from then on. Neither replaces tests, because a function whose types are entirely correct can still calculate a wrong result.

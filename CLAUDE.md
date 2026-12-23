@@ -74,20 +74,24 @@ Update this list if a name changes.
 
 **Style**
 
-- Simple, natural Indian English with British spelling. Short, complete sentences.
-- Explain why a concept matters, not only what it does.
-- Define a technical term when it first appears.
-- No idioms, clichés, filler introductions, repeated conclusions or placeholder text.
-- Simple must still be technically correct.
+`IMPROVEMENT.md` is the full editorial standard. Read it before writing or rewriting a chapter. In short:
+
+- Clear, natural, professional English with British spelling, like a well-written textbook. Not conversational, not academic.
+- Write for an intelligent reader who is new to programming. Explain the concept, why it exists and how it behaves before showing code.
+- Use well-developed paragraphs. Keep lists for distinct items or steps.
+- Use standard terms (object, reference, binding, evaluate, return, mutate, in place) consistently, and define each one when it first appears.
+- After an example, explain why the result occurs, not what each line says.
+- Separate language guarantees from CPython details, and rules from conventions.
+- No em dashes, idioms, filler introductions, repeated conclusions, forced enthusiasm or placeholder text.
 - Use modern Python. Mention the version for any feature newer than 3.12.
 
 **Teaching for beginners**
 
-Assume the reader has never studied Python. Write like an experienced developer talking to a colleague at the next desk: warm, direct, "you" and "we".
+- Start from the problem a feature solves, and connect it to what earlier chapters taught.
+- Take new syntax apart before using it, and show the familiar equivalent (for example, a `lambda` beside the `def` it replaces).
+- Address common misconceptions where they arise.
+- Being thorough is more important than being brief, but do not pad.
 
-- Start each concept with the problem it solves, often from code the reader has just seen. Then introduce the feature as the answer.
-- Before using new syntax, take it apart piece by piece: each keyword, symbol and part, and what it does. Show the familiar equivalent next to it (for example, a `lambda` beside the `def` it replaces).
-- After each example, walk through what happened, line by line where needed. Never show code and move on.
-- Build from first principles to real use: what it is, a tiny example, then where it is actually used.
-- Small plain analogies are welcome when they are accurate. Questions as headings ("Why does this matter?") are fine.
-- Keep sentences short. Being thorough is more important than being brief, but do not pad.
+**Rewriting an existing chapter**
+
+- Keep code examples, outputs, tables, diagrams, callouts, exercises, headings and slugs. Change them only to correct an error.

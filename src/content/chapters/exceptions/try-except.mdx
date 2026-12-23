@@ -23,11 +23,13 @@ concepts:
 
 import TryFlow from '~/components/diagrams/TryFlow.astro';
 
-Some problems are not mistakes in your code. A user types `abc` instead of a number. A file has been deleted. The network is down. A good program expects such problems and reacts to them, and does not stop with a traceback.
+A correct program can still meet conditions that it cannot control. A user may type a word where a number is expected, a file may have been deleted, or a network connection may fail. When Python cannot complete an operation, it raises an exception, and [Reading Errors](/learn/getting-started/reading-errors/) showed how to interpret the resulting message.
+
+An exception does not have to end the program. A program can anticipate a particular kind of failure and specify what should happen when it occurs. This is called **handling** or **catching** the exception. This chapter explains the statement that makes it possible, and how to use it without concealing mistakes that ought to be corrected.
 
 ## Catching an exception
 
-Put the risky line in a `try` block. If it raises an exception, Python jumps to the matching `except` block.
+The `try` statement separates an operation that may fail from the response to its failure. The block after `try` contains the operation. The block after `except` contains the response and is executed only if an exception of the specified type is raised.
 
 <Example title="Wrong input does not stop the program" stdin="abc">
 
@@ -49,11 +51,11 @@ Goodbye
 
 </Example>
 
-`int` raises a `ValueError`. Python skips the rest of the `try` block, runs the `except` block, and then continues normally after it. Run the program again with `30`. Then the `except` block is skipped.
+The function `int` cannot convert `abc`, so it raises a `ValueError`. Python abandons the `try` block at that point, which means that the line displaying the age for the next year is not executed. The type of the exception matches the type named after `except`, so the handler runs. The exception has then been dealt with, and execution continues after the whole statement. If you run the program again and enter `30`, no exception occurs and the handler is skipped.
 
-Keep the `try` block short. It should contain only the lines that can raise the error you expect. If twenty lines are inside, you do not know which of them failed.
+The `try` block should contain only the operations whose failure the handler is meant to describe. If many unrelated statements are placed in it, a `ValueError` from any of them would produce the message about whole numbers, even when the user's input was correct.
 
-A common pattern is to repeat the question until the answer is valid:
+Handling an exception does not repeat the operation that failed. If the program should ask again, the `try` statement has to be placed inside a loop.
 
 <Example title="Asking until the input is right" stdin={"ten\n10"}>
 
@@ -78,16 +80,11 @@ Booked: 10
 
 </Example>
 
-`while True` would loop for ever, so how does the function end? Through `return`. Follow the two answers:
-
-- The user types `ten`. `int` raises a `ValueError` before `return` can run. The `except` block prints the message, and the loop starts again.
-- The user types `10`. `int` works, and `return` hands back `10`. A `return` ends the whole function at once, including the loop.
-
-So the only way out of the loop is a valid number.
+The loop has no end condition of its own and is ended by `return`. For the input `ten`, `int` raises an exception before the `return` statement can be completed. The handler displays a message, and the next iteration begins. For the input `10`, the conversion succeeds, and `return` ends both the loop and the function.
 
 ## How an exception travels
 
-If a function does not catch an exception, the function ends, and the exception goes to the caller. If the caller does not catch it either, it goes one level higher. If nobody catches it, the program stops and shows the traceback.
+An exception does not have to be handled in the function where it occurs. If a function contains no matching handler, it ends immediately, and the exception is passed to the function that called it. The same rule applies there. The exception moves through the callers in this way until a handler is found. This is known as **propagation**. If there is no handler at any level, the program ends and Python displays the traceback.
 
 <Example title="Caught two levels higher">
 
@@ -113,13 +110,13 @@ There are no numbers
 
 </Example>
 
-The error happens in `average`, passes through `report`, and is caught at the top level. `Report finished` is not printed, because `report` was left in the middle.
+The division in `average` raises a `ZeroDivisionError`, because the list is empty. Neither `average` nor `report` handles it, so both functions end. Nothing is displayed by `report`: the first `print` never received its argument, and the second was never reached. The handler around the call `report([])` finally catches the exception.
 
-This is useful. The place that **notices** a problem is often not the place that knows what to do. Catch an exception where you can react to it in a sensible way, and let it pass everywhere else.
+Propagation is useful because the code that detects a problem often cannot decide what to do about it. The function `average` can only establish that there are no numbers. Whether the program should display a message, use another value or stop is a decision for the caller. Catch an exception at the level where a sensible response is possible, and allow it to propagate everywhere else.
 
 ## Several kinds of errors
 
-Different problems can need different reactions. Python checks the `except` blocks from top to bottom, and runs only the first one that matches.
+One operation can fail for different reasons that require different responses. A `try` statement can therefore have several `except` clauses. Python examines them from top to bottom and executes only the first one that matches.
 
 <Example title="Three results">
 
@@ -151,11 +148,13 @@ wrong number of people
 
 </Example>
 
-To treat several types in the same way, write them in brackets, as a tuple. From Python 3.14, the brackets may be left out: `except ZeroDivisionError, TypeError:`. Keep them if your code must also run on older versions.
+An unknown product raises a `KeyError` during the dictionary lookup. A division by zero and a division by a string raise different exceptions, but the function treats them in the same way. Several types can share a handler if they are written as a tuple in parentheses.
+
+Since Python 3.14, these parentheses may be omitted when the clause does not use `as`, for example `except ZeroDivisionError, TypeError:`. Keep them if the program must also run on earlier versions.
 
 ## The exception object
 
-With `as`, you get the exception itself. It contains the message and other details. `print(error)` shows the whole message. A file error also has separate parts:
+An exception is an object, and it contains information about the failure. The keyword `as` binds a name to it, so that the handler can use this information. Displaying the object with `print(error)` shows its message. Some types provide further details as attributes.
 
 <Example title="Reading the details">
 
@@ -176,13 +175,15 @@ FileNotFoundError
 
 </Example>
 
-The name `error` exists only inside the `except` block. Python deletes it afterwards. If you need the message later, store it under another name.
+An exception raised by a file operation records the reason in `strerror` and the name of the file in `filename`. These separate values are more convenient than the complete message when a program has to construct its own text.
 
-Do not make decisions by searching in the text of a message. The text can change in a new Python version. The **type** is reliable.
+The name after `as` is available only in the `except` block. Python deletes it when the block ends. If a value is needed later, assign it to another name inside the handler.
+
+Do not base decisions on the wording of a message, because it may change between Python versions. The type of the exception and its documented attributes are reliable.
 
 ## Families of exceptions
 
-Exception types are arranged in families. A more general type includes all types below it.
+Exception types are organised in a hierarchy. General types stand above more specific ones, and an `except` clause matches the named type together with every type below it. The following diagram shows a small part of this hierarchy.
 
 ```text
 Exception
@@ -198,13 +199,13 @@ Exception
 └── ValueError
 ```
 
-`except LookupError:` catches both an `IndexError` and a `KeyError`. `except OSError:` catches every problem with files.
+A handler for `LookupError`, for example, matches both an invalid index and a missing key. A handler for `OSError` matches most failures of the operating system, such as a missing file or insufficient permission.
 
-Put the more **specific** type first. If `except OSError:` comes before `except FileNotFoundError:`, the second block can never run, because the first one already matches.
+When a statement contains both a general and a specific type, the **specific** one must come first. If `except OSError:` were placed before `except FileNotFoundError:`, the second clause could never be executed, because every `FileNotFoundError` would already match the first.
 
 ## Else for the normal case
 
-An `else` block runs when the `try` block finished **without** an exception.
+It is often necessary to continue with the result of an operation only if the operation succeeded. A `try` statement can have an `else` clause for this purpose. It is executed when the `try` block has been completed without an exception.
 
 <Example title="Separate the risk from the normal work">
 
@@ -229,11 +230,13 @@ Not a number: x
 
 </Example>
 
-You could write the `print` inside the `try` block. But then a `ValueError` in the normal work would also be caught, and you would show the wrong message. With `else`, only `int(text)` is protected.
+The assignment to `age` is the only statement that is protected. If it succeeds, the `else` block uses the result.
+
+The `print` call could also have been placed in the `try` block, and this program would behave in the same way. The difference becomes important when the subsequent work can itself raise a `ValueError`. Inside the `try` block, such an exception would be caught and reported as invalid input. In the `else` block, it is not caught by the handlers of this statement, and the actual problem remains visible.
 
 ## Finally for cleaning up
 
-A `finally` block runs in **every** case: after success, after a caught exception, and even when the exception is not caught or the function returns.
+Some operations must be performed whether or not an exception occurs. A connection that has been opened, for instance, should be closed in either case. A `finally` clause contains such operations. It is executed after success, after a handled exception, when an exception is not handled, and even when the function ends with `return`.
 
 <TryFlow />
 
@@ -265,15 +268,17 @@ None
 
 </Example>
 
-Use it to release something that you have opened: a file, a connection, a lock. For files and many other objects, the `with` statement does this for you. [Context Managers](/learn/decorators-context-managers/context-managers/) explains it.
+In the first call, `return a / b` calculates 2.5. Before the function actually returns this value, Python executes the `finally` block, so `Closing` appears before the result. In the second call, the handler returns `None`, and the `finally` block is again executed first.
+
+For files and many other resources, the `with` statement performs the necessary cleaning up automatically and is usually preferable. [Context Managers](/learn/decorators-context-managers/context-managers/) explains it.
 
 <Callout type="mistake" title="return in a finally block">
-Do not write `return`, `break` or `continue` in a `finally` block. It replaces the real result, and it silently removes an exception that nobody has caught. From Python 3.14, you get a `SyntaxWarning` for it.
+Do not use `return`, `break` or `continue` to leave a `finally` block. Such a statement replaces the value that the function was about to return, and it discards an exception that has not been handled. Since Python 3.14, the compiler issues a `SyntaxWarning` for it.
 </Callout>
 
 ## Catching too much
 
-An `except:` without a type catches everything. This looks safe, but it hides real mistakes.
+An `except` clause without a type catches every exception. This appears to make a program more robust, but it also catches exceptions caused by mistakes in the program itself.
 
 <Example title="A spelling mistake is hidden">
 
@@ -294,13 +299,10 @@ print(total([100, 200]))
 
 </Example>
 
-The name `delivry` does not exist. This is a bug in the program, and the `NameError` would show it at once. Here the customer gets everything for free, and nobody sees an error.
+The name `delivry` is misspelled, so Python raises a `NameError`. The handler catches it and returns 0. The customer pays nothing, and there is no indication that anything went wrong. Without the handler, the traceback would have identified the incorrect line immediately.
 
-A bare `except:` even catches `KeyboardInterrupt`, so Ctrl and C cannot stop the program any more. `except Exception:` does not have this problem, but it still catches almost every bug.
+A clause without a type also catches `KeyboardInterrupt`, the exception raised when a user presses Ctrl and C, and can therefore prevent a program from being stopped. The clause `except Exception` does not have this particular disadvantage, but it would still have concealed the misspelled name.
 
-So follow two rules:
+Two practices avoid these problems. First, catch the specific type that you expect. If you do not know it, let the operation fail once and read the type in the last line of the traceback. Second, do not leave a handler empty, as in `except ValueError: pass`, unless ignoring the exception is really the correct response. In that case, explain the reason in a comment.
 
-- **Catch the specific type that you expect.** If you do not know the type, let the error happen once, and read the last line of the traceback.
-- **Never write an empty handler** such as `except ValueError: pass` without a good reason. If ignoring the error is really correct, say why in a comment.
-
-A broad `except Exception` has its place at the outermost level of a program. [Exception Practices and Modern Features](/learn/exceptions/exception-practices/) shows how to use it.
+A handler for `Exception` does have a legitimate use at the outermost level of a program, where unexpected failures have to be reported. [Exception Practices and Modern Features](/learn/exceptions/exception-practices/#the-edge-of-the-program) discusses it.

@@ -23,13 +23,15 @@ concepts:
 
 import LoopControl from '~/components/diagrams/LoopControl.astro';
 
-A computer is good at doing the same thing many times without getting tired. A **loop** repeats a block of code: for each order in a list, for each line in a file, or until the user types `quit`.
+Programs often have to perform the same operation many times: adding every price in a list, checking every line of a file, or asking a user for input until the answer is valid. Writing the instructions once for each repetition would be impractical, and it is impossible when the number of repetitions is not known in advance. A **loop** executes a block of code repeatedly. Each execution of the block is called an **iteration**.
 
-Python has two loops. Use `for` when you have a collection of items. Use `while` when you repeat until something changes, and you do not know how many times.
+Python has two kinds of loop, and they answer different questions. A `for` loop processes the items of a collection one after another, so the number of iterations is determined by the data. A `while` loop continues as long as a condition is true, so it is suitable when the end depends on something that happens during the repetition.
 
 ## For each item
 
-`for` takes the items one by one, and gives each one a name.
+A `for` loop takes the items of a collection in order and binds a name to each of them in turn. This name is called the **loop variable**. For every item, the indented block is executed once.
+
+The following program calculates a sum. It needs a second variable, `total`, to retain the result between iterations. A variable used in this way is called an **accumulator**.
 
 <Example title="Adding the prices">
 
@@ -53,11 +55,11 @@ Total: 465
 
 </Example>
 
-The block runs three times. The first time, `price` is `120`, then `45`, then `300`. The last `print` is not indented, so it runs once, after the loop.
+Before the loop begins, `total` is 0. In the first iteration, `price` refers to 120, and the total becomes 120. In the second, `price` refers to 45, and the total becomes 165. After the third, it is 465. No more items remain, so the loop ends, and Python continues with the first statement after the block.
 
-`total = 0` must be before the loop. Inside the loop, it would start again from zero each time.
+The position of `total = 0` is important. If it were inside the block, the total would be reset at the beginning of each iteration, and the final result would be only the last price. The final `print` is not indented, so it is executed once, after the loop has finished.
 
-`for` works with every **iterable**, which means anything that can give its items one at a time. Lists, strings, files and dictionaries are all iterable. A string gives one character at a time.
+A `for` loop is not restricted to lists. It works with every **iterable**, which is an object that can supply its items one at a time. Strings, files and dictionaries are iterables too. A string supplies its characters.
 
 <Example title="Counting the vowels">
 
@@ -78,11 +80,11 @@ print(count)
 
 </Example>
 
-If the collection is empty, the block does not run at all, and there is no error.
+The loop examines each letter, and the condition inside it determines whether the count is increased. Combining a loop with a condition in this way is a very common pattern. If an iterable is empty, the block is not executed at all, and Python reports no error.
 
 ## Counting with range
 
-`range` gives a series of whole numbers.
+Sometimes the repetition is based on numbers and not on an existing collection. The built-in `range` supplies a sequence of integers. It can be called in three ways.
 
 <Example title="Three forms of range">
 
@@ -104,19 +106,17 @@ print(list(range(10, 0, -3)))
 
 </Example>
 
-- `range(stop)` starts at 0.
-- `range(start, stop)` starts at `start`.
-- `range(start, stop, step)` moves by `step`, which can be negative.
+With one argument, the sequence begins at 0 and ends before the given number, so `range(3)` supplies 0, 1 and 2. With two arguments, the first is the start and the second is the stop. A third argument gives the step between consecutive numbers. If it is negative, the sequence descends.
 
-As in a slice, `stop` is never included. For the numbers 1 to 10, write `range(1, 11)`. Forgetting this is so common that it has a name: an **off-by-one error**.
+As in a slice, the stop value is not included. The numbers from 1 to 10 are therefore produced by `range(1, 11)`. Mistakes in the first or last value of a repetition are so frequent that they have their own name, the **off-by-one error**.
 
-`range` does not create all the numbers in advance, so `range(1_000_000_000)` needs almost no memory. `list` was used above only to show them.
+A `range` does not create all its numbers in advance. It calculates each one when it is needed, so even `range(1_000_000_000)` occupies very little memory. The example converts the ranges to lists only so that their contents can be displayed.
 
-If you only want to repeat something and do not need the number, use `_` as the name: `for _ in range(3):`. It tells the reader that the value is not used.
+If a block has to be repeated a certain number of times but does not use the number, the conventional name for the loop variable is `_`, as in `for _ in range(3):`. The name has no special meaning for Python. It informs the reader that the value is intentionally ignored.
 
 ## Positions and pairs
 
-People who know other languages often write a loop with an index:
+Programmers who have used other languages often iterate over positions and use each one to look up an item:
 
 ```python
 names = ["Asha", "Ravi", "Meera"]
@@ -125,7 +125,7 @@ for i in range(len(names)):
     print(names[i])
 ```
 
-It works, but in Python it is the long way. `for name in names:` is shorter and cannot use a wrong index. If you also need the position, use `enumerate`.
+This works, but it involves an index that has no purpose of its own. If only the items are needed, `for name in names:` states the intention directly and cannot refer to a wrong position. If the position is needed as well, the function `enumerate` supplies both.
 
 <Example title="Item and position">
 
@@ -144,11 +144,9 @@ for position, name in enumerate(names, start=1):
 
 </Example>
 
-Two new things happen in the `for` line. `enumerate(names, start=1)` gives pairs: `(1, "Asha")`, then `(2, "Ravi")`, then `(3, "Meera")`. And `for position, name in ...` has **two** names, separated by a comma. Python splits each pair, and gives the first part to `position` and the second part to `name`. This splitting is called **unpacking**. [Tuples and Unpacking](/learn/data-structures/tuples-and-unpacking/) covers it fully.
+For each item, `enumerate` produces a pair consisting of a number and the item, such as `(1, "Asha")`. The loop has two names separated by a comma, so Python assigns the first part of the pair to `position` and the second to `name`. This is the same unpacking that you saw in the assignment of several names, and [Tuples and Unpacking](/learn/data-structures/tuples-and-unpacking/) covers it fully. Counting begins at 0 unless `start` specifies another number.
 
-Without `start`, the count begins at 0.
-
-`zip` goes through two or more collections together.
+A related situation involves two collections whose items correspond to each other, such as a list of products and a list of their prices. The function `zip` iterates over them together and supplies one item from each.
 
 <Example title="Two lists together">
 
@@ -168,15 +166,17 @@ Bag: 900
 
 </Example>
 
-`zip` works like a zip on a jacket: it joins the two sides tooth by tooth. It takes the first item of each list, `("Pen", 10)`, then the second items, then the third. The loop unpacks each pair into `item` and `price`, as with `enumerate`.
+In the first iteration, the loop variables refer to the first item of each list, in the second iteration to the second items, and so on. The pairing is based only on position, so both lists must be in the same order.
 
-If one list is longer, `zip` stops at the end of the shortest one, and ignores the rest without a message. When the lengths must be equal, write `zip(items, prices, strict=True)`. Then a difference raises a `ValueError`.
+If the lists have different lengths, `zip` stops at the end of the shortest one, and the remaining items are ignored without any message. When a difference in length would indicate a mistake, write `zip(items, prices, strict=True)`. Python then raises a `ValueError`.
 
-`reversed(names)` goes from the last item to the first. It does not change the list.
+To iterate from the last item to the first, use `reversed(names)`. It does not change the list itself.
 
 ## While a condition is true
 
-`while` repeats its block as long as the condition is true. Python checks the condition before every round.
+A `for` loop needs something to iterate over. In some problems, the number of repetitions follows from the calculation itself. A `while` loop is suitable for these. It evaluates its condition, executes the block if the condition is true, and then evaluates the condition again.
+
+The following program determines how many years are needed for an amount to double at an annual interest rate of 8 per cent.
 
 <Example title="How many years to double the money?">
 
@@ -199,9 +199,11 @@ print(round(amount))
 
 </Example>
 
-Nobody knows the number of rounds in advance here, so `while` is the right choice. If you can write the same loop with `for`, prefer `for`. It cannot become endless by accident.
+Each iteration represents one year. It increases the amount by 8 per cent and counts the year. The new amount is the starting point for the next iteration. After the tenth, it exceeds 2000, the condition is false, and the loop ends. The program did not have to know the number of years in advance, since that number is the result it was looking for.
 
-A common use is to ask the user until the answer is useful. Type `abc`, and then `7`.
+If the condition is false at the beginning, the block is not executed at all.
+
+A `while` loop is also useful for repeating a question until the user gives a suitable answer. Run this program, enter `abc`, and then enter `7`.
 
 <Example title="Asking again" stdin={"abc\n7"}>
 
@@ -224,7 +226,9 @@ Booked: 7
 
 </Example>
 
-`input` is written twice here. The [walrus operator](/learn/data-types/operators/#the-walrus-operator) can remove the repetition, because it assigns and tests in one step:
+The first input is requested before the loop, because the condition needs a value to examine. If the text does not consist of digits, the block displays a message and requests another value. The loop can end only when `text.isdigit()` is true, so the conversion after the loop cannot fail for this reason.
+
+This arrangement repeats the call to `input`. The [walrus operator](/learn/data-types/operators/#the-walrus-operator) can remove the repetition, because it assigns a value and makes it available to the condition in the same expression.
 
 <Example title="Reading until quit" stdin={"rice\nmilk\nquit"}>
 
@@ -246,9 +250,11 @@ Finished
 
 </Example>
 
+Before every iteration, Python calls `input`, binds the returned text to `item`, and compares it with `"quit"`. The block is executed only if the two differ. The request for input and the test of the result are thus kept in one place.
+
 ## Endless loops
 
-If the condition never becomes false, the loop never ends.
+A `while` loop ends only if its condition eventually becomes false. If nothing in the block affects the condition, the loop continues indefinitely.
 
 ```python
 count = 1
@@ -257,27 +263,23 @@ while count <= 3:
     print(count)
 ```
 
-Nothing inside the block changes `count`, so `1 <= 3` is true for ever. The program needs `count += 1` inside the loop.
+The variable `count` remains 1, so the condition is true every time it is tested. The block should also contain `count += 1`. This is called an **endless loop**. On this site, press **Stop** to end it. In a terminal, press **Ctrl and C**.
 
-On this site, press **Stop**. In a terminal, press **Ctrl and C**.
-
-If a `while` loop does not end, ask two questions:
-
-1. Which value decides when the loop stops?
-2. Does that value change in **every** round, and in the right direction?
+When a loop does not end, identify the value that determines when it should stop. Then check that this value changes in **every** iteration and moves in the right direction. A common mistake is to change it only inside an `if` block that is not always executed.
 
 <Callout type="mistake" title="waiting for an exact decimal value">
-`while x != 1.0:` with `x += 0.1` never ends, because `x` becomes `0.9999999999999999` and then `1.0999999999999999`. Use `<`, or count with whole numbers.
+A loop with the condition `while x != 1.0:` that adds `0.1` in each iteration does not end. Because of the [limited precision of floats](/learn/data-types/numbers/#why-floats-are-not-exact), `x` changes from `0.9999999999999999` to `1.0999999999999999` and is never equal to 1.0. Use `<`, or count with integers.
 </Callout>
 
-Some loops are endless on purpose. `while True:` is common when the exit is in the middle of the block, with `break`.
+Some loops are deliberately written without an end condition. In `while True:`, the condition is always true, and the loop is ended from inside the block by the `break` statement, which is described next.
 
 ## Stopping and skipping
 
-- `break` leaves the loop immediately.
-- `continue` skips the rest of this round, and goes to the next one.
+Two statements change the normal course of a loop. The statement `break` ends the loop immediately, without processing any remaining items. The statement `continue` ends only the current iteration, and the loop proceeds to the next one.
 
 <LoopControl />
+
+The next program processes readings from a sensor. A negative value is a harmless gap in the data and should be ignored. A value above 100 indicates that the sensor has failed, so later readings cannot be trusted.
 
 <Example title="Skip and stop">
 
@@ -301,13 +303,13 @@ Sensor error, stopping
 
 </Example>
 
-`-1` is skipped. At `999` the loop ends, so `22` is never read.
+The reading of −1 reaches `continue`, so the remaining lines of the block are skipped and the loop moves on to 23. The reading of 999 reaches `break`, and the loop ends. The last value, 22, is never examined.
 
-`continue` works like a guard clause for a loop: deal with the special cases first, and keep the main work flat.
+Like a guard clause in a function, `continue` allows special cases to be handled at the beginning of the block. The main work can then be written without additional indentation.
 
 ## Else after a loop
 
-A loop can have an `else` block. It runs when the loop finishes **without** `break`. This is useful for a search.
+A search has two possible outcomes. The program finds what it is looking for and stops, or it examines every item without success. Python provides a way to handle the second outcome: a loop can have an `else` block, which is executed when the loop ends **without** `break`.
 
 <Example title="Searching for a seat">
 
@@ -328,13 +330,13 @@ No seat is free
 
 </Example>
 
-Change one `"taken"` to `"free"` and run it again. Now `break` runs, and the `else` block is skipped.
+None of the seats is free, so `break` is never executed. The loop ends because no items are left, and the `else` block runs. Change one of the values to `"free"` and run the program again. The loop now ends with `break`, and the `else` block is skipped.
 
-The word `else` is confusing here. Read it as "no break". Many developers rarely see this form, so use it only for a short search like this one. The `else` must have the same indentation as `for`, not as `if`.
+The word `else` is not a natural description of this behaviour, and it helps to read it as "if there was no break". The block must be aligned with `for` and not with `if`. Many programmers rarely encounter this form, so reserve it for short searches in which its purpose is evident.
 
 ## Nested loops
 
-A loop inside another loop runs completely for each round of the outer loop.
+The block of a loop can contain another loop. For every iteration of the outer loop, the inner loop runs from beginning to end. This is the usual way to process all combinations of two collections.
 
 <Example title="Every combination">
 
@@ -352,13 +354,15 @@ M red; M blue; M green;
 
 </Example>
 
-Two sizes and three colours give 2 × 3 = 6 rounds. The numbers grow quickly: two nested loops over 10,000 items each need 100 million rounds. If a program with nested loops is slow, a dictionary or a set can often replace the inner loop. You will see this in section 4.
+While `size` is `"S"`, the inner loop goes through all three colours. The process is then repeated for `"M"`. The empty `print()` belongs to the outer loop, so it ends the line once for each size.
 
-`break` leaves only the **inner** loop. To leave both, put the loops in a function and use `return`.
+The total number of inner iterations is the product of the two lengths, here 2 × 3 = 6. The product grows quickly. Two nested loops over 10,000 items each execute the inner block 100 million times. When such a program is slow, the inner loop can often be replaced by a lookup in a dictionary or a set, as section 4 explains.
+
+A `break` statement ends only the loop that directly contains it. To leave both loops at once, place them in a function and use `return`.
 
 ## Changing a list during a loop
 
-This program should remove all even numbers.
+A loop reads the items of a list while it runs. If the block adds or removes items of that same list, the result is often wrong. The following program is supposed to remove all even numbers.
 
 <Example title="One even number survives">
 
@@ -378,9 +382,9 @@ print(numbers)
 
 </Example>
 
-The loop remembers a position, not an item. When an item is removed, all later items move one place to the left, and the loop jumps over the next one. There is no error, only a wrong result.
+Two even numbers remain. The reason lies in how the loop keeps track of its progress. It records a **position** in the list and not a particular item. At position 1, the loop finds the number 2 and removes it. All later items move one place to the left, so the second 2 is now at position 1. The loop then continues with position 2 and never examines it. The second 4 escapes in the same way.
 
-Do not add or remove items of a list while you loop over it. Build a new list instead.
+Python reports no error, which makes the mistake difficult to notice. The reliable solution is to leave the original list unchanged and to collect the items you want to keep in a new one.
 
 <Example title="A new list">
 
@@ -401,4 +405,4 @@ print(odd_numbers)
 
 </Example>
 
-[Comprehensions](/learn/data-structures/comprehensions/) show a shorter way to write this.
+The list being read no longer changes, so every item is examined exactly once. [Comprehensions](/learn/data-structures/comprehensions/) provide a shorter notation for this pattern.

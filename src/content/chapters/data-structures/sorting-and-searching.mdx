@@ -20,13 +20,13 @@ concepts:
   - { id: searching-in-sorted-data, title: bisect }
 ---
 
-Sorting numbers is easy. Real data is different: products by price, students by marks and then by name, files by date. In Python you do not write a sorting algorithm for this. You only say **by what** to sort.
+Data is rarely useful in the order in which it arrives. A report lists students by marks, a shop displays products by price, and an attendance sheet is arranged by name. The same records may therefore need to be ordered in several different ways.
 
-[Lists](/learn/data-structures/lists/#sorting) explained the difference between `sorted`, which gives a new list, and `sort`, which changes the list. Everything in this chapter works with both.
+Python's sorting functions compare elements directly by default, and [Lists](/learn/data-structures/lists/#sorting) showed how `sorted` creates a new sorted list while `list.sort` rearranges an existing one. This chapter explains how to specify your own criteria. It then considers related tasks that do not require sorting everything, such as finding the best element or locating a position in data that is already in order.
 
 ## Sorting by a key
 
-`key` is a function. Python calls it for each item, and sorts by the results.
+Both `sorted` and `list.sort` accept an argument called `key`. Its value is a function. Python calls this function once for each element and arranges the elements according to the returned values, which are called **sort keys**.
 
 <Example title="By length and without case">
 
@@ -48,9 +48,11 @@ print(sorted(words, key=len, reverse=True))
 
 </Example>
 
-The key only decides the order. The result contains the original items, not the keys. Write the name of the function without brackets: `key=len`, not `key=len()`.
+Without a key, strings are compared by their code points, so the capitalised words come first. With `key=len`, Python compares the lengths 6, 4, 3 and 5. With `key=str.lower`, it compares the lowercase versions of the words, which produces an order that ignores capital letters.
 
-Often there is no ready function. Then write a small one with `lambda`. `lambda item: item["price"]` is a function that takes an item and gives its price. [First-Class Functions and Lambda](/learn/functions/first-class-functions/) explains it.
+The keys are used only for comparison. The result contains the original elements, which is why `"Apple"` still has its capital letter in the third line. Notice also that the function is passed without parentheses. The expression `key=len` supplies the function itself, whereas `key=len()` would try to call it immediately.
+
+There is often no existing function that extracts the required value. In that case, a small one can be written with `lambda`. The expression `lambda item: item["price"]` creates a function that accepts an item and returns its price. [First-Class Functions and Lambda](/learn/functions/first-class-functions/) explains this notation.
 
 <Example title="Sorting records">
 
@@ -73,13 +75,13 @@ bag 900
 
 </Example>
 
-Python calls the key function exactly once for each item. So even a slow key function is not a big problem.
+Dictionaries cannot be compared with each other by `<`, so sorting these records without a key would raise a `TypeError`. The key function supplies a number for each record, and numbers can be compared.
 
-To sort a dictionary by its values, sort its items: `sorted(counts.items(), key=lambda pair: pair[1])`.
+The same technique sorts a dictionary by its values. The expression `sorted(counts.items(), key=lambda pair: pair[1])` sorts the pairs and uses the second part of each as the key.
 
 ## Sorting by several fields
 
-Return a **tuple** from the key function. Tuples are compared from left to right: the second value matters only when the first values are equal.
+A single criterion does not always determine a complete order. Two students may have the same marks, and a second criterion is then required. The solution uses a property of tuples: they are compared element by element, and a later element is considered only if all the earlier ones are equal. If the key function returns a tuple, its elements act as criteria in order of importance.
 
 <Example title="By marks, then by name">
 
@@ -100,13 +102,15 @@ for name, marks in ranking:
 
 </Example>
 
-The minus sign reverses the order for the marks only, so the highest comes first. The names are still from A to Z. `reverse=True` would reverse both.
+The key for Ravi is `(-82, "Ravi")`, and the key for Meera is `(-82, "Meera")`. The first elements are equal, so the names decide, and Meera is placed first.
+
+The minus sign reverses the order of the marks. Python sorts in ascending order, and −91 is less than −82, so the highest marks come first. The option `reverse=True` would not have been suitable here, because it reverses the complete order, including the names.
 
 ## Stable sorting
 
-A minus sign works only for numbers. For text in reverse order, use another property: Python's sort is **stable**. Items with equal keys keep the order that they had before.
+The minus sign works only for numbers. A different approach is needed to sort text in descending order while another field remains ascending. It relies on the fact that Python's sorting algorithm is **stable**: elements with equal keys keep the relative order they had before sorting.
 
-So you can sort twice. Sort by the **less** important field first, and by the most important one last.
+Because of this guarantee, a list can be sorted in several steps. Begin with the **least** important criterion and end with the most important one.
 
 <Example title="City from Z to A, names from A to Z">
 
@@ -124,11 +128,11 @@ print(people)
 
 </Example>
 
-After the first sort, the names are in order. The second sort groups the cities, and does not disturb the names within a city.
+The first step arranges all the people by name. The second arranges them by city in descending order. Within each city the keys are equal, so the order established in the first step is preserved, and John still precedes Ravi. Stability is maintained even with `reverse=True`.
 
 ## Values that cannot be compared
 
-Python must be able to compare the items with each other. Text and numbers have no common order.
+Sorting requires that elements can be compared with each other. If the types have no defined order, Python raises an exception.
 
 <Example title="Mixed types" raises="TypeError">
 
@@ -142,9 +146,9 @@ TypeError: '<' not supported between instances of 'str' and 'int'
 
 </Example>
 
-Usually this means that the data was not converted when it was read. If all values are numbers in text form, use `key=int`.
+An error of this kind usually indicates that some values were not converted when the data was read. If every value represents a number, `key=int` allows the list to be sorted by numeric value. It is generally better, however, to convert the data at its source.
 
-`None` causes the same error. Decide where the missing values should go, and say it in the key:
+Missing values represented by `None` cause the same problem, since `None` cannot be compared with a number. The program has to decide where these values belong, and the key function can express the decision.
 
 <Example title="Missing values at the end">
 
@@ -159,11 +163,11 @@ print(sorted(ages, key=lambda age: (age is None, age or 0)))
 
 </Example>
 
-`age is None` is `False` for real ages and `True` for missing ones. `False` comes before `True`, so the real ages come first.
+For each age, the key is a tuple. Its first element, `age is None`, is `False` for a real age and `True` for a missing one. `False` is less than `True`, so all real ages come first. Among them, the second element determines the order. For `None`, the expression `age or 0` supplies a number so that no comparison with `None` takes place.
 
 ## The best item
 
-To find only the smallest or the largest item, you do not need to sort. `min` and `max` also accept `key`, and look at each item once.
+If only the smallest or largest element is required, sorting the entire collection is unnecessary. The functions `min` and `max` examine each element once and accept the same `key` argument.
 
 <Example title="Cheapest and longest">
 
@@ -185,11 +189,13 @@ nothing
 
 </Example>
 
-A loop over a dictionary gives the keys, and `prices.get` gives the price for a key. So the result is the **name** of the cheapest product. If several items are equally good, you get the first one. For an empty collection, `min` and `max` raise a `ValueError`, unless you give a `default`.
+Iterating over a dictionary supplies its keys, so `min` receives the names of the products. The method `prices.get` is used as the key function and returns the price for each name. The names are compared by price, and the result is a name.
+
+If several elements are equally good, the first one is returned. For an empty collection there is no element to return, and both functions raise a `ValueError`. The argument `default` specifies a value for this case.
 
 ## The best few items
 
-For the top three of a few hundred items, `sorted(items)[:3]` is fine. For the top three of a million items, sorting all of them is unnecessary work. `heapq` finds only what you need.
+The functions `min` and `max` return a single element. To obtain the three best, `sorted(items)[:3]` is simple and entirely adequate for small collections. For a very large one, it arranges all the elements although only three are needed. The module `heapq` provides functions that avoid this unnecessary work.
 
 <Example title="Top two">
 
@@ -209,7 +215,9 @@ print(heapq.nsmallest(1, sales, key=lambda item: item[1]))
 
 </Example>
 
-The module also helps when new items arrive all the time, and you always need the smallest one next, for example a list of tasks with priorities. `heappush` adds an item, and `heappop` takes out the smallest.
+The functions `nlargest` and `nsmallest` accept the number of elements, the collection and an optional key. They return a list, with the best element first.
+
+The name of the module refers to a **heap**, a list whose elements are arranged so that the smallest is always at the beginning. This arrangement is much less strict than complete sorting, and it can be maintained at low cost when elements are added or removed. A heap is therefore suitable when new elements arrive continually and the smallest one is needed next, as with tasks that have different priorities.
 
 <Example title="Most urgent task first">
 
@@ -234,11 +242,15 @@ while tasks:
 
 </Example>
 
-Use only these functions to change such a list. If you print `tasks` directly, it does not look fully sorted, and this is normal.
+The function `heappush` adds an element and restores the arrangement, and `heappop` removes and returns the smallest. The tasks are tuples, so they are compared by their first element, the priority. They are retrieved in order of priority, although they were added in a different order.
+
+Only the first element of a heap has a guaranteed position. If you display the list, the others may appear in an unexpected order. Modify the list only with the functions of the module, since a direct change could destroy the arrangement.
 
 ## Searching in sorted data
 
-`x in items` checks the items one by one. If a list is **already sorted**, there is a faster way: look in the middle, decide which half is right, and repeat. This is called **binary search**. For a million items, it needs about 20 steps. The module `bisect` does it.
+The expression `x in items` compares `x` with one element after another. If a list is already sorted, a far more efficient method is available. **Binary search** examines the element in the middle, determines in which half the value must lie, and repeats the process with that half. Each step halves the number of remaining elements, so about 20 steps are sufficient for a million.
+
+The module `bisect` implements this method. Its function `bisect` does not test for presence. It returns the position at which a value would have to be inserted to keep the list in order. This is particularly useful for assigning values to ranges.
 
 <Example title="Finding a grade">
 
@@ -261,14 +273,14 @@ for marks in [20, 50, 89, 95]:
 
 </Example>
 
-`bisect` gives the position where the new value would go, **after** all values that are less than or equal to it. For 50, two limits are less than or equal: 35 and 50. So the position is 2, and `grades[2]` is `C`.
+The list `limits` contains the lowest marks required for the grades D, C, B and A. For 50 marks, two limits are less than or equal to the value, so the insertion position is 2, and `grades[2]` is `"C"`. There is one more grade than there are limits, because the marks below the first limit form a range of their own.
 
-If a value equal to a limit should belong to the lower group, use `bisect_left`. It gives the position **before** equal values.
+If a value is equal to an existing element, `bisect` returns the position **after** it. The function `bisect_left` returns the position **before** it, which would assign marks exactly at a limit to the lower grade.
 
-`insort(items, x)` inserts a new item at the correct place, so that the list stays sorted.
+The module also provides `insort`, which inserts a value at the correct position. Finding the position is fast, but the insertion still has to move all the following elements, as explained in [the cost of list operations](/learn/data-structures/lists/#the-cost-of-list-operations).
 
 <Callout type="mistake" title="bisect on an unsorted list">
-`bisect` does not check whether the list is sorted. If it is not, you get a wrong position, without any error.
+The functions in `bisect` assume that the list is sorted and do not verify it. If it is not, they return an incorrect position without raising an exception.
 </Callout>
 
-If you only want to know whether a value is present, a [set](/learn/data-structures/sets/) is simpler and faster. Use `bisect` for ranges and positions: the first date after today, or the grade for a number of marks.
+If you need to know only whether a value is present, a [set](/learn/data-structures/sets/) is simpler and faster. Binary search is appropriate for questions about position, such as the first date after today or the grade that corresponds to a mark.

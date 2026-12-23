@@ -20,13 +20,15 @@ concepts:
   - { id: which-wrapper-fits, title: "Comparing the patterns" }
 ---
 
-Your shop has started using a second courier. The old courier expects grams. The new one expects kilograms and a destination code. Must every checkout page know which courier is in use?
+A shop has been working with one courier, whose software expects the weight of a parcel in grams. It now adds a second courier, whose software expects kilograms and a destination zone. If every part of the shop's program had to distinguish between the two, each new courier would require changes in many places.
 
-A **design pattern** is a named solution to a recurring design problem. A **creational** pattern deals with how you make objects. A **structural** pattern deals with how objects fit together. The names help you discuss a design, even when the Python solution takes just a few lines.
+Problems of this kind occur in many programs, and proven solutions to them have been given names. A **design pattern** is a named solution to a recurring design problem. **Creational** patterns concern the way objects are created, and **structural** patterns concern the way they are combined.
+
+Many of the well-known patterns were first described for languages in which functions could not be used as freely as in Python. In Python, they often require only a few lines, and some are unnecessary because the language already provides a solution. The names are still valuable, because they allow programmers to discuss a design briefly and precisely. This chapter presents the most common patterns and also explains when a simpler solution is sufficient.
 
 ## A function that chooses
 
-A **factory** creates and returns an object. A factory function is useful when several callers would otherwise repeat the same choice and preparation.
+If objects of different classes can be used for the same purpose, the program must decide somewhere which class to use. A **factory** is a function or method that makes this decision, creates the object and returns it.
 
 <Example title="Choose a way to deliver the parcel">
 
@@ -64,13 +66,15 @@ courier 120
 
 </Example>
 
-The checkout needs only `fee(grams)`. The factory knows which services exist and how to initialise them. A wrong name gets a clear error. A default that silently chose free pickup could lose money.
+Both classes have a method `fee` with the same parameter. The code in the loop can therefore use either object without knowing its class. Only the function `delivery` knows which classes exist and which arguments they need. If a further method of delivery is added, only this function has to be extended.
 
-If you already know the class and all its arguments, just call the class. A function whose only job is to repeat the constructor call has little to offer.
+For an unknown name, the factory raises an exception. If it returned `Pickup` as a default, a spelling mistake would result in free delivery, and the shop would lose money without noticing it.
+
+A factory is useful only if it makes a decision or performs some preparation. If the class and its arguments are already known, call the class directly.
 
 ## Another way to make the same object
 
-Sometimes the choice is about the **input format**. A parcel always stores its weight in grams. The warehouse also sends lines such as `"P42,1200"`.
+In some cases, the class is always the same, but the data is available in different forms. The class `Parcel` stores a code and a weight in grams. The warehouse, however, supplies lines of text such as `"P42,1200"`. A [class method](/learn/oop/attributes-and-methods/) can provide an additional way to create objects from them.
 
 <Example title="Create a parcel from a line">
 
@@ -100,13 +104,15 @@ Parcel(code='P42', grams=1200)
 
 </Example>
 
-The [class method](/learn/oop/attributes-and-methods/) gives this second constructor a name. `cls` is the class on which the method was called. A subclass with a compatible constructor can reuse the method and receive its own type.
+Both expressions create equal objects. The name `from_line` documents the format that is expected, and the initialiser of the class remains simple. The standard library uses the same technique, for example in `date.fromisoformat`.
 
-Here the format has exactly two fields and no quoting. For a proper CSV file use the [csv module](/learn/files/json-csv-toml/).
+The parameter `cls` refers to the class on which the method was called. If a subclass uses the inherited method, it therefore creates an object of the subclass, provided that its initialiser accepts the same arguments.
+
+The example assumes that each line has exactly two fields without quotation marks. For real CSV files, use the [csv module](/learn/files/json-csv-toml/#csv).
 
 ## One shared object
 
-A **Singleton** is a design that restricts a class to one instance and gives callers a shared way to reach it. Often the actual need is much simpler. Several modules need the same settings in one running program.
+Several parts of a program may need access to the same settings. In some languages, a **Singleton** is used for this purpose, a class of which only one instance can exist. In Python, a module is usually sufficient, because an imported module is itself a single, shared object.
 
 <Example title="Two imports of one settings module">
 
@@ -136,7 +142,7 @@ True
 
 </Example>
 
-Python normally reuses a module already imported under the same name. [How Imports Are Found](/learn/modules/import-system/#the-memory-of-imports) explains the module cache. A separate process has its own interpreter and can have a separate copy.
+Both `checkout.py` and `main.py` import `delivery_settings`. The comparison with `is` confirms that they refer to the same module object. Python executes the file only at the first import and then stores the module in a [cache](/learn/modules/import-system/#the-memory-of-imports), from which later imports are served. This applies within one running program. Another process has its own modules.
 
 <Callout type="mistake" title="one set of rates for every shop">
 If shops can have different rates, a shared dictionary lets one shop's changes affect another. Pass the rates to the checkout instead. A shared module is convenient for constants. Shared mutable state needs a reason.
@@ -144,7 +150,7 @@ If shops can have different rates, a shared dictionary lets one shop's changes a
 
 ## Building in steps
 
-A **Builder** collects choices over several steps and produces the finished object at the end. First ask whether the caller already knows all the choices.
+A **Builder** collects information in several steps and creates the finished object at the end. In some languages, it is used mainly because a call with many optional arguments would be difficult to read. Python has keyword arguments for this purpose.
 
 <Example title="One call with named options">
 
@@ -168,9 +174,9 @@ Label(address='Pune', express=False, fragile=True)
 
 </Example>
 
-The [keyword arguments](/learn/functions/function-arguments/#keyword-only-parameters) make the choices clear. Adding `set_address`, `set_express` and `set_fragile` would make a simple call longer.
+The option `kw_only=True` requires every argument to be passed with its name. The [keyword arguments](/learn/functions/function-arguments/#keyword-only-parameters) make the call self-explanatory, and options that are not mentioned keep their default values. A builder with methods such as `set_address` and `set_express` would only make the program longer.
 
-Now suppose a packing desk scans one parcel at a time. The dispatch list is ready only after the last scan. Each completed list must stay unchanged even when more parcels are scanned.
+A builder is useful if the information really becomes available gradually. At a packing desk, parcels are scanned one after another, and the dispatch list is complete only after the last. Lists that have already been issued must not change when further parcels are scanned.
 
 <Example title="Build a dispatch list over several scans">
 
@@ -206,11 +212,13 @@ print(desk.build())
 
 </Example>
 
-The builder holds unfinished work. `build` checks that a dispatch is possible and returns a snapshot. For a large dispatch list, keep a set alongside the list for [fast membership checks](/learn/performance/faster-python/).
+The object `desk` contains the unfinished list. Each scan is checked for duplicates, and `build` verifies that there is at least one parcel. The method returns a tuple, which is an independent and immutable copy. The list `first` therefore still contains two parcels after the third has been scanned.
+
+The membership check in a list becomes slow when there are many parcels. For long lists, maintain an additional set for [fast membership checks](/learn/performance/faster-python/#one-set-for-the-whole-report).
 
 ## Fitting an existing service
 
-An **Adapter** gives an existing object the interface a caller expects. This solves the courier problem. Our checkout calls `fee(grams)`. The new service offers `quote(zone, kilograms)` and charges for each started kilogram.
+The introduction described a courier whose interface does not match the rest of the program. The checkout calls `fee(grams)`, whereas the new service offers `quote(zone, kilograms)` and charges for every kilogram that has been started. An **Adapter** is an object that stands between the two and translates one interface into the other.
 
 <Example title="Keep the checkout in grams">
 
@@ -243,11 +251,13 @@ print(service.fee(1001))
 
 </Example>
 
-The adapter stores the zone, converts the unit and calls the right method. All three decisions stay in one place. Check both sides of a boundary such as 1,000 grams. A conversion that rounds down would make the second result wrong.
+The adapter offers the method `fee` that the checkout expects. Internally, it rounds the weight up to whole kilograms, adds the zone, and calls the method of the new service. Neither the checkout nor the class `NewCourier` had to be changed. The latter is important if the class belongs to an external library.
+
+The two calls test a critical point. A parcel of 1,000 grams counts as one kilogram, and one of 1,001 grams as two. If the conversion rounded down, the second result would be wrong. Conversions of units and rounding are common sources of mistakes in adapters, so test the values around each limit.
 
 ## One call for several steps
 
-A **Facade** gives callers a simpler way to use several parts of a system. A dispatch clerk wants to book a parcel and get the label. The clerk should not have to know the order of the calls.
+Some tasks require several operations in a particular order. To dispatch a parcel, for example, the address must be checked, the parcel booked with the courier, and a label created from the resulting tracking number. If this sequence were repeated in several places, steps could be omitted or exchanged. A **Facade** offers a single, simple operation for the whole sequence.
 
 <Example title="One operation for the dispatch desk">
 
@@ -282,11 +292,13 @@ IN-P42 to Kochi
 
 </Example>
 
-The facade checks the address before booking. If label printing can fail **after** a real booking, keep the tracking number so the clerk can try printing again without booking twice. A single method call does not make several operations succeed or fail together.
+The caller needs only `prepare` and does not have to know the steps behind it. The address is checked before the parcel is booked, so that an invalid address does not result in an unnecessary booking.
+
+A facade simplifies the call but does not turn the steps into a single unit. If the label cannot be printed **after** the booking, the parcel has nevertheless been booked. The program should therefore store the tracking number, so that the label can be printed again without a second booking.
 
 ## Adding behaviour
 
-A **Decorator** wraps an object and offers the same operations with some extra behaviour. A parcel can have a normal delivery fee plus an optional insurance charge.
+A **Decorator**, as a design pattern, is an object that wraps another, offers the same operations and adds something to them. In the following example, insurance is added to a delivery service for an additional charge.
 
 <Example title="Add insurance to an existing service">
 
@@ -317,13 +329,13 @@ print(insured.fee(500))
 
 </Example>
 
-The caller still uses `fee`. It can wrap a different delivery service in exactly the same way. The original object remains available for customers who decline insurance.
+The class `Insured` has the same method `fee` as the service it wraps. It delegates the calculation to the original object and adds 15. Because it relies only on the method `fee`, it can be combined with any delivery service, and a separate insured version of every class is unnecessary. The original object is not modified.
 
-A [Python decorator](/learn/decorators-context-managers/decorators/) is the language feature written with `@`. It applies a callable when a function or class is defined. It can implement wrapping, but it can also do something else, such as [register a plugin](/learn/patterns/behavioural-patterns/). The object above uses the design pattern without any `@` syntax.
+The pattern must be distinguished from the [decorators of Python](/learn/decorators-context-managers/decorators/), which are written with `@`. The language feature passes a function or class to a callable at the time of its definition and replaces it with the result. It can be used to wrap a function, but also for other purposes, such as the [registration of a plugin](/learn/patterns/behavioural-patterns/#register-a-plugin). The example uses the pattern without the `@` syntax.
 
 ## Controlling access
 
-A **Proxy** stands in for another object and controls when the caller reaches it. For example, a rate table may be expensive to load. There is no need to load it for a customer who never asks for a quote.
+A **Proxy** also offers the same operations as the object behind it, but its purpose is to control access. One application is to postpone an expensive operation until it is really needed. In the next example, a table of rates takes a long time to load, and many customers never request a price.
 
 <Example title="Load the table on the first request">
 
@@ -362,9 +374,13 @@ Loading rates
 
 </Example>
 
-The proxy and the real table both offer `lookup`. Only the first lookup pays for loading. The caller also finds out about a loading error later. If every run requires the table, loading it at start-up may give a clearer failure.
+The message `Ready` appears before `Loading rates`, which shows that creating the proxy does not load the table. The first call of `lookup` creates the real object, and the second uses the one that already exists.
+
+A postponed operation also postpones its errors. If the table is missing, the program discovers this only when the first customer asks for a price. If the table is needed in every run anyway, it is better to load it at the start.
 
 ## Which wrapper fits
+
+Four of the patterns in this chapter place an additional object in front of others. Their code can look very similar. They differ in their purpose.
 
 <Compare label="What does the caller need?">
 
@@ -377,4 +393,4 @@ The proxy and the real table both offer `lookup`. Only the first lookup pays for
 
 </Compare>
 
-Two wrappers can look almost identical in code. Ask why the extra object exists. If the only change you need is to rename a method in your own class and all its callers are easy to update, rename it directly.
+Before using one of them, establish what the additional object is needed for. Each layer makes a program longer and its flow more difficult to follow. If a method in your own class merely has an unsuitable name and all its callers can easily be changed, rename the method. An adapter would be unnecessary.

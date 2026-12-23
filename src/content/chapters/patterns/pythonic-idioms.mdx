@@ -23,7 +23,7 @@ concepts:
   - { id: when-a-function-is-enough, title: "Common anti-patterns" }
 ---
 
-Which version would you prefer to correct if a student reported a missing mark?
+The same task can usually be programmed in several ways that produce identical output but differ in how easily they can be read, checked and corrected. The following program prints a class register twice, using two different loops.
 
 <Example title="Two ways to print the register">
 
@@ -46,19 +46,21 @@ for number, (name, mark) in enumerate(rows, start=1):
 
 </Example>
 
-The second loop gives names to the parts of each row. You can see what the zero stands for without looking up the format of the register.
+To understand the first loop, a reader must know that `rows[i][0]` is a name and `rows[i][1]` is a mark. The second loop states this directly. If a student reports a missing mark, the second version is easier to examine, because every value has a name.
+
+This chapter collects the forms that experienced Python programmers use for common tasks. Most of the individual features were introduced in earlier chapters. The emphasis here is on when to choose each of them and on the mistakes that a careless choice can cause.
 
 ## What makes code Pythonic
 
-An **idiom** is a familiar way of expressing an idea in a language. Python programmers recognise `for item in items` immediately. Code that makes good use of such conventions is often called **Pythonic**.
+An **idiom** is a customary way of expressing something in a language. A Python programmer recognises `for item in items` immediately and does not have to analyse it. Code that makes appropriate use of such forms is described as **Pythonic**.
 
-The [Zen of Python](https://peps.python.org/pep-0020/) is a short collection of ideas by Tim Peters. You can read it by typing `import this` in a fresh interpreter. One line is particularly useful during a review. "Readability counts."
+The [Zen of Python](https://peps.python.org/pep-0020/) by Tim Peters summarises the ideas behind the language in a series of short statements. It is displayed when `import this` is executed in a new interpreter. The statement most often quoted is "Readability counts."
 
-For the register, removing the index calculations made the loop easier to read. Combining the whole report into one long expression would make it harder. Judge a change by what the next reader has to work out.
+Short code is not automatically Pythonic. In the register example, removing the index made the loop easier to read. Compressing the whole program into a single expression would have the opposite effect. The relevant measure is how much a reader has to work out in order to understand the code.
 
 ## Give the parts names
 
-**Unpacking** assigns items from an iterable to several names. Use `enumerate` when you need a position as well as the item. You can choose the first number to match the original data.
+[Unpacking](/learn/data-structures/tuples-and-unpacking/) assigns the elements of an iterable to separate names. The function `enumerate` supplies a number together with each element, and its argument `start` determines the first number. The two are often combined, as in this program that searches for missing marks.
 
 <Example title="Find the line in the original file">
 
@@ -76,11 +78,13 @@ Line 4: missing mark for Mira
 
 </Example>
 
-The heading took line 1, so the first record belongs to line 2. Unpacking also checks the shape of a row. A third field would raise `ValueError`. If extra fields are expected and irrelevant, write `name, mark, *rest = row`.
+The data comes from a file whose first line contains the column headings, so the first record is on line 2. With `start=2`, the message refers to the line that a user sees in an editor. The parentheses in `line, (name, mark)` correspond to the structure of the values: `enumerate` supplies a pair whose second element is itself a pair.
+
+Unpacking also checks the number of elements. A row with three fields would raise a `ValueError` and thus reveal an unexpected format. If additional fields are permitted and not needed, `name, mark, *rest = row` collects them in a list.
 
 ## Reading two inputs together
 
-Use `zip` when items belong together by position. It also works when the inputs are iterators with no length or index.
+If two sequences belong together by position, `zip` combines them into pairs. It accepts any iterables, including iterators that have no length and cannot be indexed.
 
 <Example title="A missing entry in the marks file">
 
@@ -102,7 +106,9 @@ Check the number of marks
 
 </Example>
 
-Ordinary `zip` stops with the shorter input. That is useful when comparing neighbours with `zip(values, values[1:])`. For the register it silently loses Mira. Use `strict=True` when the lengths must agree.
+By default, `zip` stops at the end of the shortest input and ignores the remaining elements of the others. In the first call, Mira disappears from the result without any indication that something is wrong. With `strict=True`, available since Python 3.10, a difference in length raises a `ValueError`.
+
+Use `strict=True` whenever the inputs are supposed to have the same length. The default behaviour is appropriate if the lengths differ intentionally, as in `zip(values, values[1:])`, which combines each element with its successor.
 
 <Callout type="mistake" title="finding out too late">
 The length check happens as you read the pairs. If you send a message in the loop, some messages may already have gone out when the error occurs. Validate the whole batch first when a partial result would cause trouble.
@@ -110,7 +116,7 @@ The length check happens as you read the pairs. If you send a message in the loo
 
 ## Missing and empty values
 
-A truth test answers a particular question. For a list, `if names` asks whether there is at least one name. For a mark, `if mark` rejects both zero and `None`.
+Python allows any object to be used as a condition. This makes tests such as `if names` very concise, but the [truth value](/learn/data-types/none-truthiness-conversion/) of an object does not always answer the intended question. For a list, the test determines whether there is at least one element. For a mark, `if mark` rejects not only `None` but also the valid mark 0.
 
 <Example title="A zero is still a mark">
 
@@ -129,7 +135,9 @@ Mira Absent
 
 </Example>
 
-`get` uses the default only if the key is missing. If Mira's entry is present with value `None`, the call gives `None`. Decide whether that means absent, awaiting a result or an error.
+Ravi has a mark of zero, and it is displayed correctly. The method `get` returns the default value only if the **key** is missing, and Mira does not occur in the dictionary at all.
+
+If the dictionary contained an entry for Mira with the value `None`, `get` would return `None` and not `"Absent"`. A program should define what such an entry means, for example that the result is still awaited. The following table shows which expression corresponds to which question.
 
 <Compare label="Choose the question you mean">
 
@@ -144,7 +152,7 @@ Mira Absent
 
 ## Grouping as you go
 
-`get` leaves the dictionary alone. `setdefault` inserts the default when the key is absent and returns the value now stored under that key.
+A common task is to divide records into groups, with one list for each group. When the first record of a group is processed, its list does not exist yet. The method `setdefault` handles this case. If the key is missing, it inserts the given default value. In either case, it returns the value that is now stored under the key.
 
 <Example title="One list for each class">
 
@@ -164,13 +172,13 @@ print(classes)
 
 </Example>
 
-Try replacing `setdefault` with `get`. Each new name goes into a temporary list and the dictionary stays empty.
+For Asha, the key `"A"` is missing, so an empty list is inserted, and the name is appended to it. For Mira, the existing list is returned. If `get` were used in place of `setdefault`, the name would be appended to a temporary list that is never stored, and the dictionary would remain empty.
 
-Both methods evaluate the default argument before the call. In `prices.get(code, fetch(code))`, the fetch runs even for a known code. For an expensive calculation, check the key first. For repeated grouping, [defaultdict](/learn/data-structures/collections-and-choosing/) can create the list only when needed.
+With both methods, the default value is an ordinary argument and is evaluated **before** the method is called. In `prices.get(code, fetch(code))`, the function `fetch` is therefore executed even if the price is already known. If obtaining the default is expensive, check for the key first. If a program groups data in many places, [defaultdict](/learn/data-structures/collections-and-choosing/) creates the lists automatically.
 
 ## Try the operation
 
-**EAFP** is short for "easier to ask forgiveness than permission". Try an operation and handle the specific failure you expect. A separate check can easily disagree with the real operation.
+When an operation may fail, a program can check the conditions beforehand, or it can perform the operation and handle the exception. The second approach is common in Python and is known as **EAFP**, "easier to ask forgiveness than permission". Its main advantage is that no separate check is needed, which might differ from the rules of the operation itself.
 
 <Example title="Let the conversion decide">
 
@@ -194,13 +202,15 @@ None
 
 </Example>
 
-`isdigit` would reject a valid negative adjustment. The conversion already knows the rules. Keep the `try` small. Catching `Exception` around the entire import could hide a spelling mistake or an unrelated failure.
+The function relies on `int` to determine which texts are valid. A check with `text.isdigit()` would seem equivalent but would reject both `" 15 "` and `"-3"`, although `int` accepts them.
 
-If an adjustment must be between −10 and 10, check the range after conversion. Python cannot infer this rule from `int`. See [Exception Practices](/learn/exceptions/exception-practices/#ask-first-or-try-first) for when to check first.
+The `try` block should contain only the operation that is expected to fail, and the `except` clause should name the specific exception. If `except Exception` surrounded a large block, it would also conceal programming mistakes such as a misspelled name.
+
+The conversion verifies only that the text represents an integer. If an adjustment must be between −10 and 10, this rule has to be checked separately afterwards. [Exception Practices](/learn/exceptions/exception-practices/#ask-first-or-try-first) describes situations in which checking first is preferable.
 
 ## Ask for the operation you need
 
-Suppose a report can go to a file or into a message. The part that writes the report only needs a `write` method. This is [duck typing](/learn/oop/abstract-classes-and-protocols/#duck-typing).
+A function should require no more of its arguments than it actually uses. A function that writes a line of a report needs an object with a method `write`. Whether this object is a file is unimportant. This principle is known as [duck typing](/learn/oop/abstract-classes-and-protocols/#duck-typing).
 
 <Example title="Use the same writer twice">
 
@@ -231,11 +241,13 @@ Asha: 80
 
 </Example>
 
-The function leaves the output open. The caller who opened the file uses [with](/learn/decorators-context-managers/context-managers/) to close it even on an error. The caller who created the message can still read it afterwards.
+The function `write_result` is used first with a `StringIO` object, which stores text in memory, and then with a real file. It does not check the type of `output`, so it works with both. This also makes it easy to test, since no file is required.
+
+The function does not close the object it receives. The responsibility remains with the code that opened it, which uses a [`with` statement](/learn/decorators-context-managers/context-managers/) so that the file is closed even if an exception occurs. If the function closed its argument, the first caller would be unable to read the text from memory afterwards.
 
 ## Choose a loop or an expression
 
-A comprehension works well when each input gives one clear result and the filter is short. A generator expression is useful when the next operation can consume items one at a time.
+A [comprehension](/learn/data-structures/comprehensions/) is suitable if a new collection is to be created and each element results from a simple expression. A [generator expression](/learn/iterators-generators/generators/) is appropriate if the values are passed directly to a function that processes them one at a time.
 
 <Example title="A list for display and a check for the teacher">
 
@@ -255,11 +267,13 @@ True
 
 </Example>
 
-`passed` holds the names for later use. `any` can stop at Ravi. For several steps or a separate action for every student, use a loop. A comprehension such as `[print(name) for name in passed]` creates a list of `None` values just to print the names.
+The list `passed` is stored because its names will be needed later. For the second question, no list is necessary. The function `any` requests one value after another and stops at Ravi, whose mark is below 40.
+
+If an iteration consists of several steps, or if its purpose is to perform an action and not to create values, use an ordinary loop. The comprehension `[print(name) for name in passed]` works, but it creates a list of `None` values that nobody needs, and it misleads readers who expect a comprehension to calculate something.
 
 ## When a function is enough
 
-An **anti-pattern** is a recurring solution that tends to cause problems. One example when moving from Java is creating a class for every group of functions, even when an instance has nothing to remember.
+An **anti-pattern** is a common solution that tends to create more problems than it solves. One example is the habit, brought from some other languages, of placing every function in a class. In Python, a function can be defined directly in a module.
 
 <Example title="A module can hold the function">
 
@@ -279,6 +293,8 @@ print([result(mark) for mark in [None, 0, 40]])
 
 </Example>
 
-A caller can import `result` directly. A `ResultManager` with one static method would give the caller another name to learn. Similarly, an ordinary attribute often replaces a pair of methods that only get and set it. If later you need validation, a [property](/learn/oop/properties/) can keep the same public name.
+Other modules can import `result` and call it. A class `ResultManager` with a single static method would add a further name without any benefit, because its instances would have no data to store.
 
-Do use a class when the data and operations belong together. A register that remembers marks over many calls and prevents duplicate entries has a reason to exist. [Clean Code and Design Principles](/learn/patterns/clean-code/) looks at how much work to give it.
+The same applies to methods that only read or assign an attribute. In Python, an attribute can be accessed directly. If a check becomes necessary later, a [property](/learn/oop/properties/) can add it without any change to the code that uses the attribute.
+
+A class is appropriate if data and the operations on it belong together. A register that stores marks over a period of time and prevents duplicate entries is a good example. The next chapter, [Clean Code and Design Principles](/learn/patterns/clean-code/), discusses how much responsibility a function or class should have.

@@ -20,7 +20,9 @@ concepts:
   - { id: reviewing-a-change, title: "Refactoring smells" }
 ---
 
-A school changes its pass mark. A week later it changes the format of the result message. Why do both changes need an edit to the same function?
+A program that produces the correct output is not necessarily finished. Requirements change, and someone has to find the relevant code, understand it and modify it without damaging anything else. The effort this takes depends largely on how the code is organised.
+
+Suppose a school changes its pass mark, and a week later the wording of its result message. The two decisions have nothing to do with each other, but in the following program both require a change to the same function.
 
 <Example title="One function with two reasons to change">
 
@@ -45,23 +47,27 @@ Asha passed
 
 </Example>
 
-The output is correct. Before changing the code, keep a small example like this one. **Refactoring** means changing the structure of working code while preserving its observable behaviour. Changing the pass mark is a separate step.
+The output is correct, but the code is difficult to understand. The names `process`, `d` and `f` reveal nothing about the purpose, the number 40 is not explained, and the rule for passing is mixed with the output of the message.
+
+This chapter improves the program step by step and introduces the principles behind the changes. Changing the structure of a program without changing its observable behaviour is called **refactoring**. A small example with a known result, such as this one, makes it possible to verify that the behaviour has remained the same. An actual change to the rules, such as a new pass mark, should be made separately.
 
 ## Names that carry information
 
-Which name tells you most about `40` here? `limit` could mean a class size or a fee. `pass_mark` tells you what the comparison means. Likewise, `marks_by_name` explains both sides of the dictionary.
+A good name describes the meaning of a value and not just its type. For the number 40, `limit` would be ambiguous, since it could also refer to the size of a class or an amount of money. The name `pass_mark` explains the comparison in which it is used. Similarly, `marks_by_name` describes both the keys and the values of a dictionary.
 
-[PEP 8](https://peps.python.org/pep-0008/) is the usual Python style guide. A **PEP** is a Python Enhancement Proposal. Some PEPs describe conventions.
+In addition to the choice of words, there are conventions for the form of names. They are described in [PEP 8](https://peps.python.org/pep-0008/), the style guide for Python code. A **PEP**, or Python Enhancement Proposal, is a document that proposes or describes a feature or convention of Python.
 
-- Use lower case with underscores for functions and variables, as in `write_results` and `amount_paise`.
-- Use capitalised words for classes such as `MarkSheet`. Use capitals and underscores for module constants such as `PASS_MARK`.
-- Indent with four spaces. Keep imports near the top. Follow the surrounding project's conventions when editing existing code.
+- Functions and variables are written in lower case with underscores, such as `write_results` or `amount_paise`.
+- Classes are written with capitalised words, such as `MarkSheet`. Constants in a module are written in capitals, such as `PASS_MARK`.
+- Code is indented by four spaces, and imports are placed at the beginning of the file.
 
-A short name can be clear in a short calculation. `x` and `y` are useful coordinates. `x` is a poor name for a delivery charge.
+These are conventions and not rules of the language. Their benefit lies in consistency. When you modify an existing project, follow the style already used there.
+
+A name does not have to be long. In a calculation with coordinates, `x` and `y` are perfectly clear. For a delivery charge, `x` would be a poor choice. As a guideline, the larger the part of the program in which a name is used, the more descriptive it should be.
 
 ## How large should a function be
 
-Look for a part that you can name, explain and use on its own. The pass rule is such a part.
+There is no ideal number of lines for a function. It is more useful to ask whether a part of it can be named, described and used independently. In the school program, the rule for passing is such a part.
 
 <Example title="Separate the decision from the writing">
 
@@ -92,11 +98,13 @@ False True False
 
 </Example>
 
-The boundary of 40 is easy to check without making a file. A new wording affects only `write_passes`. This is a better guide to function size than a fixed number of lines. If you have to jump through five one-line functions to read a simple calculation, put the related steps back together.
+The function `passed` contains only the rule, and `write_passes` only the output. Each of the two changes described at the beginning now affects exactly one function. The limit of 40 can be checked with a simple call, as the last line shows, without creating a file.
+
+The division of functions can also be taken too far. If a reader has to jump between five functions of one line each to understand a simple calculation, the program has become harder to follow. In that case, combine the steps that belong together.
 
 ## What to explain
 
-A useful comment records a reason that the next reader cannot find in the expression. A **docstring** is the string at the beginning of a module, class or function that documents how to use it.
+Code shows **what** a program does. It often cannot show **why**. This is the purpose of comments. A **docstring**, by contrast, is addressed to those who use a function. It is the string at the beginning of a module, class or function and describes how it is to be used.
 
 <Example title="The rule for a late return">
 
@@ -124,17 +132,19 @@ Return the fee in rupees for a non-negative number of late days.
 
 </Example>
 
-[PEP 257](https://peps.python.org/pep-0257/) describes docstring conventions. Use a brief summary on the first line. For a longer explanation, leave a blank line after the summary. Mention units, side effects and exceptions when they affect the caller.
+The docstring states the unit of the result, the meaning of the argument and the exception that may be raised. A user of the function does not need to read its body. The conventions for docstrings are described in [PEP 257](https://peps.python.org/pep-0257/). The first line contains a short summary. If more follows, it is separated by a blank line.
 
-A comment saying "subtract one" would repeat the code. The reason for the extra day helps a future maintainer decide whether to keep it.
+The comment explains why one day is subtracted: the library needs a day to empty the return box. This reason cannot be derived from the expression, and without it, someone might later "correct" the calculation. A comment such as "subtract one" would only repeat the code and provide no additional information.
+
+Comments must be updated together with the code. An outdated comment is worse than none, because it is misleading.
 
 ## One place for a rule
 
-**DRY** stands for "Don't Repeat Yourself". Keep one authoritative definition of a rule. If the report and the admission form both need the same pass rule, call `passed` from both.
+If the same rule is written in several places, a change can easily miss one of them, and the parts of the program then contradict each other. The principle **DRY**, "Don't Repeat Yourself", recommends that every rule be defined in only one place. If both the report and the admission form need to know whether a student has passed, both should call `passed`.
 
-Two similar expressions can also describe independent rules. A minimum pass mark of 40 and a minimum attendance of 40 days might change separately. Giving them a common constant called `MINIMUM` would connect two unrelated decisions.
+The principle concerns knowledge and not the appearance of code. Two identical expressions may represent independent rules. If the minimum mark is 40 and the minimum attendance happens to be 40 days, a common constant `MINIMUM` would be a mistake. When one of the values changes, the other would change with it.
 
-**YAGNI** stands for "You Aren't Gonna Need It". Avoid building features only because you might want them later. If the school prints one report, start with a function. Wait for a second format before deciding what the formats share.
+The principle **YAGNI**, "You Aren't Gonna Need It", warns against the opposite error, which is preparing for requirements that do not exist yet. If the school needs one report, write a function for that report. When a second format is actually required, it will be much clearer what the two have in common.
 
 <Callout type="mistake" title="an option for every new request">
 A call such as `report(rows, True, False, True)` is hard to review. Give the options [keyword-only names](/learn/functions/function-arguments/#keyword-only-parameters). If the options select completely different jobs, consider separate functions.
@@ -142,9 +152,9 @@ A call such as `report(rows, True, False, True)` is hard to review. Give the opt
 
 ## Composition and inheritance
 
-With **inheritance**, a subclass takes behaviour from a parent class. It must also meet the expectations of code that uses the parent. With **composition**, an object keeps another object and asks it to do part of the work.
+There are two common ways for a class to use the abilities of another. With [inheritance](/learn/oop/inheritance/), a subclass adopts the behaviour of its parent class. It should then be possible to use it wherever the parent is expected. With **composition**, an object stores a reference to another object and delegates part of its work to it.
 
-A report needs a way to send a message. Making `Report` a subclass of `EmailSender` would also suggest that a report can be used anywhere an email sender is expected. Instead, give the report a sender.
+Suppose a report is to be sent as a message. If `Report` were a subclass of `EmailSender`, this would state that a report **is** an email sender, which is not meaningful. A report **uses** a sender, so composition is appropriate.
 
 <Example title="Change the sender without changing the report">
 
@@ -177,13 +187,15 @@ print(box.messages)
 
 </Example>
 
-`Report` needs only `send(text)`. The mailbox can be replaced by a sender that queues messages for delivery. A single sender can also serve several reports.
+The class `Report` requires only that its sender has a method `send`. In the example, the messages are stored in a list. In the real application, the same report could work with an object that sends emails, and one sender could be shared by several reports.
 
-Use [inheritance](/learn/oop/inheritance/) when each child can genuinely stand in for the parent and shared behaviour belongs there. For example, different kinds of account can share a balance calculation if they all follow the same rules. Prefer composition when two features vary independently, such as the report format and the delivery method.
+Composition is particularly advantageous if two properties vary independently. With three report formats and three ways of sending them, inheritance could require nine subclasses. With composition, six small classes can be combined freely.
+
+Inheritance is suitable if every subclass really is a special case of its parent and can replace it without restrictions. Different kinds of bank account that share the calculation of the balance are an example.
 
 ## Passing in a dependency
 
-A **dependency** is something a function or class needs to do its work. When the caller supplies it, we call this **dependency injection**. The sender in the previous example is one dependency. Sometimes a function argument is enough.
+An object or function that another part of the program needs for its work is called a **dependency**. If a function creates or obtains its dependencies itself, they cannot be replaced from outside. If the caller supplies them, this is called **dependency injection**. The sender in the previous example was supplied in this way. For a function, an ordinary argument is sufficient.
 
 <Example title="A reminder that you can check on any day">
 
@@ -209,19 +221,21 @@ Due in 3 days
 
 </Example>
 
-The running application can pass `date.today`. We supply a fixed clock to check the result. If the caller already has today's date, passing that value directly is even simpler. You do not need a special framework.
+The parameter `today` receives a function that returns the current date. The application passes `date.today`. For the example, a function with a fixed date is used, so that the result is always the same. If the function called `date.today()` directly, it would return a different result every day and would be difficult to check.
+
+If the caller already knows the current date, it is even simpler to pass the date itself. Despite the technical name, dependency injection does not require a framework or any other special tool.
 
 ## Five questions for a design
 
-**SOLID** is a set of five design principles. Each letter names a question you can ask about a change.
+The acronym **SOLID** stands for five principles of design that were originally formulated for object-oriented programs. In Python, they apply to functions and modules as well. They are not rules to be followed mechanically. Each can be understood as a question about a design.
 
 ### S for single responsibility
 
-Which requests would make this code change? A change to a pass rule and a change to the wording come from different decisions. Separating them gave us `passed` and `write_passes`. A class can have many methods that serve one responsibility.
+A function or class should have only one reason to change. The original function `process` had two, the rule for passing and the wording of the message. After the division into `passed` and `write_passes`, each part has one. The principle does not limit the number of methods. A class may have many methods if they all serve the same responsibility.
 
 ### O for open and closed
 
-Can you add another choice without editing a working calculation each time? The **open/closed principle** suggests leaving a place for new behaviour where change is frequent.
+Code should be **open** for extension but **closed** for modification. This means that new behaviour can be added without changing code that already works. It is useful in places where variations are added frequently.
 
 <Example title="Add a new fee rule">
 
@@ -249,11 +263,11 @@ print(total(600, free_above_500))
 
 </Example>
 
-The arithmetic in `total` stays the same when the fee rule changes. This is a small example of the [Strategy pattern](/learn/patterns/behavioural-patterns/).
+The function `total` accepts the rule for the delivery fee as an argument. A new rule requires a new function, but `total` remains unchanged. This is a simple form of the [Strategy pattern](/learn/patterns/behavioural-patterns/#pass-the-rule-as-a-function).
 
 ### L for Liskov substitution
 
-Can every replacement keep the promises made to the caller? If a sender promises to accept any text, a replacement that rejects every message over 20 characters breaks that promise. Matching method names and type hints alone cannot guarantee this.
+The principle is named after the computer scientist Barbara Liskov. It states that an object may be replaced by a variant only if the variant keeps all the promises on which its users rely. Matching method names and types are not sufficient for this.
 
 <Example title="A replacement that loses messages">
 
@@ -280,15 +294,15 @@ False
 
 </Example>
 
-Silently cutting a message can be worse than an error. Give a short preview its own operation, or require a sender that delivers the complete message.
+The class `ShortMailbox` has the same method `send` as `Mailbox`, and a type checker would accept it. It shortens the messages, however, and the recipient does not receive the complete text. A program that relies on complete delivery no longer works correctly, and no exception indicates the problem. A method for a short preview should have a different name.
 
 ### I for interface segregation
 
-Does the caller need every operation you are asking for? If a report only sends text, it should be able to use a sender without methods to read, delete and archive messages.
+A function should not demand abilities that it does not use. If a report only sends text, it should accept every object with a method `send`. If it required an object that can also read, delete and archive messages, many suitable senders would be excluded without reason.
 
 ### D for dependency inversion
 
-Does the rule for preparing a report depend on the details of a particular mail service? Let the report describe the small interface it needs. The application can choose a particular service when it creates the report.
+The central logic of a program should not depend on the technical details of a particular service. Instead, it defines the small interface that it requires, and the details are adapted to this interface. In Python, a [protocol](/learn/oop/abstract-classes-and-protocols/#protocols) can describe the interface.
 
 <Example title="Describe just the operation the report needs">
 
@@ -318,11 +332,13 @@ MARCH RESULTS
 
 </Example>
 
-The [protocol](/learn/oop/abstract-classes-and-protocols/#protocols) records that small interface for a type checker. `Console` can satisfy it without inheriting from it. Passing the sender in is how we supply it. Depending only on the small interface is the design decision.
+The function `publish` knows only the protocol `Sender`. The class `Console` satisfies it without inheriting from it. The decision about which sender is used is made elsewhere, when the function is called.
+
+This principle and dependency injection are related but not identical. Dependency inversion concerns the design: the logic depends on a small interface. Dependency injection is the technique by which the actual object is supplied.
 
 ## Reviewing a change
 
-A **code smell** is a clue that a design may be getting difficult to change. Investigate it before deciding on a rewrite.
+An indication that a design may be causing difficulties is called a **code smell**. It is not proof of a mistake but a reason to look more closely. The following table lists common examples and the question that each suggests.
 
 <Compare label="Questions for a code review">
 
@@ -336,4 +352,4 @@ A **code smell** is a clue that a design may be getting difficult to change. Inv
 
 </Compare>
 
-First check the behaviour at the boundaries, including empty input and failures. Make one small change and compare the results. If you discover a bug during the review, record the correct result and fix it separately. Otherwise it is difficult to tell which change altered the behaviour.
+When you refactor code, first record its current behaviour, including special cases such as empty input and errors. Then proceed in small steps and check the results after each. If you discover a mistake in the process, correct it separately. If structure and behaviour are changed at the same time, it is difficult to determine later which change was responsible for a different result.

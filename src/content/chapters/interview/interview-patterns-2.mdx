@@ -25,23 +25,25 @@ concepts:
 
 import TreeOrder from '~/components/diagrams/TreeOrder.astro';
 
-These questions have the reputation of being difficult. In fact, the code is often shorter than for lists. The difficult part is to find the right view of the problem. For each pattern, this chapter shows how to recognise it, and a form of the code that you can remember.
+Questions about trees, graphs and dynamic programming are often regarded as particularly difficult. The programs themselves are usually no longer than those for lists. The difficulty lies in finding a suitable way to describe the problem.
+
+This chapter continues the [previous one](/learn/interview/interview-patterns-1/) with the same structure. For each pattern, it explains how to recognise it, describes the idea and shows a form of the code that can be adapted to other questions.
 
 ## Thinking in recursion
 
-For every [recursive](/learn/functions/recursion/) solution, answer three questions aloud, before you write code:
+Many of the solutions in this chapter are [recursive](/learn/functions/recursion/). Before writing a recursive function, answer three questions:
 
-1. **What does the function return?** One exact sentence: "`depth(node)` returns the number of levels below and including `node`."
-2. **What is the simplest case?** Usually an empty tree, an empty list, or zero.
-3. **How do I get the answer from the answers for smaller parts?** Trust that the function already works for them.
+1. **What does the function return?** Formulate this as an exact sentence, for example: "`depth(node)` returns the number of levels from `node` downwards, including `node` itself."
+2. **What is the simplest case?** This is usually an empty tree, an empty list or zero.
+3. **How is the answer obtained from the answers to smaller parts?** Assume here that the function already works correctly for these parts.
 
-Also mention the limit: Python allows only about 1000 nested calls. For a long chain, use a loop with your own stack.
+Mention the limitation as well. By default, Python permits only about 1000 nested calls. For a very deep structure, use a loop with a stack of your own.
 
 ## Backtracking
 
-**Recognise it:** "give **all** combinations", "is there a way to place ...?"
+**Recognise it:** "Give **all** combinations", or "Is there a way to arrange ...?"
 
-Make a choice, go deeper, and then **undo** the choice.
+**Backtracking** examines all possibilities systematically. The program makes a choice, continues with the remaining problem and then **reverses** the choice, so that the next possibility can be examined.
 
 <Example title="All subsets with a given sum">
 
@@ -74,17 +76,19 @@ print(subsets_with_sum([2, 3, 5, 8], 10))
 
 </Example>
 
-- `chosen.copy()` is necessary. Without it, all results would be the same list, which is empty at the end.
-- `start` prevents the same group in another order.
-- `if numbers[i] > rest` leaves out useless branches early. This assumes **positive** numbers, so say it.
+The list `chosen` contains the current selection. After each recursive call, `chosen.pop()` removes the number that was added before it. Three details are important:
 
-**Aloud:** "In the worst case O(2ⁿ), because each number is taken or not." For simple cases, [`itertools.combinations`](/learn/iterators-generators/itertools/) is enough.
+- `chosen.copy()` stores the current contents. Without the copy, every result would refer to the same list, which is empty at the end.
+- The parameter `start` ensures that only later numbers are considered. The same selection is therefore not found again in a different order.
+- The condition `numbers[i] > rest` excludes possibilities that cannot succeed. It assumes that all the numbers are **positive**, which should be mentioned.
+
+**Aloud:** "In the worst case, about 2ⁿ selections are examined, because each number is either included or not. The time therefore grows exponentially." For simple selections of a fixed size, [`itertools.combinations`](/learn/iterators-generators/itertools/) is sufficient.
 
 ## Trees
 
-**Recognise it:** data with levels, such as folders, comments or a family.
+**Recognise it:** data arranged in levels, such as folders, replies to comments or a family tree.
 
-Most questions about binary trees use such a class:
+A **tree** consists of nodes, each of which can have child nodes. In a **binary tree**, there are at most two, called left and right. There are two fundamental ways of visiting all the nodes, and the following program shows both.
 
 <Example title="Two ways through a tree">
 
@@ -131,18 +135,18 @@ print(by_level(tree))
 
 <TreeOrder />
 
-- **In depth (DFS)** is short with recursion. The order depends on the place of the node itself: before the children (pre-order), between them (in-order), or after them (post-order).
-- **In breadth (BFS)** uses a queue. Take it for "level by level" and "the nearest".
+- A **depth-first search**, or DFS, follows each branch to its end before it continues with the next. It is short when written recursively. The order depends on when the node itself is processed: before its children (pre-order), between them (in-order) or after them (post-order).
+- A **breadth-first search**, or BFS, visits the nodes level by level and uses a queue. It is suitable for questions about levels or about the nearest node with a certain property.
 
-In a **binary search tree**, everything on the left is smaller than the node, and everything on the right is larger. So the in-order walk is sorted. Finding a value takes O(h), where h is the height. For a balanced tree, this is O(log n), and in the worst case O(n).
+In a **binary search tree**, all the values in the left subtree are smaller than the value of the node, and all those in the right subtree are larger. An in-order traversal therefore produces the values in sorted order, as the first line of output shows. Searching for a value takes O(h), where h is the height of the tree. For a balanced tree, this is O(log n), and in the worst case it is O(n).
 
-`in_order` is easy to read, but it creates many lists. If the interviewer asks about this cost, pass one result list, or write a generator with `yield from`.
+The function `in_order` is easy to read, but it creates a new list at every node. If the interviewer asks about this cost, pass a single list for the results, or write a generator with `yield from`.
 
 ## Graphs
 
-**Recognise it:** things and their connections: cities, friends, web pages, or fields in a grid.
+**Recognise it:** objects and the connections between them, such as cities and roads, friends, web pages or the cells of a grid.
 
-In Python, a graph is usually a dictionary with the neighbours of each node. There is one important difference to a tree: you can come back to the same node. So remember what you have **seen**.
+A **graph** consists of nodes and connections, which are called edges. In Python, it is often represented by a dictionary that assigns to each node a list of its neighbours. Unlike in a tree, the same node can be reached in several ways. The program must therefore record which nodes it has already **seen**. Otherwise it might never end.
 
 <Example title="The shortest way">
 
@@ -185,17 +189,19 @@ print(shortest_path(roads, "Pune", "Delhi"))
 
 </Example>
 
-BFS finds the way with the **fewest steps**, because it visits all the places at distance 1 first, then at distance 2, and so on. DFS finds some way, but not always the shortest. Mark a node as seen when you put it **into** the queue. Otherwise, it can be added several times.
+The dictionary `came_from` has two purposes. It records which places have been seen, and it stores for each the place from which it was reached. When the goal has been found, the program follows these entries back to the start and then reverses the path.
 
-**Aloud:** "O(V + E): each node and each connection is visited once."
+BFS finds a path with the **fewest steps**, because it visits all the places at distance 1 first, then those at distance 2, and so on. DFS also finds a path, but not necessarily a shortest one. Mark a place as seen when it is **added** to the queue and not when it is removed. Otherwise, it could be added several times.
 
-A **grid** is also a graph. The neighbours are the fields above, below, left and right, and you need no dictionary. If the connections have different lengths, BFS is not enough. Then use a heap, as in Dijkstra's algorithm.
+**Aloud:** "The time is O(V + E), because every node and every edge is processed at most a constant number of times."
+
+A **grid** can also be regarded as a graph. The neighbours of a cell are the cells above, below, to the left and to the right, so no dictionary is needed. If the connections have different lengths, BFS is not sufficient. In that case, use a heap, as in Dijkstra's algorithm.
 
 ## An order with dependencies
 
-**Recognise it:** "A must be finished before B", such as courses, build steps or installations.
+**Recognise it:** "A must be completed before B", as with courses, build steps or installations.
 
-Such an order is called **topological**. It exists only if there is no circle. Take a task that waits for nothing, remove it, and repeat:
+An order that respects all such conditions is called a **topological order**. It exists only if the dependencies do not form a cycle. To find it, repeatedly select a task that is not waiting for any other, and remove it from the conditions of the remaining tasks.
 
 <Example title="Which course first?">
 
@@ -233,13 +239,17 @@ None
 
 </Example>
 
-If not all the courses are in the order, the rest form a circle. In a project, use `graphlib.TopologicalSorter`.
+The dictionary `waiting` contains the number of unfinished prerequisites for each course, and `unlocks` contains the courses that depend on it. When a course is completed, the numbers of the dependent courses are reduced. A course whose number reaches zero can be taken next.
+
+In the second call, each course waits for the other. Neither ever becomes ready, so the order remains incomplete, and the function returns `None`. This is also a way to detect a cycle.
+
+In a real project, use `graphlib.TopologicalSorter` from the standard library.
 
 ## Heap
 
-**Recognise it:** "the k largest", "always the next smallest", "join several sorted lists".
+**Recognise it:** "the k largest", "always the next smallest", or "merge several sorted lists".
 
-A heap keeps the **smallest** item at position 0. Adding and removing take O(log n). In Python, it is a normal list, used through the functions of `heapq`.
+A **heap** keeps the **smallest** element at position 0. Adding an element and removing the smallest each take O(log n). In Python, a heap is an ordinary list that is modified through the functions of the module [`heapq`](/learn/performance/faster-python/#a-few-items-in-order).
 
 <Example title="The k largest of many numbers">
 
@@ -267,20 +277,22 @@ print(heapq.nlargest(3, [5, 1, 9, 7, 3, 8]))
 
 </Example>
 
-The heap never contains more than k + 1 numbers. So the time is O(n log k), the memory is O(k), and it works for a stream without an end.
+It may seem surprising that a heap with the **smallest** element at the front is used to find the **largest** numbers. The heap contains the best k numbers found so far. When it becomes too large, the smallest of them has to be removed, and this is exactly the element that a heap provides efficiently.
 
-- For the **largest** first, store negative numbers. From Python 3.14, there are also `heappush_max` and `heappop_max`.
-- For tasks with a priority, store tuples such as `(priority, number, task)`. The running number decides between equal priorities, so that the tasks themselves are never compared.
+The heap never contains more than k + 1 numbers. The time is therefore O(n log k) and the memory O(k). Since the numbers are examined one at a time, the method also works for a stream of data that does not fit in memory.
+
+- If the **largest** element is needed first, store negated numbers. Since Python 3.14, there are also the functions `heappush_max` and `heappop_max`.
+- For tasks with priorities, store tuples such as `(priority, number, task)`. The consecutive number decides between equal priorities, so that the tasks themselves are never compared.
 
 ## From recursion to dynamic programming
 
-**Recognise it:** "the smallest number of ...", "in how many ways ...", and the same small question appears again and again.
+**Recognise it:** "the smallest number of ..." or "in how many ways ...", where the same smaller question occurs repeatedly.
 
-**Dynamic programming** (DP) means: solve each small question once, and remember the answer. Develop it in three steps. The example: pay an amount with as few coins as possible.
+**Dynamic programming**, or DP, solves each smaller question only once and stores its answer. A solution can be developed in three steps. As an example, an amount is to be paid with as few coins as possible.
 
-**Step 1. Write the recursion.** `fewest(amount)` is the smallest number of coins for `amount`. Try each coin as the last one.
+**Step 1. Formulate the recursion.** Let `fewest(amount)` be the smallest number of coins for `amount`. The last coin must be one of the available coins. For each of them, the number is one more than the smallest number for the remaining amount. The best of these possibilities is the answer.
 
-**Step 2. Add a cache.** This is often already enough.
+**Step 2. Add a cache.** Without it, the same amounts would be calculated a very large number of times. This version is often sufficient.
 
 <Example title="Recursion with a cache">
 
@@ -309,7 +321,9 @@ print(fewest_coins((1, 5, 10, 25), 63), fewest_coins((1, 3, 4), 6), fewest_coins
 
 </Example>
 
-**Step 3. Turn it into a loop, if necessary.** Begin with the smallest question, and fill a table. This is called **bottom-up**. It has no limit for the depth, and is usually faster.
+The value `inf` represents an amount that cannot be paid. It is greater than every number, so `min` selects it only if there is no other possibility. For the amount 3 and coins of 5, the result is therefore `None`.
+
+**Step 3. Replace the recursion with a loop, if necessary.** The program begins with the smallest question and fills a table, a method known as **bottom-up**. It is not affected by the recursion limit and is usually faster.
 
 <Example title="The same with a table">
 
@@ -335,11 +349,15 @@ print(fewest_coins((1, 5, 10, 25), 63), fewest_coins((1, 3, 4), 6), fewest_coins
 
 </Example>
 
-**Aloud:** "There are `amount` different questions, and each tries all the coins. So the time is O(amount · coins)." The general rule: the number of **different arguments** times the work for one of them.
+When `fewest[rest]` is calculated, all the smaller amounts have already been determined. The results are the same as before.
 
-Why not simply take the largest coin first? For `(1, 3, 4)` and 6, this gives 4 + 1 + 1, so three coins. The best answer is 3 + 3. Such a small counterexample is the best way to show that a greedy idea is wrong.
+**Aloud:** "There are `amount` different questions, and each considers every coin, so the time is O(amount · coins)." In general, the time is the number of **different arguments** multiplied by the work for each.
+
+An obvious alternative would be always to choose the largest possible coin. For the coins `(1, 3, 4)` and the amount 6, this gives 4 + 1 + 1, which is three coins, whereas 3 + 3 requires only two. A small counterexample of this kind is the most convincing way to show that a greedy solution is wrong.
 
 ## Common shapes
+
+Many DP questions have a similar structure and differ mainly in what the smaller question refers to.
 
 <Compare label="Typical questions for dynamic programming">
 
@@ -353,7 +371,7 @@ Why not simply take the largest coin first? For `(1, 3, 4)` and 6, this gives 4 
 
 </Compare>
 
-If you are lost, write the sentence "`f(...)` is the ..." first. If the sentence is clear, the code almost writes itself. If it is not clear, code will not help.
+If you do not know how to begin, first complete the sentence "`f(...)` is the ...". A precise definition of the smaller question usually leads directly to the recursion. As long as the definition is unclear, there is no point in writing code.
 
 ## Which pattern?
 
@@ -370,4 +388,4 @@ If you are lost, write the sentence "`f(...)` is the ..." first. If the sentence
 
 </Compare>
 
-"How many ways?" and "which ways?" are different questions. For the number, use dynamic programming. For the list, there is no shortcut: every way must be created.
+The questions "How many ways are there?" and "Which ways are there?" require different solutions. The number can often be calculated efficiently with dynamic programming. If all the ways are to be listed, each of them has to be created, so the time depends at least on their number.

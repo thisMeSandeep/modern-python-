@@ -20,11 +20,13 @@ concepts:
   - { id: where-to-write-imports, title: Order of imports }
 ---
 
-A program with 2,000 lines in one file is hard to read. You need twenty minutes to find a function, and two people cannot easily work on it. So larger programs are divided into several files. Each Python file is a **module**, and `import` connects them.
+As a program grows, keeping all of its code in one file becomes impractical. Related functions are difficult to find, and code that would be useful in another program can be reused only by copying it. Python's answer to both problems is the **module**.
+
+A module is a file that contains Python code. Any program can **import** it and use the functions, classes and values it defines. The same mechanism provides access to the large collection of modules supplied with Python, several of which you have already used. This chapter explains the different forms of import, what Python does when it executes one, and how to write modules that can be imported safely.
 
 ## Using a module
 
-Python comes with many ready modules. `math` contains mathematical functions.
+The statement `import` followed by the name of a module makes that module available. Its contents are then accessed by writing the name of the module, a dot, and the name of the function or value.
 
 <Example title="A ready module">
 
@@ -44,11 +46,13 @@ print(math.ceil(4.2))
 
 </Example>
 
-`import math` creates the name `math` in your program. With a dot, you reach the names **inside** the module.
+The statement `import math` binds the name `math` to an object that represents the module. The functions `sqrt` and `ceil` and the value `pi` are **attributes** of this object.
 
-A module has its own global names. So `math.pi` never disturbs a variable `pi` in your program. This is the same idea as the [scope](/learn/functions/scope/) of a function, but for a whole file.
+Each module has a namespace of its own. The global names of a module are separate from those of your program, so `math.pi` does not conflict with a variable called `pi` in your code. This extends the idea of [scope](/learn/functions/scope/) from functions to files. The prefix also informs the reader where a name was defined.
 
 ## Forms of import
+
+The `import` statement has several forms. All of them load the module. They differ in the name that is bound in your program.
 
 <Compare label="Forms of import">
 
@@ -82,11 +86,13 @@ print(FilePath("notes.txt").suffix)
 
 </Example>
 
-Use `as` with care. Some short names are known to everybody, such as `import numpy as np`. Your own abbreviations only make the reader search.
+The form `from math import floor, sqrt` binds the two functions directly, and the name `math` would not be available if it had not been imported separately. The keyword `as` chooses a different name, called an **alias**. Aliases are useful for avoiding conflicts and for long names. For some libraries, a particular alias is an established convention, such as `import numpy as np`.
+
+When in doubt, prefer `import module`, because the origin of every name remains visible.
 
 ## Your own module
 
-Every file that ends with `.py` can be imported. This program has two files:
+No special step is required to create a module. Every Python file is one. If two files are in the same folder, one can import the other by its name without the extension `.py`.
 
 <Example title="A program with two files">
 
@@ -113,23 +119,25 @@ print(shop.with_tax(200))
 
 </Example>
 
+The file `shop.py` defines a constant and a function. The program `main.py` imports it and uses both with the prefix `shop`. If the tax rate changes, only `shop.py` has to be modified, and every program that imports it uses the new value.
+
 <Callout type="note" title="several files on this website">
-A line such as `# file: shop.py` starts a new file. The website creates the files and runs `main.py`. On your computer, create two separate files in the same folder, without these lines, and run `python main.py`.
+A line such as `# file: shop.py` indicates the beginning of a new file. The website creates the files and runs `main.py`. On your computer, create two separate files in the same folder, without these lines, and run `python main.py`.
 </Callout>
 
-In the import, you write the name **without** `.py`. The name of the file becomes a name in Python, so it must follow the rules for variables: small letters, digits and underscores. A file named `my-shop.py` cannot be imported with a normal `import`.
+The name of the file becomes a name in the program, so it has to follow the rules for variable names. Use lowercase letters and underscores. A file called `my-shop.py` cannot be imported with an ordinary `import` statement, because a hyphen is not allowed in a name.
 
-Put things together that belong together. A module `prices.py` with everything about prices is good. A module `utils.py` with thirty unrelated functions soon becomes a place where nobody finds anything.
+A module should contain definitions that belong together. A module `prices.py` that contains everything concerning prices has a clear purpose. A module `utils.py` with thirty unrelated functions does not, and it soon becomes difficult to find anything in it.
 
 ## What happens during an import
 
-At the **first** import of a module, Python does three things:
+An import is not a declaration but a statement that is executed when Python reaches it. When a module is imported for the **first** time, Python performs three steps:
 
-1. It finds the file.
-2. It runs the **whole file** from top to bottom, and stores the resulting names in a module object.
-3. It connects the module object with a name in your file.
+1. It locates the file.
+2. It executes the **entire file** from top to bottom and stores the resulting names in a module object.
+3. It binds a name in the importing file to the module object, or to the requested parts of it.
 
-At each later import, Python uses the stored module object. The file does not run again.
+The module object is then retained for the rest of the program. Later imports of the same module use the existing object and do not execute the file again.
 
 <Example title="It runs only once">
 
@@ -157,15 +165,17 @@ dark light
 
 </Example>
 
-The second part shows a detail that often surprises. `from settings import theme` creates a **separate name** for the value at this moment. When `settings.theme` changes later, your name `theme` still refers to the old value. So for values that can change, use `settings.theme`.
+The message from `settings.py` appears only once, although the module is imported three times.
 
-Since the whole file runs, a module should only define things at its top level: constants, functions and classes. Slow work, input or printing does not belong there. Otherwise it happens at every start, just because somebody needs one function.
+The last line of output illustrates how `from` works. The statement `from settings import theme` binds the name `theme` in the main program to the string `"light"`. It does not establish a permanent connection to the module. The later assignment `settings.theme = "dark"` rebinds the name in the module, while the name in the main program still refers to the original string. This is the same behaviour as for any two [names bound to one object](/learn/data-types/variables-and-names/).
+
+Because the entire file is executed, everything at its top level takes place during the import. A function definition only creates the function and is harmless. A calculation, a question to the user or access to a file would be performed as well, which is rarely what the importing program expects. A module should therefore contain mainly definitions.
 
 ## Program or module
 
-You want to run `shop.py` directly to try it, and also import its functions somewhere else. The trial code must not run during the import.
+A file can serve two purposes. It can be started directly as a program, and it can be imported by another file. When it is started directly, it should perform its task. When it is imported, it should only provide its definitions.
 
-Python gives every module a variable `__name__`. In the file that you start, it is `"__main__"`. In an imported file, it is the name of the module.
+Python makes it possible to distinguish between the two. Every module has a variable called `__name__`. In the file with which the program was started, its value is `"__main__"`. In an imported module, it is the name of the module.
 
 <Example title="The name of a module">
 
@@ -195,9 +205,9 @@ In main.py: __main__
 
 </Example>
 
-`Trial:` is not printed, because `shop.py` was imported. With `python shop.py`, it would be.
+The module `shop` was imported, so its variable `__name__` is `"shop"`. The condition is false, and the test calculation is not executed. If the file were started with `python shop.py`, the condition would be true and the calculation would be displayed.
 
-This is the usual form of a program file:
+Programs are therefore commonly written in the following form:
 
 ```python
 def main():
@@ -209,14 +219,11 @@ if __name__ == "__main__":
     main()
 ```
 
-The function `main` keeps its variables local, and another file can import and call it. Use this form for every file that is meant to be started.
+The main part of the program is placed in a function, usually called `main`, which is called only when the file is started directly. This has two advantages. The variables are local to the function, and another file can import the module and call `main` when it needs to. Use this form for every file that is intended to be started.
 
 ## The problem with a star
 
-`from math import *` imports all public names of the module. Do not use it in programs, for two reasons:
-
-- The reader cannot see where a name comes from.
-- It can silently replace your names, or the names of another module.
+The statement `from math import *` imports all the public names of a module without listing them. Although this saves typing, it causes two problems. A reader can no longer determine where a name comes from, and imported names can replace existing ones without a warning.
 
 <Example title="A name is replaced">
 
@@ -238,21 +245,21 @@ print(e)
 
 </Example>
 
-The built-in `pow(2, 3)` gives `8`. After the star import, `pow` is the function of `math`, which gives `8.0`. The second import also replaced the variable `e`. The star is acceptable only for short experiments in the interactive Python.
+The first star import replaces the built-in function `pow` with the one from `math`, which returns a float. The second replaces the variable `e`, to which the program had assigned 5, with the mathematical constant. Neither replacement is reported. Restrict this form to short experiments in the interactive interpreter.
 
 ## The standard library
 
-The modules that come with Python are called the **standard library**. You need no installation for them. You have already met `json`, `csv`, `pathlib`, `copy` and `collections`.
+Python is supplied with an extensive collection of modules, which is called the **standard library**. They do not have to be installed. You have already encountered `json`, `csv`, `pathlib`, `copy` and `collections`.
 
-Before you write a general function, look at the [list of modules](https://docs.python.org/3/library/) in the official documentation. A ready function is tested and known to other developers. [Section 18](/learn/stdlib/stdlib-tour/) shows the most useful modules.
+Before writing a general-purpose function, check whether the [list of modules](https://docs.python.org/3/library/) in the official documentation already contains one. An existing function has been tested thoroughly and is familiar to other programmers. [Section 18](/learn/stdlib/stdlib-tour/) presents the most useful modules.
 
-To see what a module offers, use `dir(math)` for the names and `help(math.sqrt)` for an explanation.
+To explore a module interactively, use `dir(math)` to list its names and `help(math.sqrt)` to display the documentation of a function.
 
-Modules from other people must be installed first. [pip](/learn/environment-packaging/pip/) shows how.
+Modules written by other people have to be installed before they can be imported. [pip](/learn/environment-packaging/pip/) explains how.
 
 ## Where to write imports
 
-Write all imports at the top of the file, one module in each line. Divide them into three groups, with an empty line between them:
+By convention, all imports are placed at the beginning of a file, so that a reader can see immediately what it depends on. Each module is imported on a line of its own. The imports are divided into three groups, separated by an empty line:
 
 ```python
 import json
@@ -267,4 +274,4 @@ from shop import with_tax
 2. Installed modules
 3. Your own modules
 
-The reader then sees immediately what the file needs. Tools such as Ruff can sort the lines for you. [How Imports Are Found](/learn/modules/import-system/) describes the rare cases in which an import belongs inside a function.
+Python does not require this arrangement, but it is widely followed, and tools such as Ruff can establish it automatically. [How Imports Are Found](/learn/modules/import-system/#imports-inside-a-function) describes the exceptional cases in which an import belongs inside a function.

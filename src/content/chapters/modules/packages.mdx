@@ -20,9 +20,13 @@ concepts:
   - { id: folders-without-an-init-file, title: Namespace packages }
 ---
 
-When a program has ten or more modules, one folder for all of them becomes unclear. A **package** is a folder that contains modules. You can also import from it with dots, such as `shop.prices`.
+Modules divide a program into files. When the number of files increases, they too need to be organised. A folder with forty modules is as difficult to navigate as a file with forty functions, and two modules from different sources may have the same name.
+
+A **package** solves both problems by grouping modules in a folder. The name of the folder becomes part of the module's name, so `shop.prices` and `travel.prices` can exist side by side. This chapter explains how to create a package, how its modules import each other, and how a package can be started as a program.
 
 ## A folder of modules
+
+A package is a folder that contains Python modules and, in its regular form, a file called `__init__.py`. The modules are addressed by a name that follows the structure of the folders, with dots in place of slashes.
 
 <Example title="A small package">
 
@@ -55,7 +59,7 @@ print(stock.items["bag"])
 
 </Example>
 
-The folder looks like this:
+The files are arranged as follows:
 
 ```text
 project/
@@ -66,13 +70,15 @@ project/
     └── stock.py
 ```
 
-`shop` is the package, and `prices` and `stock` are modules in it. A package can contain further packages, for example `shop/payments/cards.py`, which is `shop.payments.cards`. One or two levels are enough for most programs.
+The folder `shop` is the package, and `prices` and `stock` are its modules. The program `main.py` is outside the package and shows three ways of importing from it. The form `import shop.prices` requires the full name when the function is called. The form `from shop import stock` binds the module `stock` directly. The form `from shop.prices import with_tax` binds a single function.
+
+Packages can contain further packages. The file `shop/payments/cards.py` would be the module `shop.payments.cards`. One or two levels are sufficient for most programs, and a deeper structure makes the names unnecessarily long.
 
 ## The init file
 
-The file `__init__.py` makes the folder a regular package. It runs once, when the package is imported for the first time. It is often empty, and this is fine.
+The file `__init__.py` marks a folder as a regular package. It is executed once, when the package or any of its modules is imported for the first time. It may be empty, and often is.
 
-`import shop` alone does **not** load the modules in the folder:
+Importing a package does **not** automatically import the modules it contains. This surprises many programmers.
 
 <Example title="The module is not loaded" raises="AttributeError">
 
@@ -94,7 +100,9 @@ AttributeError: module 'shop' has no attribute 'prices'
 
 </Example>
 
-Write `import shop.prices`, or let `__init__.py` offer the important names. Then the user of the package does not have to know in which file a function is:
+The statement `import shop` executes only `shop/__init__.py`, which is empty. The module `prices` has not been loaded, and the package object has no attribute of that name. The solution is to import the module explicitly with `import shop.prices`.
+
+Alternatively, `__init__.py` can import the most important names itself. They then become available directly from the package.
 
 <Example title="A simple entrance">
 
@@ -121,11 +129,13 @@ print(with_tax(50))
 
 </Example>
 
-Later you can move `with_tax` into another file, and no user has to change anything. Keep `__init__.py` short. Everything in it runs at each start, even if only one small module is needed.
+The program imports `with_tax` from `shop` and does not need to know that the function is defined in `prices.py`. This gives the author of the package some freedom. If the function is moved to another module, only the import in `__init__.py` has to be adapted, and programs that use the package are unaffected.
+
+Restrict this technique to names that users of the package really need. Every module imported in `__init__.py` is loaded whenever the package is used, even if only a small part of it is required.
 
 ## Imports inside a package
 
-A module can import another module of the same package in two ways.
+The modules of a package often use each other. They can refer to one another in two ways. An **absolute import** states the full name, beginning with the outermost package. A **relative import** begins with a dot and describes the location from the point of view of the importing module.
 
 <Compare label="Two ways inside a package">
 
@@ -167,24 +177,25 @@ print(order_total([100, 200]))
 
 </Example>
 
-Both kinds are correct. An absolute import is clear at every place. A relative import is shorter, and still works if you rename the package. Choose one kind for a project. Avoid more than two dots.
+In `shop/orders.py`, the expression `.prices` refers to the module `prices` in the same package. The absolute form `from shop.prices import with_tax` would have the same effect.
+
+Absolute imports are explicit and easy to find with a search. Relative imports are shorter and remain valid if the package is renamed. Both are acceptable, but a project should use one style consistently.
 
 <Callout type="mistake" title="import prices">
-Inside `shop/orders.py`, `import prices` does not find the neighbour. Python searches from the folder of the started program, not from the folder of the present file. You must write `from . import prices` or `from shop import prices`.
+Inside `shop/orders.py`, the statement `import prices` requests a top-level module and not the neighbouring file. It may fail, or it may find an unrelated module with the same name. Write `from . import prices` or `from shop import prices`.
 </Callout>
 
 ## Public names
 
-Python has no strict private area. There are two agreements instead:
+A package usually contains functions that are intended for its users and others that serve only internal purposes. Python has no mechanism that prevents access to the latter. It relies on two conventions.
 
-- A name with an underscore at the beginning, such as `_round_up`, is **internal**. Others should not use it, because it may change.
-- The list `__all__` in a module names everything that is public. `from module import *` takes only these names, and many tools read the list too.
+A name that begins with an underscore, such as `_round_up`, is regarded as **internal**. Other programs should not use it, because it may be changed or removed without notice.
 
-`__all__` does not block a direct import. It is documentation that tools understand.
+The variable `__all__` contains a list of the names that a module regards as public. It determines what `from module import *` imports, and many tools use it to recognise the public interface. It does not prevent other names from being imported explicitly.
 
 ## Starting a package
 
-If you start a file **inside** a package directly, its relative imports fail:
+A file inside a package cannot always be started like an ordinary program. If it contains relative imports, they fail:
 
 ```text
 $ python shop/report.py
@@ -194,13 +205,13 @@ Traceback (most recent call last):
 ImportError: attempted relative import with no known parent package
 ```
 
-Python treats the file as a single program, and does not know that it belongs to `shop`. Start it as a **module** instead, from the folder above the package. Use dots, and leave out `.py`:
+When a file is started by its path, Python treats it as an independent program. It does not know that the file belongs to the package `shop`, so the dot in `.prices` has nothing to refer to. The option `-m` starts a file as a **module** and provides this information. The command is given in the folder above the package and uses the module's name, with dots and without `.py`:
 
 ```bash
 python -m shop.report
 ```
 
-To start the whole package with `python -m shop`, add a file `__main__.py`. Python runs this file.
+A package as a whole can also be started, with `python -m shop`. Python then executes the file `__main__.py` in the package.
 
 <Example title="The file __main__.py">
 
@@ -238,11 +249,13 @@ A pen costs 11.8
 
 </Example>
 
-You already know this way of starting programs: `python -m pip` and `python -m venv` are packages of this kind.
+The example uses the module `runpy` to simulate the command, because there is no terminal on this website. In `__main__.py`, the variable `__name__` is `"__main__"`, so the function `main` is called.
+
+You may already have used packages in this way. Commands such as `python -m pip` and `python -m venv` start packages that contain a `__main__.py`.
 
 ## Dividing a program
 
-Here is a useful structure for a small program:
+A package is useful only if the division into modules is sensible. The following structure is suitable for a small program that records expenses:
 
 ```text
 expenses/
@@ -253,12 +266,12 @@ expenses/
 └── cli.py          asks the user and prints
 ```
 
-Each module has one task. The imports go in one direction: `cli` uses `reports` and `storage`, but these two do not know `cli`. So you can use the calculations in a website later, without any change.
+Each module is responsible for one aspect of the program. The direction of the imports is equally important. The module `cli` uses `reports` and `storage`, but these two do not import `cli`. The calculations are therefore independent of the way in which the program communicates with the user. They could later be used in a website without modification. If modules imported each other in both directions, this would not be possible, and [circular imports](/learn/modules/import-system/#circular-imports) could occur.
 
-Do not create a package too early. A program with 200 lines is often easier to read in one file. Divide it when you can name the parts clearly.
+Do not divide a program too early. A program of 200 lines is often easier to understand as a single file. A package becomes worthwhile when the parts can be named clearly and have developed a certain independence.
 
 ## Folders without an init file
 
-A folder without `__init__.py` can also be imported. It is then called a **namespace package**. This feature exists for large organisations that spread one package over several folders.
+A folder without `__init__.py` can also be imported. Python then treats it as a **namespace package**. This type of package is intended for a special purpose: its modules can be distributed over several folders, which allows independently installed projects to share a common package name.
 
-For your own packages, always add `__init__.py`. Some tools do not find a folder without it, and the reader cannot see whether it was forgotten.
+For an ordinary package in a single folder, include an `__init__.py`, even if it is empty. It states clearly that the folder is a package, and some tools depend on it.

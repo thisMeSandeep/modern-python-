@@ -21,11 +21,13 @@ concepts:
   - { id: how-property-works, title: The descriptor idea }
 ---
 
-An account should never have a negative balance. The method `withdraw` checks this. But what stops somebody from writing `account.balance = -500`? This chapter shows how a class protects its rules, and still stays simple to use.
+A class should be able to guarantee that its data is valid. A method can check its arguments, but attributes can also be assigned directly from outside, as in `product.price = -5`, and such an assignment does not pass through any method.
+
+A **property** solves this problem. From outside, it looks like an ordinary attribute, but reading or assigning it executes a function defined in the class. The function can calculate a value or check it. This chapter explains properties and the conventions by which Python distinguishes the public part of a class from its internal details.
 
 ## Public and internal
 
-Some attributes are for everybody, and others only for the class itself. In Python, this is an agreement and not a lock. One underscore at the beginning means: **internal, please do not use from outside**.
+The attributes and methods that other parts of a program are supposed to use form the **public interface** of a class. Others serve only its internal operation. Python has no keyword that prevents access to the latter. It uses a convention instead: a name that begins with an underscore is internal and should not be used from outside.
 
 <Example title="An internal list">
 
@@ -52,13 +54,13 @@ print(cart.total())
 
 </Example>
 
-`cart._items` would still work. Python trusts the developer. But everyone who writes it knows that it can break with the next version. The benefit is yours: you can change `_items` into a dictionary later, and no code outside is affected.
+The cart stores its items in the list `_items`. Users of the class need only the methods `add` and `total`. If the author later decides to store the items in a dictionary, the methods can be adapted, and code that uses only them continues to work.
 
-This hiding of inner details is called **encapsulation**.
+Access to `cart._items` would still be possible. The underscore states that whoever does this relies on a detail that may change without notice. The practice of concealing internal details behind a public interface is called **encapsulation**.
 
 ## Two underscores
 
-With **two** underscores at the beginning, Python changes the name. It adds the name of the class.
+A name that begins with **two** underscores, and does not end with two, is treated differently. Python changes it by adding the name of the class. This is called **name mangling**.
 
 <Example title="The changed name">
 
@@ -80,11 +82,13 @@ False
 
 </Example>
 
-This is called **name mangling**. It is not a protection for secrets, because `account._Account__pin` still works. Its purpose is another one: a subclass can have its own `__pin` without a conflict. You will need it rarely. One underscore is the normal choice.
+The attribute is stored as `_Account__pin`, so it cannot be found under the name `__pin` from outside. This is not a security measure, since `account._Account__pin` still provides access. The purpose of name mangling is to prevent conflicts in inheritance. A subclass can define its own `__pin` without accidentally replacing that of its parent.
+
+This is needed only rarely. A single underscore is the usual way to mark an internal name.
 
 ## A property that calculates
 
-A **property** looks like an attribute, but runs a method.
+Some values can be derived from others. The area of a rectangle follows from its width and height. If the area were calculated in the initialiser and stored, it would become incorrect as soon as one of the sides changed. A property calculates it each time it is read.
 
 <Example title="Always the right area">
 
@@ -112,11 +116,11 @@ print(shape.area)
 
 </Example>
 
-`@property` is a [decorator](/learn/decorators-context-managers/decorators/): a line with `@` placed above a `def` that changes how the function is used. You do not need to know how decorators work yet. Here it only means: "when somebody reads `shape.area`, call this method and give them the result."
+The line `@property` above the method is a [decorator](/learn/decorators-context-managers/decorators/). It has the effect that the method is called whenever the attribute `area` is read. The user writes `shape.area` without parentheses, as for any other attribute. After the width has been changed to 10, the property returns 40, because the calculation is performed again.
 
-So you write `shape.area` without brackets. If `area` were stored in `__init__`, it would be wrong after the width changes. A value that can be calculated from others should normally not be stored.
+As a general rule, a value that can be calculated from other attributes should not be stored separately, because the two could contradict each other.
 
-Without a setter, a property can only be read:
+A property defined in this way can be read but not assigned.
 
 <Example title="Read only" raises="AttributeError">
 
@@ -139,9 +143,11 @@ AttributeError: property 'diameter' of 'Circle' object has no setter
 
 </Example>
 
+The message states that the property has no **setter**, the function that would handle an assignment.
+
 ## Checking with a setter
 
-A **setter** runs at each assignment. Here it checks the new value.
+A setter is a second function that belongs to the same property and is called when a value is assigned. It receives this value as an argument and can check it before storing it.
 
 <Example title="No negative prices">
 
@@ -185,25 +191,21 @@ price must not be negative, got -1
 
 </Example>
 
-This example has two methods with the same name, `price`, and that looks wrong at first. Take it piece by piece:
+The class contains two functions called `price`, with different roles. The first, marked with `@property`, is the **getter** and is called when `pen.price` is read. The second, marked with `@price.setter`, is called when a value is assigned to `pen.price`. The decorator adds it to the existing property, which is why it must follow the getter and have the same name.
 
-- `@property` above the first `def price(self)` turns it into the **getter**: the method that runs when somebody **reads** `pen.price`. It returns the real value, which is stored under another name, `_price`.
-- `@price.setter` above the second `def price(self, value)` adds a **setter** to that same property: the method that runs when somebody **assigns** `pen.price = ...`. The value on the right side of `=` arrives as `value`. The name `price.setter` means "the setter of the property `price` that we just made", so the property must be defined first.
-- Both methods must have the same name, because together they form one property, `price`.
+For the assignment `pen.price = 12`, Python calls the setter with 12 as `value`. The value is valid and is stored in the attribute `_price`. For `pen.price = -5`, the setter raises an exception before anything has been stored, so the previous price remains.
 
-So `pen.price = 12` does not store `12` directly. Python sees that `price` is a property, and calls the setter with `value = 12`. The setter checks the value, and stores it in `self._price`. `print(pen.price)` calls the getter, which returns `self._price`.
-
-The value is stored in `_price`, and the property `price` controls the access. Look at `__init__`: it assigns to `self.price`, **without** the underscore. So the check also runs for a new object, and the rule is written once.
+The initialiser assigns to `self.price`, without an underscore. This assignment also calls the setter, and an invalid price is therefore rejected when the object is created. The rule is written only once.
 
 <Callout type="mistake" title="the property calls itself">
-Inside the getter, `return self.price` calls the getter again, without an end. You get a `RecursionError`. The inner name must be different, normally with an underscore.
+If the getter contained `return self.price`, it would call itself without end and cause a `RecursionError`. The value must be stored under a different name, usually the same name with an underscore.
 </Callout>
 
 ## Start with a simple attribute
 
-In some languages, every attribute has two methods, `get_price` and `set_price`, from the beginning. The reason is that a later change would break all the code outside. In Python, this is not necessary.
+In some languages, it is customary to write a pair of methods such as `get_price` and `set_price` for every attribute from the beginning. The reason is that replacing a plain attribute with a method later would require changes in all the code that uses it.
 
-Start with a simple attribute:
+In Python, this precaution is unnecessary, and a class can begin with a plain attribute:
 
 ```python
 class Product:
@@ -211,24 +213,19 @@ class Product:
         self.price = price
 ```
 
-If you need a check later, change it into a property. The code outside still writes `pen.price`, and notices nothing. So write a property only when you have a reason: a rule, a calculation, or a value that must not be changed.
+If a check becomes necessary later, the attribute can be replaced by a property with the same name. Expressions such as `product.price` and `product.price = 12` remain valid, so the code that uses the class does not have to be modified. A property without any calculation or check offers no advantage over a plain attribute.
 
 ## When a property is wrong
 
-`shape.area` looks like reading a value. The reader expects that it is fast, and that nothing changes. So use a **method** if one of these is true:
+Reading an attribute appears to be a simple operation. A reader of `shape.area` assumes that it is fast, that it changes nothing, and that reading it twice gives the same result. A property should fulfil these expectations. Use a method if the operation takes considerable time, changes the object, requires arguments, or returns a different result each time.
 
-- It needs a lot of time, for example because it reads a file or asks a server.
-- It changes something.
-- It needs arguments.
-- It gives a different result each time.
+A call such as `user.load_orders()` indicates that some work is being performed. If `user.orders` were a property that sent a request to a database, a programmer might use it inside a loop without realising the cost.
 
-`user.load_orders()` is honest. `user.orders`, which secretly asks a database for two seconds, is a trap in a loop.
-
-If a calculation is slow and the object does not change, `functools.cached_property` calculates it once and keeps the result.
+If a calculation is expensive and the values on which it depends do not change, `functools.cached_property` performs it once and stores the result.
 
 ## Attributes that do not exist
 
-Python calls the method `__getattr__` only when an attribute was **not** found in the normal way. It can pass the request on to another object:
+If an attribute cannot be found in the object or its classes, Python calls the method `__getattr__`, provided that the class defines it. The method receives the name of the attribute as a string and can supply a value. One application is to pass requests on to another object.
 
 <Example title="Passing on to the inner object">
 
@@ -255,13 +252,15 @@ using count
 
 </Example>
 
-Use this with care. Editors cannot see which attributes exist, and a spelling mistake can get a strange answer. For an unknown name, `__getattr__` must raise an `AttributeError`. `getattr` does it for you here.
+The class `LoggedList` has no attribute `append`. Python therefore calls `__getattr__` with the name `"append"`. The method displays a message and uses the function `getattr` to obtain the method of the internal list. The attribute `_items` exists in the object, so reading it does not involve `__getattr__`.
 
-The function `getattr(object, name, default)` reads an attribute whose name is in a string. `setattr` and `hasattr` belong to it.
+This technique should be used with restraint. Editors cannot determine which attributes such an object has, and misspelled names are discovered later. For a name that is not supported, the method must raise an `AttributeError`. In this example, `getattr` does so.
 
 ## How property works
 
-`property` is not a special rule of the language. Any object in a class can control the access to an attribute if it has the method `__get__`, and optionally `__set__`. Such an object is called a **descriptor**.
+A property is not a special case in the language. It is based on a general mechanism by which an object stored in a class can control access to an attribute. Such an object is called a **descriptor**. Its class defines the method `__get__` for reading and, optionally, `__set__` for assignment.
+
+A descriptor of your own is useful when several attributes require the same check. With properties, a getter and a setter would have to be written for each of them.
 
 <Example title="One check for many attributes">
 
@@ -304,6 +303,8 @@ height must be positive, got 0
 
 </Example>
 
-`self.width = width` calls `Positive.__set__`. In the same way, `property` calls your getter and setter. Methods also use this mechanism, so that `self` is filled in automatically.
+The class `Box` contains two instances of `Positive` as class attributes. When `Box` is defined, Python calls `__set_name__` for each of them and passes the name of the attribute, so that the descriptor knows under which name it should store its values.
 
-You will seldom write a descriptor. But many libraries use them, for example for the fields of a database table. Now you know what happens there.
+The assignment `self.width = width` then calls `Positive.__set__` with the box as `instance`. The method checks the value and stores it in the box as `_width`. Each box thus has its own values, while the check is written only once.
+
+You will seldom need to write a descriptor. The mechanism is nevertheless worth knowing, because it underlies not only properties but also methods, class methods, and the field definitions of many database libraries.

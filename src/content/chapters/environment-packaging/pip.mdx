@@ -17,22 +17,26 @@ concepts:
   - { id: when-installation-fails, title: "Dependency conflicts" }
 ---
 
-Your report compares software versions. Comparing strings puts `"2.10"` before `"2.9"`. The third-party library `packaging` understands Python's version rules. Let us install it for this project.
+A program is supposed to list software versions in the correct order. If the versions are compared as strings, `"2.10"` comes before `"2.9"`, because the character `1` precedes `9`. A correct comparison must also take into account preliminary versions and other special cases. The library `packaging` already implements these rules. It is not part of the standard library, however, and must be installed first.
+
+The program **pip** installs Python libraries and is normally included with Python. This chapter explains how to install, examine and remove packages with it, how to specify permitted versions, and how to record the packages of a project so that they can be installed again elsewhere. It also explains the most common error messages.
 
 ## Install a distribution
 
-Start in an empty project with a fresh, activated [virtual environment](/learn/environment-packaging/virtual-environments/). Run these commands in your terminal. The installation needs an internet connection.
+Create an empty project directory with a new [virtual environment](/learn/environment-packaging/virtual-environments/), and activate it. The following commands then affect only this environment. The installation requires an internet connection.
 
 ```bash
 python -m pip --version
 python -m pip install "packaging==25.0"
 ```
 
-**pip** installs Python software. By default it looks on the **Python Package Index**, or **PyPI**. Using `python -m pip` ties the installer to the same interpreter you use for `python daily.py`. A separate `pip` command on your path might belong to another installation.
+By default, pip obtains packages from the **Python Package Index**, or **PyPI**, a public collection to which anyone can contribute. Check the exact name of a package in its documentation before installing it, since similar names may belong to entirely different projects.
 
-A **distribution** is what you install. An **import package** is what Python finds in an import statement. They often have the same name. One exception is the distribution `Pillow`, which provides `PIL`. Check the project's installation instructions before guessing a distribution name.
+There is also a separate command `pip`. The form `python -m pip` has the advantage that packages are installed for exactly the interpreter that is started by `python`. The separate command might belong to a different installation.
 
-Save the examples as separate Python files in your project. Avoid naming a file `packaging.py` because it can hide the installed package.
+The word "package" is used for two different things. A **distribution** is what is installed with pip. An **import package** is what a program uses in an `import` statement. The names are usually the same, but this is not required. The distribution `Pillow`, for example, provides the import package `PIL`.
+
+Save the examples in this chapter as separate files in the project directory. Do not name any of them `packaging.py`, because the file would hide the installed library.
 
 <Example title="Compare two releases" runtime="local">
 
@@ -50,7 +54,11 @@ True
 
 </Example>
 
+The comparison of strings gives the wrong result. The class `Version` interprets the parts as numbers and recognises that 2.10 is the newer version.
+
 ## Inspect the installation
+
+Three commands provide information about the packages in the current environment:
 
 ```bash
 python -m pip list
@@ -58,7 +66,9 @@ python -m pip show packaging
 python -m pip check
 ```
 
-`list` shows installed distributions and versions. `show` includes the location and declared requirements. `check` reports missing or incompatible installed dependencies. A successful check still leaves you to test your own code.
+The command `list` displays all installed distributions and their versions. The command `show` describes one of them, including its location and its requirements. The command `check` examines whether the requirements of all the installed packages are satisfied. It does not test whether your own program works.
+
+The version of a distribution can also be determined in a program, for example for an error report.
 
 <Example title="Read the installed distribution from Python" runtime="local">
 
@@ -74,11 +84,13 @@ print(version("packaging"))
 
 </Example>
 
-A **dependency** is another distribution a project needs. If you install a reporting library that requires a date library, pip normally installs both. The reporting library is a direct dependency of your program. The date library is a **transitive dependency** unless you also use it directly.
+The function `version` expects the name of the distribution and not that of the import package.
+
+Many libraries need other libraries in turn. A package that is required by another is called a **dependency**. If you install a library for reports that uses a library for calendars, pip installs both. The library for reports is a **direct** dependency of your program. The library for calendars is a **transitive** dependency, since it is required only indirectly.
 
 ## Choose acceptable versions
 
-A **specifier** limits which releases pip may select. Quote requirements on the command line because shells give special meanings to characters such as `>`.
+If no version is specified, pip normally installs the newest suitable one. A later installation could therefore produce a different result. A **version specifier** restricts the selection. Write such requirements in quotation marks, because characters such as `>` have a special meaning in the shell.
 
 <Compare label="Version specifiers">
 
@@ -92,7 +104,7 @@ A **specifier** limits which releases pip may select. Quote requirements on the 
 
 </Compare>
 
-A comma means both conditions must hold. The number of components matters for `~=`.
+Several conditions are separated by commas and must all be satisfied. The operator `~=` means "compatible with" and is easily misunderstood, because its effect depends on the number of parts in the version.
 
 <Example title="Compare two compatible release clauses" runtime="local">
 
@@ -111,25 +123,29 @@ for rule in ("~=2.3", "~=2.3.0"):
 
 </Example>
 
-A **pin** helps keep the same release on another installation. A pin also keeps you on that release until you update it. Review updates and test them deliberately.
+Only the last part of the given version may increase. With `~=2.3`, this is the second number, so 2.4 is permitted but 3.0 is not. With `~=2.3.0`, it is the third, so 2.3.4 is permitted but 2.4 is not.
+
+A requirement with `==` specifies exactly one version and is called a **pin**. It ensures that the same version is installed everywhere. On the other hand, corrections of errors and security problems are not installed until the pin is changed. Review the pinned versions regularly, and test the program after every update.
 
 ## Record and restore the packages
 
-In the fresh environment where you installed only `packaging`, run the following command.
+For a program to be executed on another computer, the required packages must be known there. By convention, they are listed in a file called `requirements.txt`. The command `freeze` displays the installed distributions in the appropriate format, and the shell can write the output to a file:
 
 ```bash
 python -m pip freeze > requirements.txt
 ```
 
-Open the file. For this exercise the line you need is below. You can also write the file by hand. Save it as UTF-8, especially if your shell uses a different encoding for redirected output.
+If only `packaging` has been installed in the environment, the file contains one line:
 
 ```text
 packaging==25.0
 ```
 
-`freeze` records installed distributions, including indirect dependencies, with some installation tools omitted by default. It cannot tell which packages you meant to use. Running it in an old environment may include unrelated experiments. The redirection replaces an existing file.
+An existing file is replaced without confirmation. The file should be encoded in UTF-8, which some older shells do not use by default for redirected output. It can also be written manually in an editor.
 
-Now remove the package, confirm when prompted and restore it from the file.
+The command records everything that is installed, including transitive dependencies. It cannot distinguish between packages that the program needs and those that were installed only as an experiment. Use it in a clean environment.
+
+To test the file, remove the package and install it again from the list:
 
 ```bash
 python -m pip uninstall packaging
@@ -137,17 +153,21 @@ python -m pip install -r requirements.txt
 python -m pip check
 ```
 
-Uninstalling a distribution can leave its dependencies behind. Test the file in a new environment as well. A frozen list alone does not record the Python interpreter, operating system or every possible installation file.
+When a distribution is removed, its own dependencies remain installed. A more reliable test is therefore to install the file in a completely new environment.
+
+The list has limitations. It does not specify the Python version or the operating system, and it does not identify the exact files that were installed. The tool [uv](/learn/environment-packaging/uv/), introduced in the next chapter, records more information.
 
 ## The files pip downloads
 
-A **wheel** (`.whl`) contains files ready to install. A **source distribution**, often called an **sdist** (`.tar.gz`), contains files needed to build the project. If pip cannot find a suitable wheel, it may build one from source. Packages with compiled code can then need a compiler and system libraries.
+A distribution can be offered in two forms. A **wheel**, with the extension `.whl`, contains files that only have to be copied into the environment. A **source distribution**, or **sdist**, usually with the extension `.tar.gz`, contains the source files from which a wheel must first be built. If there is no suitable wheel, pip attempts to build one. For libraries with parts written in C or another compiled language, this may require a compiler and additional system libraries.
+
+The following command downloads a wheel without installing it:
 
 ```bash
 python -m pip download --only-binary=:all: --no-deps "packaging==25.0" -d downloads
 ```
 
-This downloads just the selected wheel without installing it. The last three parts of a wheel name identify supported Python versions, the binary interface and the platform.
+The name of a wheel indicates where it can be used. The last three parts specify the Python version, the binary interface and the platform.
 
 <Example title="Read a wheel name" runtime="local">
 
@@ -168,11 +188,11 @@ packaging 25.0
 
 </Example>
 
-Here `py3-none-any` describes a Python 3 wheel with no specific binary interface or platform requirement. The project's declared minimum Python version still applies.
+The tag `py3-none-any` means that the wheel is suitable for Python 3, does not depend on a particular binary interface, and works on any platform. This is typical of libraries written entirely in Python. The project may additionally require a minimum Python version, which pip also takes into account.
 
 ## When installation fails
 
-Suppose two tools need the same library. One requires a release below 2. The other needs at least 2. No release can satisfy both.
+An environment can contain only one version of each distribution. Two libraries may have requirements for a third that cannot both be satisfied. The following program simulates this situation.
 
 <Example title="Check the candidates available for a project" runtime="local">
 
@@ -191,12 +211,14 @@ print([v for v in available if v in first and v in second])
 
 </Example>
 
-pip's **resolver** searches for a compatible set of releases. Try a conflict without changing the environment.
+The first requirement permits versions from 1.5 up to but not including 2, and the second permits versions from 2. No available version satisfies both, so the list is empty.
+
+The part of pip that searches for a suitable combination is called the **resolver**. A conflict can be reproduced without changing the environment:
 
 ```bash
 python -m pip install --dry-run "packaging<25" "packaging>=25"
 ```
 
-Read the requirements named in the error. Try a newer version of the tool that needs the older library, relax an unnecessary pin or use separate environments for independent programs. Skipping dependency installation cannot make incompatible code work together.
+The error message names the contradictory requirements. There are several possible solutions. A newer version of one of the libraries may have different requirements, or a pin in your own project may be unnecessarily strict. If the conflict arises between two independent programs, install them in separate environments. The option `--no-deps`, which ignores dependencies, only suppresses the message and does not make the versions compatible.
 
-If pip reports *No matching distribution*, check the name, index, Python version and platform. If a build starts and fails, look for the first missing compiler or header in the build log. The [pip guide](https://pip.pypa.io/en/stable/user_guide/) explains the installation options.
+Two other kinds of problem should be distinguished from a conflict. The message *No matching distribution* means that nothing suitable was found. Check the spelling of the name, the requested version, and whether the project supports your Python version and platform. If an installation fails during a **build**, look for the first error in the output. It often indicates a missing compiler or header file. The [pip guide](https://pip.pypa.io/en/stable/user_guide/) describes further options.
